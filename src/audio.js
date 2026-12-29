@@ -1,4 +1,5 @@
 import {arsenalById} from './arsenal.js'
+import {scorePlan} from './score.js'
 
 /* Each cue is a single mono buffer, even for rapid fire. */
 let ctx, main, bus, volume=.6, muted=false
@@ -8,7 +9,6 @@ let rightFoot=false
 // Two reels of chapter cues and three boss entrances, recorded with Sound.
 // Load only the current chapter, retain decoded audio across retries.
 const scores=new Map()
-const bossTracks=[10,11,11,10,12,11,11,10,12,12]
 function scoreBuffer(id){
   if(!scores.has(id)){
     const request=fetch('/audio/score-'+id+'.mp3').then(response=>{
@@ -23,29 +23,40 @@ let playing
 export function stopScore(){
   const cue=playing
   playing=null
-  if(!cue?.source)return
+  if(!cue)return
   const now=ctx.currentTime
-  cue.gain.gain.cancelScheduledValues(now)
-  cue.gain.gain.setTargetAtTime(0,now,.014)
-  cue.source.stop(now+.08)
+  // A separate fader avoids discontinuities if skipped during a crossfade.
+  cue.master.gain.setTargetAtTime(0,now,.014)
+  for(const source of cue.sources)source.stop(now+.08)
 }
 export async function playScore(shot){
   if(!ctx||!shot||shot.leaving||playing?.shot===shot)return
   stopScore()
-  const cue=playing={shot}
-  const id=shot.scene?bossTracks[shot.chapter-1]:shot.chapter-1
-  const buffer=await scoreBuffer(id)
-  const left=shot.duration-shot.elapsed
-  if(!buffer||playing!==cue||shot.skipped||left<.2)return
-  const now=ctx.currentTime,level=shot.scene?.59:shot.short?.27:.46
-  const source=cue.source=ctx.createBufferSource(),gain=cue.gain=ctx.createGain()
-  source.buffer=buffer
-  source.connect(gain).connect(bus)
-  gain.gain.setValueAtTime(0,now)
-  gain.gain.linearRampToValueAtTime(level,now+.06)
-  gain.gain.setValueAtTime(level,now+Math.max(.06,left-.54))
-  gain.gain.linearRampToValueAtTime(0,now+left)
-  source.start(now,shot.elapsed+(shot.offset||0),left)
+  const cue=playing={shot,sources:[],master:ctx.createGain()}
+  cue.master.connect(bus)
+  await Promise.all(scorePlan(shot).map(async({id,at,until,from,rate,level,attack,fade})=>{
+    const buffer=await scoreBuffer(id)
+    if(!buffer||playing!==cue||shot.skipped)return
+    // Decode and pause may finish partway through either phrase.
+    const elapsed=Math.max(0,shot.elapsed-at)
+    const offset=from+elapsed*rate
+    const left=Math.min(until-at-elapsed,(buffer.duration-offset)/rate)
+    if(left<.08)return
+    const t=ctx.currentTime+Math.max(0,at-shot.elapsed)
+    const source=ctx.createBufferSource(),gain=ctx.createGain()
+    cue.sources.push(source)
+    source.buffer=buffer
+    source.playbackRate.value=rate
+    source.connect(gain).connect(cue.master)
+    const peak=level*Math.min(1,left/fade)
+    const rise=Math.min(left*.4,Math.max(.02,attack-elapsed))
+    gain.gain.setValueAtTime(0,t)
+    gain.gain.linearRampToValueAtTime(peak,t+rise)
+    gain.gain.setValueAtTime(peak,t+Math.max(rise,left-fade))
+    gain.gain.linearRampToValueAtTime(0,t+left)
+    source.start(t,offset)
+    source.stop(t+left)
+  }))
 }
 
 // Original Sound recordings, edited and mixed with the weapon mechanisms.
@@ -176,9 +187,9 @@ const weapons={
 const levels={
   hover:.09, click:.26, reload:.3, ready:.34, hit:.49, crit:.55,
   kill:.47, bossKill:.69, hurt:.46, death:.67, level:.46, step:.13,
-  melee:.29, enemyShot:.21, bossCharge:.33, bossShot:.42, open:.54, warp:.32, heal:.42,
+  melee:.29, enemyShot:.21, bossCharge:.46, bossShot:.52, bossImpact:.72, open:.54, warp:.32, heal:.42,
   masonry:.22,ricochet:.19,
-  jump:.25, land:.29, slide:.28, chestDrop:.51, reward:.37,
+  jump:.25, land:.29, slide:.28, chestDrop:.51, reel:.36, tick:.23, lockIn:.53, reward:.51,
   insert:.42, knife:.39, knifeHit:.55, stage:.32, flyby:.15, aim:.18, summon:.28, reveal:.49
 }
 
@@ -343,6 +354,12 @@ function bake(name,gun){
       break
     }
     case 'kill':
+      // Bright shards separate from the low armour break.
+      for(let i=0;i<6;i++){
+        const at=104+i*34
+        tone(at,126,.19-i*.018,960+i*231,760+i*153)
+        noise(at,70,.41-i*.042,1230,5310)
+      }
       noise(86,277,.64,190,1350,13)
       tone(83,189,.21,286,88,7)
       tone(0,173,.38,304,68)
@@ -393,7 +410,21 @@ function bake(name,gun){
       tone(0,183,.27,548,102,2)
       noise(0,138,.79,400,2710)
       break
+    case 'bossImpact':
+      // Compressed initial crack, a second ground thump and scattered rubble.
+      noise(0,83,1.3,590,5700)
+      tone(0,336,.96,214,44)
+      noise(4,795,1.75,40,890,7)
+      tone(72,745,.63,89,31,9)
+      noise(93,420,.82,120,1920,12)
+      for(let i=0;i<9;i++){
+        noise(127+i*38,93,.38-i*.028,600+i*117,3900)
+        tone(127+i*38,84,.13,530+i*154,210+i*27)
+      }
+      break
     case 'bossCharge':
+      noise(0,170,.69,170,2620)
+      tone(14,490,.28,75,182,89)
       for(let i=0;i<4;i++)tone(i*147,211,.26,123+i*28,62,7)
       tone(0,613,.22,144,666,396)
       tone(0,625,.15,147,671,409)
@@ -462,9 +493,30 @@ function bake(name,gun){
       tone(1040,911,.08,1866,1891,11)
       noise(1068,1319,.24,1810,4760,25)
       break
+    case 'reel':
+      noise(0,745,.91,115,2020,115)
+      noise(49,592,.35,1300,6200,136)
+      tone(0,533,.33,82,492,94)
+      tone(132,618,.37,218,49,7)
+      break
+    case 'tick':
+      noise(0,24,.87,990,6800)
+      tone(1,43,.32,920,505)
+      tone(3,60,.23,2010,1750)
+      tone(4,55,.26,366,144)
+      break
+    case 'lockIn':
+      latch(0,.68)
+      latch(74,1.29)
+      noise(0,253,1.13,100,790)
+      tone(0,268,.61,228,45)
+      tone(78,203,.22,1670,1430)
+      break
     case 'reward':{
       const rarity=Math.max(0,Math.min(4,gun||0))
       const p=.79+rarity*.076
+      noise(0,488,.52,108,1430,8)
+      tone(0,558,.36,165,48)
       glint(0,p)
       tone(0,95,.29,322,151,3)
       tone(14,290+rarity*76,.22,604*p,626*p,5)
@@ -602,7 +654,7 @@ function bake(name,gun){
   return buffer
 }
 
-const cooldown={hover:.055,enemyShot:.048,melee:.045,kill:.038,step:.12,masonry:.085,ricochet:.15}
+const cooldown={tick:.035,bossImpact:.09,hover:.055,enemyShot:.048,melee:.045,kill:.038,step:.12,masonry:.085,ricochet:.15}
 const delay={hit:.026,crit:.026,kill:.079,bossKill:.083}
 export function sfx(name,gun,distance=0){
   if(!ctx||muted||!volume)return
@@ -636,7 +688,7 @@ export function sfx(name,gun,distance=0){
   last.set(name,now)
   const source=ctx.createBufferSource()
   source.buffer=buffer
-  const variance=name==='open'||name==='stage'||name==='flyby'?0:name==='step'?.045:name==='fire'?.055:.027
+  const variance=name==='open'||name==='stage'||name==='flyby'?0:name==='tick'?.08:name==='step'?.045:name==='fire'?.055:.027
   const pitch=custom?1:handling||name==='aim'?(weapons[sample]?.[0]??1)*(model?.pitch??1):name==='fire'?(model?.pitch??1):1
   source.playbackRate.value=pitch*(1+(Math.random()*2-1)*variance)
   const impact=name==='masonry'||name==='ricochet'||name==='impact'

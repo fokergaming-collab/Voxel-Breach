@@ -32,6 +32,7 @@ function blocks(cube, pieces) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  g.userData.blocks=pieces
   g.setIndex(indices)
   g.computeBoundingSphere()
   return g

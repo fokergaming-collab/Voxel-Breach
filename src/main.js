@@ -10,7 +10,7 @@ import {openAdmin} from './admin.js'
 import {radar,paintKey} from './radar.js'
 import {MouseLook,movement} from './motion.js'
 import {defaults,configPage,paintSight} from './settings.js'
-import {lootPage} from './reward.js'
+import {lootPage,startReel} from './reward.js'
 import {Game} from './game.js'
 import {WEAPONS} from './weapons.js'
 import {deal,equipDrop,weaponStats} from './progression.js'
@@ -58,6 +58,7 @@ function stopAudition(){
   auditionTimers.length=0
 }
 const preview=previewer()
+let roll
 initUI(prefs.muted)
 paintSight(prefs)
 savePrefs()
@@ -72,6 +73,7 @@ function show(next,html=''){
   admin=null
   stopAudition()
   preview.stop()
+  roll=null
   reset()
   state=next
   const playing=next==='playing'
@@ -200,6 +202,11 @@ function level(){
   cardsReadyAt=performance.now()+240
 }
 function loot(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return reveal()
+  show('reel','<section class="reel" aria-label="Losowanie broni"></section>')
+  roll=startReel($('screen').firstElementChild,game.drop,game.run,preview)
+}
+function reveal(){
   const item=game.drop
   sfx('reward',item.rarity)
   show('loot',lootPage(weaponStats(game.run,item),item,game.gun))
@@ -268,6 +275,10 @@ function cycle(dir){
 }
 function activate(a){
   unlockSound()
+  if(a==='reveal'){
+    if(state==='reel')reveal()
+    return
+  }
   if(a.startsWith('fit-')&&state==='arsenal'){
     const key=a.slice(4)
     if(!Object.hasOwn(fittings,key))return
@@ -469,6 +480,7 @@ document.addEventListener('keyup',e=>input.keys.delete(e.code))
 document.addEventListener('keydown',e=>{
   const code=e.code
   if(e.repeat)return
+  if(state==='reel'&&code==='Space'){e.preventDefault();activate('reveal');return}
   if(code==='F7'){
     e.preventDefault()
     if(state==='admin'){pause();return}
@@ -563,6 +575,7 @@ function loop(t){
     // Local menus release the controls while the host keeps simulating.
     game.update(dt,input,true)
   }
+  if(state==='reel'&&roll(t))reveal()
   if(state==='arsenal'||state==='loot')preview.draw(t*.001)
   else if(state==='admin')admin?.draw(t*.001)
   if(running&&(state==='playing'||room?.host)&&t-lastSave>10000)checkpoint()

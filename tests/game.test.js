@@ -149,10 +149,35 @@ test('seeded layout, ten distinct bosses, shooting range and cleanup',()=>{
     const from=e.position.clone().add(new THREE.Vector3(0,e.aimHeight,7))
     const dir=new THREE.Vector3(0,0,-1)
     assert.equal(units.shoot(from,dir,1,5000),null)
-    assert.equal(units.shoot(from,dir,20,5000)?.killed,true)
+    assert.equal(units.shoot(from,dir,20,e.maxHp)?.killed,true)
     units.dispose()
     arena.dispose()
     assert.equal(scene.children.length,0)
   }
   assert.equal(bosses.size,10)
+})
+
+test('defeated models shed moving coloured blocks on host and replica and release them',()=>{
+  const arena={spawn:{x:0,z:10},bounds:{minX:-25,maxX:25,minZ:-28,maxZ:28},
+    obstacles:[],enemySpawns:[{x:0,z:0}]}
+  const host=new THREE.Scene(),guest=new THREE.Scene()
+  const units=createEnemies(host,arena,20),replica=createEnemies(guest,arena,20)
+  replica.applyFrame(units.frame())
+  const boss=units.list[0],player=new THREE.Vector3(0,1.65,7)
+  const target=boss.rig.weak.getWorldPosition(new THREE.Vector3())
+  units.injure(boss,player,target,boss.maxHp,true)
+  replica.applyFrame(units.frame())
+  for(const [scene,team] of [[host,units],[guest,replica]]){
+    const bits=scene.getObjectByName('Odłamki pancerza')
+    team.updateFragments(.03)
+    assert.ok(bits.count>30&&bits.count<=120)
+    const matrix=bits.instanceMatrix.array.slice(0,16)
+    team.updateFragments(.17)
+    assert.notDeepEqual(bits.instanceMatrix.array.slice(0,16),matrix)
+    assert.ok(bits.instanceMatrix.array.every(Number.isFinite))
+    assert.ok(new Set(bits.instanceColor.array).size>6)
+    for(let i=0;i<42;i++)team.updateFragments(.05)
+    assert.equal(bits.count,0)
+    team.dispose()
+  }
 })

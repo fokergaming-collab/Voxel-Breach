@@ -41,7 +41,9 @@ try{
         const e=enemies.list[0]
         const start=e.rig.weak.getWorldPosition(g.point).clone()
         start.z+=4
-        if(!enemies.shoot(start,dir,6,9999)?.killed)throw Error('Missed '+e.kind)
+        // Another unit may cross this ray in front of the intended target.
+        const lethal=Math.max(...enemies.list.map(unit=>unit.maxHp))
+        if(!enemies.shoot(start,dir,6,lethal)?.killed)throw Error('Missed '+e.kind+' on '+g.run.stage)
         tick()
         if(driver.state!=='playing')throw Error('Premature upgrade at '+g.run.stage)
       }
@@ -99,6 +101,7 @@ try{
       if(drop){
         interactAt(g.arena.chest)
         for(let i=0;i<65;i++)tick()
+        if(driver.state==='reel')driver.activate('reveal')
         if(driver.state!=='loot')throw Error('No loot at '+stage)
         driver.activate('take')
       }

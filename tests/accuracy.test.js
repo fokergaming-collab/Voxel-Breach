@@ -69,7 +69,8 @@ test('burst penalty applies once per shot, caps and recovers independently of fr
     fireCone(g)
     step(8)
   }
-  assert.ok(step(0)>second&&step(0)<=idle+.008)
+  assert.ok(second>idle+.009)
+  assert.ok(step(0)>idle+.020&&step(0)<=idle+.028)
   const peak=g.motion.bloom
   const slow=step(12,1/30)
   g.motion.bloom=peak

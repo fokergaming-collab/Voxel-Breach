@@ -38,7 +38,7 @@ export function initUI(muted){
     ${btn('settings','Ustawienia','Settings')}
   </nav></div>
   <div id="tools"></div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.1.0</small></footer>`
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.2.0</small></footer>`
   tools(muted)
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`
@@ -75,11 +75,11 @@ export function panel(title,content,subtitle='',cls='',close=true){
     ${subtitle?'<small>'+subtitle+'</small>':''}<h2>${title}</h2>${content}</section>`
 }
 export function controlsPage(){
-  const controls=[['W A S D','Ruch'],['Shift','Sprint'],['Spacja','Skok / pomiń film'],['C','Wślizg'],['X','Kucanie (przytrzymaj)'],['LPM','Strzał'],['PPM','Celowanie'],['V','Cios nożem'],['R','Przeładowanie'],['1–0 / Rolka','Zmiana broni'],['E','Skrzynia / portal'],['Q','Zostaw broń'],['Esc / P','Pauza']]
+  const controls=[['W A S D','Ruch'],['Shift','Sprint'],['Spacja','Skok / pomiń animację'],['C','Wślizg'],['X','Kucanie (przytrzymaj)'],['LPM','Strzał'],['PPM','Celowanie'],['V','Cios nożem'],['R','Przeładowanie'],['1–0 / Rolka','Zmiana broni'],['E','Skrzynia / portal'],['Q','Zostaw broń'],['Esc / P','Pauza']]
   return panel('Sterowanie',`<div class="keys">${controls.map(([key,desc])=>'<div><span>'+desc+'</span><kbd>'+key+'</kbd></div>').join('')}</div>
     <p>Drzewa i budynki na minimapie to stałe elementy terenu. Zielony plus oznacza apteczkę. Podejdź do niej, żeby odzyskać do 5 PZ. Liczba pod mapą pokazuje, ile apteczek zostało.</p>
     <p>W połowie każdego etapu czeka elita, a na końcu boss i skrzynia z bronią. Gdy zdobędziesz awans, pokonaj pozostałych wrogów i wybierz kartę (1–3). Potem przejdź przez portal.</p>
-    <p>Kucnij i celuj, żeby zmniejszyć rozrzut. W ruchu i podczas skoku broń jest mniej celna. Krótkie przerwy między seriami poprawiają celność.</p>
+    <p>Kucnij, celuj i strzelaj krótkimi seriami. Do 50. areny nóż zabija dwoma cięciami lub jednym trafieniem krytycznym. Potem słabnie.</p>
     <p class="mobileInfo">Na ekranie dotykowym poruszaj się lewym kciukiem. Przeciągaj po prawej stronie, aby celować. Przytrzymaj celownik, aby strzelać. Dotknij strzałek w dół, żeby kucnąć lub wstać.</p>`)
 }
 export function scorePage(stats){

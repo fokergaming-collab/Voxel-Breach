@@ -112,7 +112,7 @@ export function movePlayer(g,dt,input,sound){
   // Measure actual movement, so pushing against cover never spoils accuracy.
   const velocity=dt>0?travelled/dt:0
   m.speed=damp(m.speed,velocity,velocity>m.speed?22:12,dt)
-  m.bloom=damp(m.bloom,0,3.8,dt)
+  m.bloom=damp(m.bloom,0,3.25,dt)
   m.crouch=damp(m.crouch,crouching?1:0,16,dt)
   g.moving=m.grounded&&!m.slide&&travelled>.0001
   // Integrate the actual stride, including partial stick input and wall sliding.

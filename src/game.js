@@ -185,12 +185,11 @@ export class Game {
     if(before<SLASH_HIT&&this.slash>=SLASH_HIT){
       this.camera.getWorldDirection(this.ray.direction)
       const hits=this.coop?.guest?this.coop.attack([this.ray.direction.toArray()],true):
-        this.enemies.melee(this.pos,this.ray.direction,2.35,Math.round(56*this.run.damage))
+        this.enemies.melee(this.pos,this.ray.direction,2.35,this.run)
       knifeSound(hits.length>0)
       if(hits.length){
         this.kick=.027
-        pulse(hits.some(h=>h.killed),false)
-        for(const hit of hits)damageText(hit.enemy,{amount:hit.damage})
+        this.reportHits(0,hits,true)
       }
     }
     if(this.slash>=SLASH_DURATION)this.slash=0
@@ -220,7 +219,7 @@ export class Game {
   impactSound(id,p){
     if(['mortar','saw','vortex'].includes(id))sfx('impact',id,p.distanceTo(this.pos))
   }
-  reportHits(owner,hits){
+  reportHits(owner,hits,knife=false){
     const impacts=new Map()
     for(const h of hits){
       const total=impacts.get(h.enemy)??{amount:0,critical:false,killed:false}
@@ -230,13 +229,13 @@ export class Game {
       impacts.set(h.enemy,total)
     }
     if(owner){
-      this.coop.room.send({type:'hit',stage:this.run.stage,hits:[...impacts].map(([e,t])=>[e.id,t.amount,t.killed,!!t.critical])},owner)
+      this.coop.room.send({type:'hit',stage:this.run.stage,knife,hits:[...impacts].map(([e,t])=>[e.id,t.amount,t.killed,!!t.critical])},owner)
       return
     }
     for(const [enemy,total] of impacts)damageText(enemy,total)
     const crit=hits.some(h=>h.headshot)
     pulse(hits.some(h=>h.killed),crit)
-    sfx(crit?'crit':'hit')
+    if(!knife||crit)sfx(crit?'crit':'hit')
   }
   get nearExit(){return this.clear&&distance(this.pos,this.arena.exit)<3.15}
   get target(){return this.drop&&!this.nearExit?this.arena.chest:this.arena.exit}
@@ -348,7 +347,7 @@ export class Game {
     this.aiming=aiming
     this.aim=damp(this.aim,aiming?1:0,16,dt)
     if(this.opening){
-      this.opening=Math.min(2.45,this.opening+dt)
+      this.opening=Math.min(1.24,this.opening+dt)
       const a=T.MathUtils.smoothstep(this.opening,0,.4)
       const b=this.startView
       this.pos.x=T.MathUtils.lerp(b.x,this.arena.chest.x,a)
@@ -357,7 +356,7 @@ export class Game {
       this.pos.z=T.MathUtils.lerp(b.z,this.arena.chest.z+offset,a)
       this.yaw=b.yaw-a*Math.atan2(Math.sin(b.yaw),Math.cos(b.yaw))
       this.pitch=T.MathUtils.lerp(b.pitch,-.09,a)
-      if(this.opening>=2.45&&!menu){this.events.loot();return}
+      if(this.opening>=1.24&&!menu){this.events.loot();return}
     }else movePlayer(this,dt,input,sfx)
     const shake=this.prefs.shake?(this.kick+Math.sin(this.time*46)*this.injury*.010):0
     this.camera.rotation.set(this.pitch+shake,this.yaw,0,'YXZ')
@@ -407,6 +406,7 @@ export class Game {
     }
     this.coop?.tick(dt)
     this.objects.update(dt,this.time,!!this.opening)
+    this.enemies.updateFragments(dt)
     this.traces.update(dt)
     this.sceneryTime+=dt
     this.arena.update(dt,this.sceneryTime)

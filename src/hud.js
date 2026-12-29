@@ -36,11 +36,26 @@ export function damageText(enemy,{amount,critical}){
   const p=enemy.position.clone()
   p.y+=enemy.aimHeight+.16
   side*=-1
-  node.style.setProperty('--shift',(side*(30+Math.random()*33))+'px')
   $('hud').append(node)
   const data={node,p}
   floats.add(data)
-  setTimeout(()=>{node.remove();floats.delete(data)},850)
+  // Project the anchor in display(), animate the digits independently in
+  // screen pixels. Alternating arcs keep a sustained burst readable.
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const dx=side*(critical?1.18:1)*(57+Math.random()*42)
+  const rise=Math.min(115,innerHeight*.112)*(critical?1.24:1)*(.87+Math.random()*.32)
+  const arc=(offset,x,y,scale,tilt,opacity=1)=>({offset,opacity,
+    transform:'translate('+dx*x+'px,'+(-rise*y)+'px) scale('+scale+') rotate('+side*tilt+'deg)'})
+  const frames=reduced?[
+    arc(0,.42,.18,1,0),arc(.55,.42,.18,1,0),arc(1,.42,.18,1,0,0)
+  ]:[
+    arc(0,.12,0,.52,-11,.28),arc(.10,.39,.33,1.3,-5),
+    arc(.23,.58,.66,1.03,1),arc(.43,.79,.93,1.06,5),
+    arc(.58,.91,1,1,6,.94),arc(.76,1.05,.96,.91,9,.63),
+    arc(1,1.23,.69,.65,13,0)
+  ]
+  const flight=node.firstElementChild.animate(frames,{duration:critical?1050:840,fill:'both'})
+  flight.onfinish=()=>{node.remove();floats.delete(data)}
 }
 export function message(s){
   const node=document.createElement('div')
@@ -87,7 +102,7 @@ export function prepareStage(g){
   const stage=g.run.stage
   text('stage',String(stage).padStart(2,'0'))
   $('stageLine').setAttribute('aria-label','Poziom gry '+stage+' · '+g.arena.name)
-  terrain(g.arena)
+  terrain(g)
   paintKey($('radarKey'),g.arena)
   for(const a of $('gain').getAnimations())a.cancel()
   for(const a of $('intro').getAnimations())a.cancel()
@@ -197,7 +212,7 @@ export function display(g,input){
       const v=g.point.copy(p).project(g.camera)
       node.hidden=v.z>1||v.z<0
       node.style.left=(50+50*v.x)+'%'
-      node.style.top=(50-50*v.y)+'%'
+      node.style.top=Math.max(node.classList.contains('critical')?26:20,50-50*v.y)+'%'
     }
   }
 }

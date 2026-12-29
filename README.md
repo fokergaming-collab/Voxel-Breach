@@ -1,4 +1,4 @@
-# Voxel Breach 2.1.0
+# Voxel Breach 2.2.0
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
@@ -28,10 +28,10 @@ Pokój działa w przeglądarce gospodarza i zamyka się przy jego wyjściu. Poł
 1. **Obejrzyj arenę.** Kamera okrąży Złoty Bazar, przeleci nisko nad aleją i opadnie do pozycji gracza. Zobaczysz też pierwszy poziom każdego kolejnego etapu. Przed walką z bossem poznasz jego imię i wskazówkę, jak uniknąć ataku. Aby pominąć scenę, naciśnij spację lub dotknij ekranu telefonu. Systemowe ograniczenie ruchu łagodzi przeloty. Jeśli wolisz nieruchomy widok, wyłącz **Przeloty nad mapą** w ustawieniach gry. Walka i licznik czasu ruszają dopiero po zapowiedzi.
 2. **Wyeliminuj wrogów.** Zaczynasz z pistoletem Sęp-12. Czerwone punkty na radarze wskazują zwykłych wrogów, fioletowy romb oznacza elitę, a złoto-czerwony oznacza bossa. Posiłki przychodzą falami, a ostatni oddział broni drogi do portalu. Pomarańczowy pierścień wskazuje przeciwnika, który przyspiesza ruch i ataki pobliskich wrogów. Trafiaj w głowy i rdzenie. Złota liczba oznacza obrażenia krytyczne. Omijaj oznaczone pola, schodź z linii strzału i przeskakuj fale uderzeniowe.
 3. **Odbierz ulepszenia po walce.** Za eliminacje zdobywasz EXP. Pierwszy awans wymaga 520 EXP, a każdy kolejny o 70 EXP więcej. Zielony plus przy gwieździe przypomina o czekającym ulepszeniu. Dopiero po pokonaniu ostatniego wroga wybierasz jedną z trzech kart za każdy zdobyty poziom postaci. Zwolnij przycisk strzału i kliknij kartę albo naciśnij 1, 2 lub 3. Cechy postaci mają limity. Celownik, lufa, chwyt i magazynek mają po trzy poziomy i zmieniają wygląd broni.
-4. **Zbieraj apteczki.** Stonowane sylwetki palm, drzew i grzybów oznaczają stałe elementy terenu. Zielone krzyżyki z ramką wskazują apteczki. Pod minimapą widać ich liczbę, a po walce także wskazówkę o skrzyni lub portalu. Pełną legendę znajdziesz w menu pauzy. Podejdź do krzyżyka, by odzyskać do 5 PZ. Znacznik znika po zebraniu. Przy pełnym zdrowiu krzyżyk zostaje na arenie. Szansa na apteczkę wynosi 16% po pokonaniu zwykłego przeciwnika, 50% po elicie i 80% po bossie. Karta „Pierwsza pomoc” zwiększa tę szansę, a „Witalność” podnosi limit zdrowia.
+4. **Zbieraj apteczki.** Minimapa pokazuje kolorowy widok bieżącej areny z góry, z drogami, roślinnością i osłonami. Zielone krzyżyki z ramką wskazują apteczki. Pod minimapą widać ich liczbę, a po walce także wskazówkę o skrzyni lub portalu. Pełną legendę znajdziesz w menu pauzy. Podejdź do krzyżyka, by odzyskać do 5 PZ. Znacznik znika po zebraniu. Przy pełnym zdrowiu krzyżyk zostaje na arenie. Szansa na apteczkę wynosi 16% po pokonaniu zwykłego przeciwnika, 50% po elicie i 80% po bossie. Karta „Pierwsza pomoc” zwiększa tę szansę, a „Witalność” podnosi limit zdrowia.
 5. **Przejdź przez portal.** Każdy etap ma własną bramę z ruchomym wirem. Po walce z bossem możesz najpierw otworzyć złotą skrzynię. Przejście uzupełnia amunicję. Stan zdrowia pozostaje taki sam także po bossie, więc przed wyjściem zbierz potrzebne apteczki.
 
-Każdy z dziesięciu przelotów ma własny motyw muzyczny. Wejściom bossów towarzyszą trzy motywy bitewne i świetlne pieczęcie. Pulsujący wykrzyknik wskazuje kierunek zagrożenia podczas szarży, ataków z ziemi i fal uderzeniowych. Pierścień pokazuje czas na unik.
+Każdy z dziesięciu przelotów ma własny motyw muzyczny. Przy wejściu każdego bossa motyw jego areny przechodzi w jedną z trzech fraz bitewnych. Akcent muzyczny zbiega się z odsłonięciem imienia i świetlnej pieczęci. Pulsujący wykrzyknik wskazuje kierunek zagrożenia podczas szarży, ataków z ziemi i fal uderzeniowych. Pierścień pokazuje czas na unik.
 
 Flaga pokazuje numer areny, czaszka liczbę pozostałych wrogów ze wszystkich fal, a gwiazda przy pasku EXP poziom postaci. Na dole ekranu obok serca sprawdzisz zdrowie, a obok ikony broni liczbę pozostałych nabojów i pojemność magazynka.
 
@@ -53,6 +53,8 @@ Flaga pokazuje numer areny, czaszka liczbę pozostałych wrogów ze wszystkich f
 | 1–3 na ekranie ulepszeń | Wybór karty |
 | Esc lub P | Menu pauzy, zapis i wyjście |
 
+**Nóż.** Do 50. areny włącznie trafienie w ciało odbiera 50% maksymalnych PZ wroga, także bossa. Trafienie w słaby punkt lub losowy krytyk podwaja tę wartość. Od areny 51 obrażenia podstawowe spadają o 0,3 punktu procentowego na arenę, do 35% na ostatniej. Ulepszenia obrażeń broni palnej nie zmieniają siły noża.
+
 **Celność.** Najmniejszy rozrzut uzyskasz, kucając bez ruchu i celując. Chód, sprint oraz wślizg zwiększają rozrzut wraz z prędkością. Skok utrudnia celowanie najmocniej. Po lądowaniu i po serii strzałów broń stopniowo się stabilizuje. Celownik pokazuje te zmiany. Ulepszenie celności zmniejsza zarówno rozrzut bazowy, jak i odchylenia w ruchu.
 
 **Gra z myszą.** Przytrzymaj LPM, aby prowadzić ogień z broni automatycznej. W przypadku pozostałych modeli klikaj osobno dla każdego strzału. Po przeładowaniu naciśnij przycisk ponownie, żeby zacząć nową serię. W ustawieniach możesz osobno dostosować czułość myszy i czułość podczas celowania. Zakładka **Celownik** pokazuje podgląd celownika z biodra i świetlnego punktu w przybliżeniu.
@@ -60,6 +62,8 @@ Flaga pokazuje numer areny, czaszka liczbę pozostałych wrogów ze wszystkich f
 **Gra na ekranie dotykowym.** Poruszaj się lewym drążkiem. Przesuwaj palcem po prawej części ekranu, aby rozglądać się i celować. Przytrzymaj przycisk strzału, aby kontynuować ogień. Dotknij ikony noża, aby wykonać zamach.
 
 ## Areny i przeciwnicy
+
+W wersji 2.2 nowe areny mają średnio o 30% mniej wrogów. Posiłki przybywają szybciej, a od drugiej areny za szeregowych przeciwników dostajesz więcej EXP. Bossowie mają od 2280 do 13 200 PZ w grze solo. Z bliska uderzają w ziemię. Wyskocz z kręgu albo odskocz na bok. Po utracie połowy PZ bossowie łączą niektóre salwy z wybuchami pod stopami graczy.
 
 Każdy z 10 etapów obejmuje 10 aren o wymiarach **66 × 72 m**. Pięć układów centrum areny, zmienne trasy do portalu, boczne przejścia pod bramami i losowo rozmieszczone osłony pozwalają okrążyć przeciwników. W zależności od etapu możesz schować się choćby za wozem z przyprawami, posągiem węża lub bębnem taiko.
 
@@ -112,7 +116,7 @@ Przy strzelaniu z biodra broń trzymasz z prawej strony. Przycelowanie ustawia p
 | Pojedynczy pocisk na strzał | Echo, Ryś, Żubr, Żmija, Pulsar |
 | Trzy iskry podpalające cel na sekundę | Żagiew |
 
-**Skrzynia pojawia się wyłącznie po oczyszczeniu areny bossa.** Zawiera broń co najmniej rzadką, której nie masz w bieżącym ekwipunku. W pierwszej kolejności wypadają modele, których jeszcze nie udało ci się zebrać w tej przeglądarce. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. W jednej rozgrywce zbierzesz maksymalnie 11 modeli razem z początkowym pistoletem. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki w danej przeglądarce.
+**Skrzynia pojawia się wyłącznie po oczyszczeniu areny bossa.** Taśma z modelami broni zwalnia i zatrzymuje się na nagrodzie. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania. Skrzynia zawiera broń co najmniej rzadką, której nie masz w bieżącym ekwipunku. W pierwszej kolejności wypadają modele, których jeszcze nie udało ci się zebrać w tej przeglądarce. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. W jednej rozgrywce zbierzesz maksymalnie 11 modeli razem z początkowym pistoletem. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki w danej przeglądarce.
 
 ## Uruchomienie lokalne
 
@@ -148,6 +152,7 @@ node tests/campaign.mjs
 node tests/controls.mjs
 node tests/touch.mjs
 node tests/audio.mjs
+node tests/reward.mjs
 node tests/arsenal.mjs
 node tests/launchers.mjs
 node tests/radar.mjs
@@ -174,9 +179,9 @@ node tests/guardians.mjs
 - `src/saves.js`, `saves.css`, `session.css`, `accuracy.js` — zapisy rozgrywek, wybór pliku, pauza i obliczanie rozrzutu.
 
 - `src/campaign.js`, `arena.js`, `arenaLayout.js`, `arenaDetails.js`, `districts.js`, `regions.js` — harmonogram walk, drogi, osłony, charakterystyczne modele i otoczenie aren.
-- `src/flyover.js`, `bossIntro.js`, `transition.js`, `transition.css` — zapowiedzi etapów, prezentacje bossów i przejścia przez portal.
+- `src/flyover.js`, `bossIntro.js`, `score.js`, `transition.js`, `transition.css` — zapowiedzi etapów, prezentacje bossów i przejścia przez portal.
 - `src/bestiary.js`, `enemies.js`, `enemyModels.js`, `guardianModels.js`, `enemyGear.js`, `vanguards.js`, `vanguardModels.js` — skład grup przeciwników, zachowanie, modele i animacje.
-- `src/arsenal.js`, `weapons.js`, `specialWeapons.js`, `ordnance.js`, `ballistics.js`, `impacts.js` — parametry broni, rozrzut, modele, animacje broni i noża oraz efekty strzałów.
+- `src/arsenal.js`, `weapons.js`, `specialWeapons.js`, `ordnance.js`, `ballistics.js`, `impacts.js`, `fragments.js` — parametry broni, rozrzut, modele, animacje broni i noża oraz efekty strzałów.
 - `src/portal.js`, `portalFrames.js` — modele bram, animowane wiry, światło i cząsteczki.
 - `src/healthDrops.js`, `enemyWarning.js`, `perkArt.js` — apteczki, ostrzeżenia przed atakami i ilustracje kart.
 - `public/audio/score-0.mp3` do `score-12.mp3` — 10 motywów etapów i 3 wejścia bossów z Sound. Przy krótkich zapowiedziach zwykłych aren słychać fragmenty utworu danego etapu.

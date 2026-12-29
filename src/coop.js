@@ -10,7 +10,7 @@ import {isBossLevel} from './campaign.js'
 import {$} from './ui.js'
 
 const {damp}=MathUtils
-const cues=['bossKill','kill','bossShot','enemyShot','melee','bossCharge']
+const cues=['bossKill','kill','bossShot','enemyShot','melee','bossCharge','bossImpact']
 function progress({level,kills,xp,goal,bosses,elapsed}){
   return {level,kills,xp,goal,bosses,elapsed}
 }
@@ -320,10 +320,10 @@ export class Coop {
       const dir=new Vector3().fromArray(a)
       if(Math.abs(dir.lengthSq()-1)>.01)continue
       dir.normalize()
-      if(knife)hits.push(...g.enemies.melee(unit.pos,dir,2.35,Math.round(56*r.damage),r))
+      if(knife)hits.push(...g.enemies.melee(unit.pos,dir,2.35,r))
       else g.ordnance.fire(unit,w,dir,unit.pos,hits)
     }
-    if(hits.length)g.reportHits(unit.id,hits)
+    if(hits.length)g.reportHits(unit.id,hits,knife)
   }
   receive(id,m){
     const {g}=this
@@ -380,7 +380,7 @@ export class Coop {
           if(enemy&&Number.isFinite(amount))damageText(enemy,{amount,critical})
         }
         pulse(m.hits.some(h=>h[2]),m.hits.some(h=>h[3]))
-        sfx(m.hits.some(h=>h[3])?'crit':'hit')
+        sfx(m.hits.some(h=>h[3])?'crit':m.knife?'knifeHit':'hit')
         break
     }
   }

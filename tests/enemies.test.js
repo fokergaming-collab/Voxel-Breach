@@ -1,3 +1,4 @@
+import {WEAPONS} from '../src/arsenal.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene,Vector3} from 'three'
@@ -82,7 +83,7 @@ test('all local species and captains have hittable bodies and exposed weak point
         assert.equal(result?.headshot,true,e.name)
         assert.equal(result.damage,16.5)
         const from=e.position.clone().add(new Vector3(0,e.aimHeight,7))
-        assert.equal(units.shoot(from,forward,10,5000)?.killed,true,e.name)
+        assert.equal(units.shoot(from,forward,10,e.maxHp)?.killed,true,e.name)
       }
       finish()
     }
@@ -195,7 +196,7 @@ test('a boss close-up moves the rig but never spends the opening attack or runs 
 })
 
 test('the first elite and Sultan both survive a full magazine of accurate pistol fire',()=>{
-  for(const [stage,shots] of [[5,19],[10,35]]){
+  for(const [stage,shots] of [[5,19],[10,58]]){
     const {player,units,first,finish}=fight(stage)
     const aim=first.rig.weak.getWorldPosition(new Vector3()).sub(player).normalize()
     for(let i=1;i<=shots;i++){
@@ -335,8 +336,8 @@ test('every boss has a reachable weak point, a distinct attack sequence and one 
     assert.ok(first.pattern>=first.cfg.moves.length)
     const from=first.position.clone().add(new Vector3(0,first.aimHeight,7))
     first.model.rotation.y=0
-    assert.equal(units.shoot(from,forward,10,5000)?.killed,true,first.name)
-    assert.equal(units.shoot(from,forward,10,5000),null)
+    assert.equal(units.shoot(from,forward,10,first.maxHp)?.killed,true,first.name)
+    assert.equal(units.shoot(from,forward,10,first.maxHp),null)
     assert.deepEqual(kills,[first])
     finish()
   }
@@ -378,7 +379,7 @@ test('a spreading shockwave can be jumped and venom stops on the death of its ow
   advance(46)
   assert.equal(first.attack,'venom')
   assert.equal(damage.length,2)
-  assert.equal(units.shoot(player,forward,10,5000)?.killed,true)
+  assert.equal(units.shoot(player,forward,10,first.maxHp)?.killed,true)
   advance(110)
   assert.equal(damage.length,2)
   finish()
@@ -410,14 +411,67 @@ test('knife sweeps the nearest three bodies, respects walls, height, reach and f
   ]
   units.list.forEach((e,i)=>e.position.set(...locations[i]))
   const expected=units.list.slice(0,3)
-  const results=units.melee(player,forward,2.35,100)
+  const results=units.melee(player,forward,2.35,{crit:1})
   assert.equal(results.length,3)
   assert.ok(expected.every(e=>kills.includes(e)))
-  assert.ok(results.every(h=>h.killed&&!h.headshot&&h.distance<=2.35))
-  assert.equal(units.melee(player,forward,2.35,30).length,1)
+  assert.ok(results.every(h=>h.killed&&h.headshot&&h.distance<=2.35))
+  assert.equal(units.melee(player,forward,2.35).length,1)
   finish()
   const blocked=fight(1,1,[{x:0,z:6,w:3,d:.2,h:2.5}])
   blocked.first.position.z=5
-  assert.deepEqual(blocked.units.melee(blocked.player,forward,2.35,100),[])
+  assert.deepEqual(blocked.units.melee(blocked.player,forward,2.35),[])
   blocked.finish()
+})
+
+test('knives halve maximum HP through arena 50 even with perks and scaled co-op health',()=>{
+  for(const stage of [1,20,49,50,51,100]){
+    const {units,first,player,finish}=fight(stage)
+    units.setPlayers(3)
+    first.position.set(.98,0,5.6)
+    const strike=()=>units.melee(player,forward,2.35,{damage:5,weakBonus:2})[0]
+    const hit=strike()
+    assert.ok(!hit.killed&&!hit.headshot)
+    assert.equal(hit.damage,first.maxHp*(.5-.003*Math.max(0,stage-50)))
+    assert.equal(strike().killed,stage<=50)
+    finish()
+  }
+})
+
+test('a knife aimed at a weak point kills without any critical chance',()=>{
+  const {units,first,player,finish}=fight(1)
+  first.position.set(0,0,5.1)
+  const dir=first.rig.weak.getWorldPosition(new Vector3()).sub(player).normalize()
+  const [hit]=units.melee(player,dir,2.35,{crit:0})
+  assert.ok(hit.headshot&&hit.killed)
+  finish()
+})
+
+test('all bosses punish close range with a marked heavy slam that can be dodged',()=>{
+  for(let stage=10;stage<=100;stage+=10){
+    for(const dodge of [true,false]){
+      const {units,first,player,advance,damage,finish}=fight(stage)
+      player.z=3.5
+      advance(1)
+      assert.equal(first.attack,'slam')
+      assert.equal(units.threat(player).kind,'slam')
+      assert.equal(first.pattern,0)
+      advance(8)
+      assert.deepEqual(damage,[])
+      if(dodge)player.z+=2
+      advance(8)
+      if(dodge)assert.deepEqual(damage,[])
+      else assert.ok(damage.length===1&&damage[0]>=38)
+      finish()
+    }
+  }
+})
+
+test('Jade Fang survives a full magazine from each rare starter reward',()=>{
+  const {first,finish}=fight(20)
+  for(const w of WEAPONS.filter(w=>['tesla','mortar','saw','vortex'].includes(w.id))){
+    // Include both passes of each disc and a fully upgraded magazine.
+    const magazine=Math.ceil(w.mag*1.5)*Math.round(w.damage*1.2*1.21)*(w.id==='saw'?2:1)
+    assert.ok(first.maxHp>magazine,w.id)
+  }
+  finish()
 })

@@ -62,6 +62,8 @@ try{
         audio.sfx('reveal',chapter)
       }
       for(const gun of ['mortar','saw','vortex'])audio.sfx('impact',gun,8)
+      for(const name of ['bossImpact','bossCharge','kill','reel','tick','lockIn'])audio.sfx(name)
+      for(let i=0;i<5;i++)audio.sfx('reward',i)
       const buffers=sources.map(s=>s.buffer)
       const boots=['walk','walk','sprint','sprint'].map((gait,i)=>{
         Object.defineProperty(context,'currentTime',{configurable:true,value:.34*(i+1)})
@@ -86,7 +88,7 @@ try{
     assert.ok(result.valid)
     assert.deepEqual(result.boots,Array(4).fill(offline?174:240))
     assert.equal(result.feet,offline?1:4)
-    assert.equal(result.total,180)
+    assert.equal(result.total,191)
     assert.equal(result.count,134)
     assert.equal(result.synthesized,50)
     if(!offline){

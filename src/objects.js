@@ -35,7 +35,7 @@ function model(item,mods,length){
 }
 
 export function previewer(){
-  let renderer, gun, canvas, fit, heightFit
+  let renderer, gun, canvas, fit, heightFit, reveal, reduced, startTime
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.05,30)
   lighting(scene)
   const rim=new T.DirectionalLight(0x9abbee,3)
@@ -48,18 +48,38 @@ export function previewer(){
     release(gun)
     gun=null
   }
-  function show(target,item,mods={}){
-    stop()
+  function prepare(item,mods){
     if(!renderer) renderer=new T.WebGLRenderer({alpha:true,antialias:true})
     gun=model(item,mods,2)
-    rim.color.set(target.closest('.drop-panel')?colors[item.rarity]:0x9abbee)
     heightFit=2.16*new T.Box3().setFromObject(gun).getSize(new T.Vector3()).y
     scene.add(gun)
     canvas=renderer.domElement
+  }
+  // Snapshot each card once using the same renderer as the final inspection.
+  function thumbnail(target,item,mods){
+    prepare(item,mods)
+    rim.color.set(colors[item.rarity])
+    renderer.setSize(target.width,target.height,false)
+    camera.aspect=target.width/target.height
+    camera.updateProjectionMatrix()
+    camera.position.z=Math.max(1.95,3.54/camera.aspect,heightFit)
+    gun.rotation.set(.16,Math.PI*.5+.27,-.13,'ZXY')
+    renderer.render(scene,camera)
+    target.getContext('2d').drawImage(canvas,0,0)
+    stop()
+  }
+  function show(target,item,mods={}){
+    stop()
+    prepare(item,mods)
+    const reward=target.closest('.drop-panel')
+    rim.color.set(reward?colors[item.rarity]:0x9abbee)
+    reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+    reveal=reward&&!reduced
+    startTime=performance.now()*.001
     target.replaceWith(canvas)
     canvas.id='preview'
     fit=true
-    draw(0)
+    draw(startTime)
   }
   function draw(t){
     if(!gun||!canvas.isConnected)return
@@ -73,10 +93,13 @@ export function previewer(){
       camera.updateProjectionMatrix()
       camera.position.z=Math.max(2.02,4.35/camera.aspect,heightFit)
     }
-    gun.rotation.set(.16,Math.PI*.5+.34*Math.sin(t*.75),-.09,'ZXY')
+    const age=Math.max(0,t-startTime)
+    const spin=reveal?Math.max(0,1-age/.9)**3:0
+    const turn=reveal ? .28*Math.sin(age*.94)+spin*3.65 : .34*Math.sin(t*.75)
+    gun.rotation.set(.16+spin*.32,Math.PI*.5+(reduced ? .18 : turn),-.09-spin*.25,'ZXY')
     renderer.render(scene,camera)
   }
-  return {show,stop,draw}
+  return {show,stop,draw,thumbnail}
 }
 
 export function createObjects(scene,arena){
@@ -84,8 +107,8 @@ export function createObjects(scene,arena){
   const portal=createPortal(root,arena)
   scene.add(root)
   let chest
-  function clear(item,mods){
-    if(item&&!chest)chest=createChest(root,arena.chest,item,mods)
+  function clear(item){
+    if(item&&!chest)chest=createChest(root,arena.chest)
     portal.open()
   }
   function update(dt,t,opening){
@@ -205,13 +228,14 @@ function fan(count,arc=PI*2){
   return g
 }
 
-function createChest(root,position,item,mods){
+function createChest(root,position){
   const pedestal=new T.Group(),fx=new T.Group()
   pedestal.position.set(position.x,0,position.z)
   root.add(pedestal)
   pedestal.add(fx)
   const {rig,lid,lock}=treasureCase(pedestal)
-  const hue=new T.Color(colors[item.rarity])
+  // Keep the result hidden until the reel has settled.
+  const hue=new T.Color(0xffb735)
   const white=hue.clone().lerp(new T.Color(0xffffff),.74)
   const texture=falloff()
   const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -248,15 +272,11 @@ function createChest(root,position,item,mods){
   const burst=decal(fx,fan(22),hue,0,1.92,-.31,{vertexColors:true,blending:T.AdditiveBlending})
   const shafts=decal(fx,fan(13,1.81),hue,0,.84,-.09,{vertexColors:true,blending:T.AdditiveBlending})
   const heart=decal(fx,plane,white,0,1.26,.12,glow)
-  const gun=model(item,mods,1.72)
-  const height=new T.Box3().setFromObject(gun).getSize(new T.Vector3()).y
-  const base=gun.scale.x*Math.min(1,1.01/height)
-  fx.add(gun)
   const dots=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),100)
   dots.frustumCulled=false
   dots.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const particle=new T.Object3D()
-  const total=64+9*item.rarity
+  const total=100
   const fleck=new T.Color(0xffbe42)
   const seeds=Array.from({length:total},(_,i)=>{
     dots.setColorAt(i,i%3===0?white:i%5===0?fleck:hue)
@@ -351,10 +371,6 @@ function createChest(root,position,item,mods){
     burst.material.opacity=.41+flash*.37
     shafts.scale.set(2.25,2.88+.23*pulse,1).multiplyScalar(easeOut(pop))
     shafts.material.opacity=.64
-    gun.visible=out>0
-    gun.scale.setScalar(base*(.24+.76*out+.13*Math.sin(PI*out)))
-    gun.position.set(0,.94+1.02*out+.042*Math.sin(t*5)*out,.015+.07*out)
-    gun.rotation.set(.16* out,PI/2+(reduced?0:4.7*(1-out))+.16*Math.sin(t*3),-.12*out,'ZXY')
     animateParticles(age,t-.81,charge,out)
   }
   function claim(){

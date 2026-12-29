@@ -5,7 +5,7 @@
 #front .primary span{font-size:1.31em}
 #hud{
   pointer-events:none;transition:opacity .22s;font:400 clamp(16px,min(2.85vh,1.8vw),38px)/1 var(--face);
-  text-transform:uppercase;--gap:clamp(14px,min(2.3vw,3.8vh),58px);--radar:clamp(124px,min(13.6vw,22vh),270px);
+  text-transform:uppercase;--gap:clamp(14px,min(2.3vw,3.8vh),58px);--radar:clamp(124px,min(14.5vw,24vh),285px);
   --ink:#101324;--track:clamp(290px,32vw,680px);--drop:drop-shadow(0 .08em .06em #11132159)
 }
 #hud>div{position:absolute}
@@ -118,10 +118,12 @@
 #messages div{color:#ffda74;animation:notify 1.8s both}
 @keyframes notify{0%{opacity:0;transform:translateX(12px)}10%,85%{opacity:1}100%{opacity:0}}
 .number{pointer-events:none;translate:-50% -100%;z-index:1}
-.number span{display:block;font:400 clamp(38px,5.4vh,68px)/.8 var(--face);color:white;-webkit-text-stroke:.13em #160f22;paint-order:stroke fill;text-shadow:0 .09em #333448,0 .14em #160f22;animation:jump .8s cubic-bezier(.15,.55,.35,1) both;text-align:center}
+.number span{display:block;font:400 clamp(38px,5.4vh,68px)/.8 var(--face);color:white;-webkit-text-stroke:.13em #160f22;paint-order:stroke fill;text-shadow:0 .09em #333448,0 .14em #160f22;position:relative;text-align:center}
 .critical span{font-size:clamp(54px,7.8vh,92px);color:#ffeb48;text-shadow:0 .075em #ed5116,0 .14em #29130e;rotate:-6deg}
-.critical span:after{content:'';width:5px;height:5px;background:#ffe056;box-shadow:14px -10px white,18px 6px #ff801b,-68px 25px #ff9512,-82px 14px #ffe15a;position:absolute;left:94%;top:35%}
-@keyframes jump{0%{opacity:0;transform:scale(.3)}13%{opacity:1;transform:translate(calc(var(--shift)*.65),-12px) scale(1.33)}34%{transform:translate(var(--shift),-37px) scale(.96)}68%{opacity:1;transform:translate(calc(var(--shift)*1.25),-45px)}100%{opacity:0;transform:translate(calc(var(--shift)*1.6),-55px) scale(.7)}}
+.critical span:after,.critical span:before{content:'';position:absolute;top:44%;width:.095em;height:.095em;background:#fff9c9;box-shadow:.17em -.22em #ffdd42,.26em .15em #ff8e1c;animation:critChips .43s ease-out both}
+.critical span:after{left:100%}
+.critical span:before{right:100%;rotate:180deg}
+@keyframes critChips{0%{opacity:0;transform:scale(.3)}24%{opacity:1;transform:translate(.08em) scale(1.3)}100%{opacity:0;transform:translate(.6em,.1em) scale(.5)}}
 #touch{pointer-events:none}
 #touch>*{position:absolute;pointer-events:auto}
 #look{inset:0 0 0 33%}
@@ -191,4 +193,4 @@
   #hud #boss{font-size:.92em}
   #stageLine{font-size:1.45em}
 }
-@media(prefers-reduced-motion:reduce){.number span{transform:translate(var(--shift),-24px)}}
+@media(prefers-reduced-motion:reduce){.critical span:before,.critical span:after{display:none}}

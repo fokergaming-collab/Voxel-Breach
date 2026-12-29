@@ -18,6 +18,12 @@ try{
   await page.evaluate(async()=>{
     const {game:g,input}=driver
     const {display}=await import('/src/hud.js')
+    window.captures=0
+    const render=g.render.render.bind(g.render)
+    g.render.render=(scene,camera)=>{
+      if(camera.isOrthographicCamera&&scene.name==='Arena')captures++
+      render(scene,camera)
+    }
     window.refresh=()=>display(g,input)
     window.visit=stage=>{
       g.run.stage=stage
@@ -85,16 +91,26 @@ try{
   await shot('chest')
   await page.evaluate(()=>{driver.game.drop=null;refresh()})
   assert.deepEqual(await key(),['portal','0',false])
-  const silhouettes=new Set()
+  assert.equal(await page.evaluate(()=>captures),1,'No overhead redraw when moving, resizing or pausing')
+  const landmarks=new Set()
   for(const n of [1,11,21,31,41,51,61,71,81,91]){
-    const icon=await page.evaluate(n=>{
+    const {icon,colors,restored}=await page.evaluate(n=>{
       visit(n)
-      return document.querySelector('#radarKey .key-terrain canvas').toDataURL()
+      const map=document.getElementById('map')
+      const data=map.getContext('2d').getImageData(32,32,288,320).data
+      return {
+        icon:document.querySelector('#radarKey .key-terrain canvas').toDataURL(),
+        colors:new Set(new Uint32Array(data.buffer)).size,
+        restored:driver.game.render.getRenderTarget()===null,
+      }
     },n)
-    silhouettes.add(icon)
+    landmarks.add(icon)
+    assert.ok(colors>1000,'Detailed overhead terrain on level '+n)
+    assert.ok(restored,'Return to player render target')
     assert.deepEqual(await key(),['terrain','0',false])
   }
-  assert.ok(silhouettes.size>=5)
+  assert.equal(landmarks.size,10)
+  assert.equal(await page.evaluate(()=>captures),11)
   assert.deepEqual(errors,[])
   console.log('Radar icons, pickup counts, objectives, pause key and mobile layouts OK')
 }finally{await browser.close()}

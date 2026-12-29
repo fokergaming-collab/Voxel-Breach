@@ -1,3 +1,5 @@
+import {OrthographicCamera,SRGBColorSpace,WebGLRenderTarget} from 'three'
+
 // The terrain is painted once per arena. All markers use world coordinates
 // under the same transform, including the player's horizontal view cone.
 let base,transform,marker
@@ -27,77 +29,6 @@ function rect(c,x,z,w,d,r,fill){
   c.beginPath()
   c.roundRect(x-w/2,z-d/2,w,d,r)
   c.fill()
-}
-// Small, unlit silhouettes are part of the background. Keep the outlines
-// and trunks visible even when the map is reduced to phone size.
-const plants={
-  palm:[
-    '..###..###..',
-    '.#lll##llm#.',
-    '..#lmmlmm#..',
-    '.##mmmmmm##.',
-    '#lllmddmlll#',
-    '#mm#mttm#mm#',
-    '.##m#tt#m##.',
-    '..##.tt.##..',
-    '....#tt#....',
-    '....#tt#....',
-    '....#tt#....',
-    '...######...',
-  ],
-  tree:[
-    '....###....',
-    '...#llm#...',
-    '..#lllmm#..',
-    '.#llmmmmm#.',
-    '#llmmmmmdm#',
-    '#mmmdmmddd#',
-    '.#ddd#ddd#.',
-    '..###t###..',
-    '....#t#....',
-    '....#t#....',
-    '...#####...',
-  ],
-  pine:[
-    '.....#.....',
-    '....#l#....',
-    '...#llm#...',
-    '..#llmmm#..',
-    '...#lmd#...',
-    '..#llmmm#..',
-    '.#mmmmmdd#.',
-    '..#mmddd#..',
-    '.#mdddddd#.',
-    '....#t#....',
-    '...#####...',
-  ],
-  fungus:[
-    '....###....',
-    '..##mmm##..',
-    '.#mlmmmlm#.',
-    '#mllmmmmlm#',
-    '#mmmmllmmm#',
-    '#ddddddddd#',
-    '.###ltm###.',
-    '...#ltm#...',
-    '...#ltm#...',
-    '...#ttm#...',
-    '..#######..',
-  ],
-}
-function plant(c,theme,tree){
-  const shape=theme==='alpine'?'pine':theme==='fungus'?'fungus':
-    theme==='sakura'||(theme==='jungle'&&tree.r>2)?'tree':'palm'
-  const ink={'#':'#152237',t:'#b59b81',d:'#394760',m:'#70849a',l:'#a7bccb'}
-  if(theme==='sakura')Object.assign(ink,{m:'#956d86',l:'#c6a0ad'})
-  if(theme==='alpine')Object.assign(ink,{m:'#778da8',l:'#bdcde0'})
-  for(const [y,row] of plants[shape].entries()){
-    for(let x=0;x<row.length;x++){
-      if(row[x]==='.')continue
-      c.fillStyle=ink[row[x]]
-      c.fillRect(x*2-row.length,y*2-plants[shape].length,2,2)
-    }
-  }
 }
 function pickup(c){
   rect(c,0,0,34,34,7,'#04231e')
@@ -132,29 +63,60 @@ function keyIcon(canvas,draw,scale=1){
   symbol(c,draw,18,18,scale)
 }
 function terrainIcon(c,arena){
-  const tree=arena.mapDetails.trees[0]
-  if(tree)plant(c,arena.theme,tree)
-  else{
-    rect(c,0,2,20,17,1,arena.mapColors.wall)
-    rect(c,0,-1,20,16,1,arena.mapColors.high)
-    rect(c,0,-1,14,10,1,arena.mapColors.floor+'59')
-  }
+  // Sample the central landmark from this arena's actual overhead image.
+  const {x,z}=arena.obstacles[0]
+  const [scale,,,,dx,dz]=transform
+  const side=Math.round(scale*10)
+  c.drawImage(base,x*scale+dx-side/2,z*scale+dz-side/2,side,side,-16,-16,32,32)
 }
 const symbols={chest,portal,pickup}
 export function paintKey(key,arena){
   for(const icon of key.querySelectorAll('canvas[data-symbol]')){
-    if(icon.dataset.symbol==='terrain')keyIcon(icon,c=>terrainIcon(c,arena),1.5)
+    if(icon.dataset.symbol==='terrain')keyIcon(icon,c=>terrainIcon(c,arena))
     else keyIcon(icon,symbols[icon.dataset.symbol])
   }
 }
-export function terrain(arena){
-  const {mapColors:pal,bounds:b,mapDetails:details}=arena
-  const w=b.maxX-b.minX,h=b.maxZ-b.minZ
-  const scale=Math.min((width-42)/w,(height-42)/h)
-  // Keep the player, enemies and pickups legible at the same screen size
-  // while all world geometry is scaled to fit the complete arena.
+// Render only the arena group. This excludes scene fog, enemies, pickups
+// and teammates without mutating their visibility or the player's camera.
+function overhead({world,render,prefs},cx,cz,scale){
+  const arena=world.getObjectByName('Arena')
+  // The static sun's shadow map is baked only on demand. Leave its first
+  // full-scene pass pending so the portal frame still casts a shadow.
+  const pending=arena.children.filter(light=>light.shadow?.needsUpdate)
+  const halfX=width/(2*scale),halfZ=height/(2*scale)
+  const camera=new OrthographicCamera(-halfX,halfX,halfZ,-halfZ,.1,80)
+  camera.position.set(cx,52,cz)
+  camera.rotation.x=-Math.PI/2
+  const snapshot=document.createElement('canvas')
+  snapshot.width=width*2
+  snapshot.height=height*2
+  const w=snapshot.width,h=snapshot.height
+  const target=new WebGLRenderTarget(w,h,{colorSpace:SRGBColorSpace})
+  const previous=render.getRenderTarget()
+  const shadows=render.shadowMap.enabled
+  try{
+    render.shadowMap.enabled=prefs.shadows
+    render.setRenderTarget(target)
+    render.clear()
+    render.render(arena,camera)
+    const image=new ImageData(w,h)
+    render.readRenderTargetPixels(target,0,0,w,h,new Uint8Array(image.data.buffer))
+    snapshot.getContext('2d').putImageData(image,0,0)
+    return snapshot
+  }finally{
+    for(const light of pending)light.shadow.needsUpdate=true
+    render.setRenderTarget(previous)
+    render.shadowMap.enabled=shadows
+    target.dispose()
+  }
+}
+
+export function terrain(g){
+  const b=g.arena.bounds
+  const cx=(b.minX+b.maxX)/2,cz=(b.minZ+b.maxZ)/2
+  const scale=Math.min((width-32)/(b.maxX-b.minX),(height-32)/(b.maxZ-b.minZ))
   marker=6/scale
-  transform=[scale,0,0,scale,width/2-scale*(b.minX+w/2),height/2-scale*(b.minZ+h/2)]
+  transform=[scale,0,0,scale,width/2-scale*cx,height/2-scale*cz]
   base=document.createElement('canvas')
   base.width=width
   base.height=height
@@ -165,39 +127,19 @@ export function terrain(arena){
   trim.addColorStop(.72,'#3f4a61')
   trim.addColorStop(1,'#293048')
   frame(c,0,'#101324')
-  frame(c,7,trim)
-  frame(c,16,'#101624')
-  frame(c,21,pal.floor)
+  frame(c,5,trim)
+  frame(c,10,'#101624')
+  frame(c,14,'#101624')
   c.clip()
-  c.setTransform(...transform)
-  c.lineCap=c.lineJoin='round'
-  c.fillStyle='#06192f59'
-  c.fillRect(-w,-h,2*w,2*h)
-  c.fillStyle=pal.edge+'19'
-  for(let i=b.minX+3;i<b.maxX;i+=6)for(let j=b.minZ+3;j<b.maxZ;j+=6)c.fillRect(i,j,.54,.54)
-  for(const lane of details.roads){
-    c.beginPath()
-    for(const [x,z] of lane.points)c.lineTo(x,z)
-    c.lineWidth=lane.width
-    c.strokeStyle=pal.edge+'32'
-    c.stroke()
-  }
-  for(const {x,z,w,d,h,kind} of arena.obstacles){
-    const high=h>=3
-    rect(c,x+.2,z+.5,w+.52,d+.69,.28,'#060c1ad4')
-    rect(c,x,z,w+.27,d+.29,.2,'#141726')
-    rect(c,x,z+.28,w,d,.18,pal.wall)
-    rect(c,x,z+.28,w,d,.18,'#12193266')
-    rect(c,x,z-(high?.55:.24),w,d,.17,high||kind==='prop'?pal.high:pal.wall)
-    rect(c,x,z-d/2-(high?.36:.05),w-.12,.38,.04,pal.edge+'a0')
-    if(high)rect(c,x,z-.44,w-.86,d-.8,.12,pal.floor+'4a')
-    if(kind==='pillar')rect(c,x,z-.44,w*.57,d*.56,.12,pal.accent)
-  }
-  c.resetTransform()
-  for(const tree of details.trees){
-    const x=Math.round(tree.x*scale+transform[4]),y=Math.round(tree.z*scale+transform[5])
-    symbol(c,ctx=>plant(ctx,arena.theme,tree),x,y,1)
-  }
+  // WebGL reads rows starting at the bottom. Flip once during downsampling.
+  c.translate(0,height)
+  c.scale(1,-1)
+  c.drawImage(overhead(g,cx,cz,scale),0,0,width,height)
+  const shade=c.createRadialGradient(width/2,height/2,80,width/2,height/2,240)
+  shade.addColorStop(0,'#08112a0d')
+  shade.addColorStop(1,'#08112a46')
+  c.fillStyle=shade
+  c.fillRect(0,0,width,height)
 }
 function special(c,x,z,elite,time){
   c.save()
@@ -259,8 +201,8 @@ export function radar(g,position=g.pos,yaw=g.yaw){
       disc(c,x,z,1.35*marker,'#33162c')
     }else if(e.elite||e.boss)special(c,x,z,e.elite,g.time)
     else{
-      disc(c,x,z,1.32*marker,'#ff3e42','#360f25',.6*marker)
-      disc(c,x-.17*marker,z-.28*marker,.65*marker,'#ff9585')
+      disc(c,x,z,1.5*marker,'#ff2537','#2d0b1c',.66*marker)
+      disc(c,x-.23*marker,z-.34*marker,.58*marker,'#ff9883')
     }
   }
   c.translate(position.x,position.z)
@@ -268,8 +210,8 @@ export function radar(g,position=g.pos,yaw=g.yaw){
   c.scale(marker,marker)
   c.beginPath()
   c.moveTo(0,-3.15);c.lineTo(2.42,2.1);c.lineTo(0,1.32);c.lineTo(-2.42,2.1);c.closePath()
-  c.lineWidth=1.28;c.strokeStyle='#082a33';c.stroke()
-  c.fillStyle='#73fff6';c.fill()
+  c.lineWidth=1.55;c.strokeStyle='#051629';c.stroke()
+  c.fillStyle='#10ffed';c.fill()
   c.lineWidth=.48;c.strokeStyle='#fff';c.stroke()
   c.restore()
   return available

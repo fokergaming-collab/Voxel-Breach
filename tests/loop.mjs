@@ -63,12 +63,23 @@ try{
     g.yaw=0
     input.tap=true
     advance(2)
-    for(const a of document.getAnimations())if(a.animationName==='jump'){a.pause();a.currentTime=245}
+    const digit=document.querySelector('.number.critical span')
+    const animation=digit.getAnimations()[0]
+    animation.pause()
+    const sample=t=>{
+      animation.currentTime=t
+      const style=getComputedStyle(digit)
+      return [new DOMMatrix(style.transform).m41,Number(style.opacity)]
+    }
+    const early=sample(125),late=sample(930)
+    if(Math.abs(late[0]-early[0])<25||late[1]>=.4||late[1]<=0)throw Error('Missing damage arc or fade')
+    animation.currentTime=245
   })
   assert.equal(await page.locator('#gun.multiple').count(),0)
   await shot('hit')
   assert.match(await page.locator('.number.critical').first().textContent(),/^\d+$/)
   await page.evaluate(()=>{
+    document.querySelector('.number.critical span').getAnimations()[0].finish()
     const g=driver.game,e=g.enemies.list[0]
     g.pos.set(e.position.x,1.65,e.position.z+2)
     g.pitch=g.yaw=0
@@ -139,10 +150,12 @@ try{
       assert.ok(Math.abs(closed.gap-1.01)<.001)
       assert.equal(closed.feet,1.22)
       await page.keyboard.press('KeyE')
-      await page.evaluate(()=>advance(39))
+      await page.evaluate(()=>advance(26))
       await page.waitForTimeout(300)
       await shot('opening'+stage)
       await page.evaluate(()=>advance(25))
+      assert.equal((await get()).state,'reel')
+      await page.keyboard.press('Space')
       assert.equal((await get()).state,'loot')
       await page.waitForTimeout(400)
       await shot('weapon'+stage)
