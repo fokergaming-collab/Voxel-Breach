@@ -1,4 +1,4 @@
-# Voxel Breach 2.2.1
+# Voxel Breach 2.2.2
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
@@ -21,7 +21,7 @@ Podczas gry naciśnij **Esc** lub **P**. Przycisk **Zapisz grę** zachowa stan a
 7. Po bossie każdy może podejść do tej samej skrzyni i nacisnąć **E**. Każdy ogląda własną animację i dostaje osobno wylosowaną broń. Możesz ją zabrać (**E**), zostawić (**Q**) lub jako gość pominąć skrzynię klawiszem **E** przy portalu. Gospodarz zabiera drużynę na następną arenę, gdy wszyscy zakończą wybór.
 8. Gospodarz zapisuje kampanię ze swoim wyposażeniem i ulepszeniami. Nowy pokój zaczyna od stanu gospodarza. Indywidualne wybory gości przechodzą na kolejne areny w tym pokoju. Ich zapisy kampanii pozostają bez zmian.
 
-Pokój działa w przeglądarce gospodarza i zamyka się przy jego wyjściu. Połączenie wykorzystuje WebRTC i publiczną usługę sygnalizacji PeerJS. Graj z zaufanymi znajomymi, ponieważ uczestnicy mogą poznać swój adres IP. Sieci blokujące WebRTC mogą uniemożliwić połączenie. W razie problemu sprawdź kod, połączenie z internetem i czy gospodarz nadal czeka w pokoju.
+Pokój działa w przeglądarce gospodarza i zamyka się przy jego wyjściu. PeerJS przekazuje ofertę połączenia. Gra najpierw próbuje połączyć graczy bezpośrednio przez WebRTC. Po ok. 3 sekundach uruchamia też połączenie zapasowe przez WebSocket na Vercelu (`/api/relay`). Gospodarz wybiera pierwszy działający kanał. Graj z zaufanymi znajomymi, ponieważ uczestnicy mogą poznać swój adres IP. W razie problemu sprawdź kod, dostęp do PeerJS oraz czy gospodarz nadal czeka w pokoju.
 
 ## Jak grać
 

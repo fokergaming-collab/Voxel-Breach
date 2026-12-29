@@ -1,5 +1,6 @@
-// The only server is the host. PeerServer brokers the initial WebRTC
-// handshake. The ordered data channels carry both control and game packets.
+import {Relay} from './relay.js'
+
+// PeerJS brokers the offer. The host runs the game over WebRTC or a paired socket.
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const prefix='vbreach-3-'
 export function roomCode(){
@@ -28,43 +29,75 @@ export class Room {
     this.members=[0]
     this.events=events
     this.links=new Map()
+    this.attempts=new Set()
   }
   async open(){
     this.timeout=setTimeout(()=>this.fail('timeout'),18000)
     try{
       const {Peer}=await import('peerjs')
       if(this.closed)return
-      const peer=this.peer=new Peer(this.host?prefix+this.code:crypto.randomUUID(),{secure:true})
+      const peer=this.peer=new Peer(this.host?prefix+this.code:crypto.randomUUID(),{
+        secure:true,config:{iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]}
+      })
       peer.on('error',e=>{
-        if(this.closed||this.playing)return
+        if(this.closed||this.playing||e.type==='webrtc'&&this.attempts.size)return
         if(this.host&&this.ready&&e.type!=='network'&&e.type!=='server-error')return
         this.fail(e.type)
       })
       peer.on('connection',c=>{
         if(!this.host||this.closed){c.close();return}
-        c.on('open',()=>{
-          if(this.closed){c.close();return}
-          const id=[1,2,3].find(n=>!this.links.has(n))
-          if(this.playing||!id){
-            c.send({type:'reject',reason:this.playing?'started':'full'})
-            setTimeout(()=>c.close(),500)
-            return
-          }
-          this.bind(c,id)
-          c.send({type:'accept',id})
-          this.roster()
-        })
+        if(this.attempts.size>=8){c.close();return}
+        this.negotiate(c,c.metadata?.relay)
       })
       peer.on('open',()=>{
         if(this.closed||this.ready)return
         if(this.host)this.roster()
-        else this.bind(peer.connect(prefix+this.code,{reliable:true,serialization:'json'}),0)
+        else{
+          const relay=crypto.randomUUID()
+          this.negotiate(peer.connect(prefix+this.code,{reliable:true,serialization:'json',metadata:{relay}}),relay)
+        }
       })
     }catch{this.fail('network')}
   }
-  bind(c,id){
+  negotiate(direct,token){
+    // The host chooses the first open transport. The guest waits for the
+    // host's answer on that transport, so a late ICE success can't add a ghost.
+    let relay
+    const fallback=setTimeout(()=>{
+      if(!/^[a-f0-9-]{36}$/.test(token))return
+      if(!this.host)this.events.relay?.()
+      relay=new Relay(token,this.host)
+      listen(relay)
+    },2800)
+    const deadline=setTimeout(()=>finish(),18000)
+    const finish=(chosen,first)=>{
+      if(!this.attempts.delete(finish))return
+      clearTimeout(fallback)
+      clearTimeout(deadline)
+      if(chosen!==direct)direct.close()
+      if(chosen!==relay)relay?.close()
+      if(!chosen)return
+      if(!this.host){this.bind(chosen,0,first);return}
+      const id=[1,2,3].find(n=>!this.links.has(n))
+      if(this.playing||!id){
+        chosen.send({type:'reject',reason:this.playing?'started':'full'})
+        setTimeout(()=>chosen.close(),500)
+        return
+      }
+      this.bind(chosen,id)
+      chosen.send({type:'accept',id})
+      this.roster()
+    }
+    const listen=c=>{
+      if(this.host)c.on('open',()=>finish(c))
+      else c.on('data',m=>finish(c,m))
+    }
+    this.attempts.add(finish)
+    listen(direct)
+  }
+  bind(c,id,first){
     this.links.set(id,c)
-    c.on('data',m=>{
+    const receive=m=>{
       if(this.closed||!m||typeof m.type!=='string'||this.links.get(id)!==c)return
       if(m.type==='bye'){this.drop(id);return}
       if(!this.host&&!this.playing){
@@ -78,10 +111,12 @@ export class Room {
         }
       }
       if(this.ready)this.events.receive(id,m)
-    })
+    }
+    c.on('data',receive)
     const remove=()=>{if(this.links.get(id)===c)this.drop(id,true)}
     c.on('close',remove)
     c.on('error',remove)
+    if(first)receive(first)
   }
   drop(id,lost=false){
     if(this.closed)return
@@ -119,8 +154,12 @@ export class Room {
     if(this.closed)return
     this.closed=true
     clearTimeout(this.timeout)
+    for(const cancel of this.attempts)cancel()
     this.send({type:'bye'})
     const peer=this.peer
-    setTimeout(()=>peer?.destroy(),250)
+    setTimeout(()=>{
+      for(const c of this.links.values())c.close()
+      peer?.destroy()
+    },250)
   }
 }

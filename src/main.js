@@ -160,8 +160,11 @@ function finish(won){
   sfx(won?'level':'death')
 }
 function connect(code){
-  show('connecting',panel('Łączenie…','<p>Trwa nawiązywanie połączenia z pokojem.</p>'))
+  show('connecting',panel('Łączenie…','<p id="connectionStatus">Trwa nawiązywanie połączenia z pokojem.</p>'))
   const session=room=new Room(code,{
+    relay(){
+      if(room===session&&state==='connecting')$('connectionStatus').textContent='Próbuję połączyć przez serwer gry…'
+    },
     changed(){
       if(room!==session)return
       if(!session.playing)show('lobby',lobbyPage(session))
@@ -187,7 +190,16 @@ function connect(code){
     error(reason){
       if(room!==session)return
       if(session.playing)home()
-      else{closeRoom();activate('coop')}
+      else{
+        closeRoom()
+        activate('coop')
+        if(code)$('roomCode').value=code
+        const error=document.createElement('p')
+        error.setAttribute('role','alert')
+        error.textContent=reason
+        $('roomCode').parentElement.after(error)
+        return
+      }
       notice(reason)
     }
   })

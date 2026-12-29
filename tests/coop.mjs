@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 const url=process.argv[2]||process.env.VB_URL||'http://127.0.0.1:5187/'
 const probe=url.startsWith('http://127.0.0.1:')
 const count=Number(process.argv[3]||2)
+const forceRelay=process.argv.includes('--relay')
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
 const errors=[],pages=[]
 const click=(p,a)=>p.locator('[data-action="'+a+'"]:visible').first().click({timeout:15000})
@@ -14,6 +15,19 @@ const shot=(p,name)=>p.screenshot({path:'test-results/'+name+'.jpg',quality:90,a
 async function open(){
   const p=await browser.newPage({viewport:{width:960,height:540}})
   pages.push(p)
+  if(forceRelay)await p.addInitScript(()=>{
+    // Keep PeerJS signaling but prevent all direct ICE candidates.
+    window.RTCPeerConnection=class extends RTCPeerConnection {
+      constructor(config){super({...config,iceServers:[],iceTransportPolicy:'relay'})}
+    }
+    window.relays=[]
+    window.WebSocket=class extends WebSocket {
+      constructor(...args){
+        super(...args)
+        if(new URL(this.url).pathname==='/api/relay')window.relays.push(this)
+      }
+    }
+  })
   await p.addInitScript(()=>{
     window.tracks=[]
     const start=AudioBufferSourceNode.prototype.start
@@ -60,6 +74,13 @@ try{
     pages.pop()
   }
   await shot(host,'lobby')
+  if(forceRelay){
+    for(const p of pages)assert.ok(await p.evaluate(()=>relays.some(ws=>ws.readyState===1)))
+    const guest=pages[1]
+    await guest.evaluate(()=>relays.find(ws=>ws.readyState===1).close())
+    await guest.waitForFunction(()=>relays.length>1&&relays.at(-1).readyState===1)
+    console.log('Relay used, reconnecting before launch')
+  }
   await click(host,'launch')
   const guest=pages[1]
   const guestShot=()=>guest.evaluate(()=>{

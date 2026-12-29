@@ -38,7 +38,7 @@ export function initUI(muted){
     ${btn('settings','Ustawienia','Settings')}
   </nav></div>
   <div id="tools"></div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.2.1</small></footer>`
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.2.2</small></footer>`
   tools(muted)
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`
@@ -144,7 +144,7 @@ export function coopPage(slot,run){
     <div class="divider">lub dołącz kodem</div>
     <div class="joinRow"><input id="roomCode" maxlength="9" placeholder="KOD GRY" aria-label="Kod pokoju" autocomplete="off" spellcheck="false">${btn('join','Dołącz','Users')}</div>
     <p>Zdobywacie XP razem. Każdy wybiera swoje ulepszenia i otwiera tę samą skrzynię po własną broń. Gospodarz otwiera portal i zapisuje grę.</p>
-    <p>Graj z zaufanymi osobami. Połączenie WebRTC może ujawnić im Twój adres IP.</p>`,
+    <p>Graj z zaufanymi osobami. WebRTC może ujawnić im Twój adres IP. W razie potrzeby dane gry prześle serwer Vercel.</p>`,
     '2–4 graczy · online','roomPanel')
 }
 export function lobbyPage(room){
