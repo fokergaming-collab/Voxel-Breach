@@ -49,10 +49,13 @@ function roll(floor=0){
   return Math.max(floor,n<.31?0:n<.66?1:n<.86?2:n<.97?3:4)
 }
 // Prefer unseen models, then higher rarities, then new legendary editions.
-export function loot(r){
+export function loot(r,discovered){
   if(!stageHasChest(r.stage))return null
   const remaining=WEAPONS.filter(w=>!r.inventory.some(i=>i.id===w.id))
-  if(remaining.length) return {id:pick(remaining).id,rarity:roll(2)}
+  if(remaining.length){
+    const unseen=remaining.filter(w=>!discovered?.has(w.id))
+    return {id:pick(unseen.length?unseen:remaining).id,rarity:roll(2)}
+  }
   const eligible=r.inventory.filter(i=>i.rarity<4)
   if(!eligible.length){
     const min=Math.min(...r.inventory.map(i=>i.mk||0))

@@ -9,14 +9,14 @@ export const REVEAL=1.82
 // Materials and geometry exist only during the encounter reveal.
 const styles={
   sultan:  [ 1,.40,.96,'coin',12],
-  jade:    [-1,.10,1.12,'fang',7],
+  jade:    [-1,.25,.93,'fang',7],
   furnace: [-1,.23,.82,'cinder',8],
-  admiral: [ 1,.93,1.26,'tide',6],
-  frost:   [ 1,.09,1.02,'ice',6],
+  admiral: [ 1,.61,.90,'tide',6],
+  frost:   [ 1,.22,.93,'ice',6],
   ronin:   [-1,.64,.94,'petal',5],
   matrix:  [ 1,.81,1.08,'pixel',4],
   ra:      [-1,.21,1.20,'sun',16],
-  spore:   [ 1,.18,1.14,'spore',9],
+  spore:   [ 1,.28,.97,'spore',9],
   abyss:   [-1,.92,1.32,'shard',10]
 }
 
@@ -27,7 +27,7 @@ export function bossScene(g){
   root.rotation.y=e.model.rotation.y
   const size=new T.Box3().setFromObject(e.model,true).getSize(new T.Vector3())
   const height=Math.max(size.y,e.height)
-  const center=e.position.y+height*.52
+  const center=e.position.y+height*(e.kind==='admiral'?.32:.52)
   const color=new T.Color(e.cfg.color), white=new T.Color(0xfff9eb)
   const cube=new T.BoxGeometry()
   const material=new T.MeshBasicMaterial({transparent:true,depthWrite:false})
@@ -54,6 +54,7 @@ export function bossScene(g){
   root.add(rim)
   g.world.add(root)
   const target=new T.Vector3()
+  const wideTarget=new T.Vector3(e.position.x,center-.095*height,e.position.z)
   const pose=(i,x,y,z,w,h,d,rx,ry,rz)=>{
     obj.position.set(x,y,z)
     obj.rotation.set(rx,ry,rz)
@@ -114,12 +115,13 @@ export function bossScene(g){
     const angle=e.model.rotation.y+sign*(arc*(1-u)-.52*release-.18)
     const camera=g.camera
     const reach=Math.max(height*1.62,size.x*1.07/camera.aspect)
-    const dist=lerp(height*(1.02-.27*smoothstep(t,0,1.32)),Math.min(10.3,reach)*(1-.09*focus),release)
+    const close=Math.max(height,size.x*.81)*(1.12-.25*smoothstep(t,0,1.32))
+    const dist=lerp(close,Math.min(10.3,reach)*(1-.09*focus),release)
     const y=lerp(height*elevation+e.position.y,center*.41,release)
     g.pos.set(e.position.x+dist*Math.sin(angle),Math.max(.34,y),e.position.z+dist*Math.cos(angle))
-    e.rig.weak.getWorldPosition(target)
+    e.glint.getWorldPosition(target)
     target.y+=.13*height*(smoothstep(t,0,1.5)-1)
-    target.lerp(new T.Vector3(e.position.x,center-.095*height,e.position.z),release)
+    target.lerp(wideTarget,release)
     camera.lookAt(target)
     const kick=g.prefs.shake&&!reduced?Math.sin(46*t)*.018*(1-smoothstep(Math.abs(t-REVEAL),0,.26)):0
     camera.rotateZ(kick+sign*(.065*(1-release)-.026*Math.sin(Math.PI*focus)))

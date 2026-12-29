@@ -14,14 +14,30 @@ const arsenal={
   reload:380, insert:220, ready:180, shells:440, cell:460, charge:260,
   knife:290, knifeHit:320
 }
-async function loadArsenal(){
+// Second sprite: shot, release, insertion, lock per receiver, then all optics.
+// Keep the order explicit so sorting the in-game catalog cannot move a sound.
+const actions={
+  echo:[218,333,305,233],hydra:[724,468,305,233],wasp:[223,327,305,233],
+  razor:[792,428,305,233],thunder:[418,451,305,233],lynx:[447,378,305,233],
+  bison:[269,525,305,233],harpoon:[791,365,305,244],orion:[789,389,305,233],
+  viper:[128,310,305,233],cyclone:[393,498,305,233],nova:[658,487,305,244],
+  prism:[918,343,305,244],ember:[207,356,305,244],pulsar:[315,295,305,244]
+}
+const mechanics={}
+for(const [id,lengths] of Object.entries(actions)){
+  for(const [i,name] of ['fire','reload','insert','ready'].entries())mechanics[name+':'+id]=lengths[i]
+}
+for(const id of ['pistol','smg','shotgun','rifle','revolver','marksman','minigun','plasma','railgun',...Object.keys(actions)]){
+  mechanics['aim:'+id]=250
+}
+async function loadSprite(file,cues){
   try{
-    const response=await fetch('/audio/arsenal.wav')
+    const response=await fetch('/audio/'+file+'.wav')
     if(!response.ok)return
     const sprite=await ctx.decodeAudioData(await response.arrayBuffer())
     const samples=sprite.getChannelData(0)
     let ms=0, start=0
-    for(const [key,duration] of Object.entries(arsenal)){
+    for(const [key,duration] of Object.entries(cues)){
       ms+=duration
       const end=Math.round(ms*sprite.sampleRate/1000)
       if(end>samples.length+1)return
@@ -74,7 +90,8 @@ export function unlockSound(){
     })
     bus.connect(main).connect(ctx.destination)
     main.gain.value=muted?0:volume
-    loadArsenal()
+    loadSprite('arsenal',arsenal)
+    loadSprite('mechanics',mechanics)
     loadChest()
   }
   if(ctx.state==='suspended')ctx.resume()
@@ -103,7 +120,7 @@ const levels={
   kill:.47, bossKill:.69, hurt:.46, death:.67, level:.46, step:.13,
   melee:.29, enemyShot:.24, bossCharge:.29, bossShot:.49, open:.54, warp:.37,
   jump:.25, land:.29, slide:.28, chestDrop:.51, reward:.37,
-  insert:.42, knife:.39, knifeHit:.55, stage:.53, flyby:.17
+  insert:.42, knife:.39, knifeHit:.55, stage:.53, flyby:.17, aim:.18, summon:.37, reveal:.62
 }
 
 function bake(name,gun){
@@ -152,6 +169,13 @@ function bake(name,gun){
         tone(57*d,51,.1,711*p,297*p)
         if(gun==='shotgun')latch(300,.69)
       }
+      break
+    }
+    case 'aim':{
+      const p=weapons[gun]?.[0]??1
+      noise(0,157,.71,180,1580,52)
+      latch(76,p*1.14)
+      if(weapons[gun]?.[3])tone(18,122,.24,562*p,963*p,44)
       break
     }
     case 'reload':
@@ -320,6 +344,25 @@ function bake(name,gun){
       noise(17,250,.74,230,1240,112)
       noise(48,232,.88,92,530,99)
       break
+    case 'summon':{
+      const p=1.22-gun*.046
+      noise(0,1320,1.04,65,620,370)
+      tone(0,1400,.37,116*p,37,110)
+      tone(600,1200,.32,58,309*p,995)
+      noise(930,895,.76,320,4800,786)
+      break
+    }
+    case 'reveal':{
+      const p=1.24-gun*.047
+      noise(0,220,.94,1100,6400)
+      noise(12,1040,1.63,34,1360,5)
+      tone(0,906,.61,186*p,32,3)
+      tone(18,1200,.36,85*p,39,22)
+      tone(39,1180,.16,525*p,312*p,7)
+      if(gun%2)glint(95,p)
+      else latch(85,.67*p)
+      break
+    }
     case 'stage':
       // Rising air rush, low impact on reveal, then fading glass overtones.
       noise(0,1020,.96,96,1640,360)
@@ -383,9 +426,12 @@ export function sfx(name,gun){
   const model=arsenalById.get(gun)
   const frame=model?.frame||gun
   const sample=model?.sample||frame
-  let key=name==='fire'?'fire:'+sample:name==='reward'?name+':'+gun:name
+  const specific=name+':'+gun
+  const custom=specific in mechanics&&bank.has(specific)
+  let key=custom?specific:name==='fire'?'fire:'+sample:
+    ['reward','summon','reveal','aim'].includes(name)?specific:name
   const handling=name==='reload'||name==='insert'||name==='ready'
-  if(handling&&gun){
+  if(handling&&gun&&!custom){
     const energy=weapons[sample]?.[3]
     if(name==='reload'){
       if(energy&&bank.has('cell'))key='cell'
@@ -399,15 +445,16 @@ export function sfx(name,gun){
   const source=ctx.createBufferSource()
   source.buffer=buffer
   const variance=name==='open'||name==='stage'||name==='flyby'?0:name==='step'?.15:name==='fire'?.055:.027
-  const pitch=handling?(weapons[sample]?.[0]??1):name==='fire'?(model?.pitch??1):1
+  const pitch=custom?1:handling||name==='aim'?(weapons[sample]?.[0]??1)*(model?.pitch??1):name==='fire'?(model?.pitch??1):1
   source.playbackRate.value=pitch*(1+(Math.random()*2-1)*variance)
-  if(name==='fire'&&gun==='echo'){
+  if(!custom&&name==='fire'&&gun==='echo'){
     const muffler=ctx.createBiquadFilter()
     muffler.type='lowpass'
     muffler.frequency.value=910
     source.connect(muffler).connect(bus)
   }else source.connect(bus)
   source.start(now+(delay[name]||0))
+  return source
 }
 
 // Keep the incoming melee warning distinct from the player's blade.

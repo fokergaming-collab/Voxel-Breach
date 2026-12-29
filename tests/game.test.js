@@ -92,6 +92,17 @@ test('all drops are unique and the original pistol can be re-equipped',()=>{
   assert.equal(weaponStats(r,r.inventory[0]).id,'pistol')
 })
 
+test('new runs favor undiscovered guns without duplicating equipped ones',()=>{
+  const r=freshRun()
+  r.stage=10
+  const discovered=new Set(WEAPONS.slice(0,-1).map(w=>w.id))
+  const drop=loot(r,discovered)
+  assert.equal(drop.id,WEAPONS.at(-1).id)
+  equipDrop(r,drop)
+  const next=loot(r,discovered)
+  assert.ok(!r.inventory.some(w=>w.id===next.id))
+})
+
 test('every weapon gets a physical modification for each mod slot',()=>{
   const shape=(id,mods)=>{
     const gun=createWeaponModel(id,0,mods), sizes=[]

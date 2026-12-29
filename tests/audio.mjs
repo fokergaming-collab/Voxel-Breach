@@ -11,7 +11,7 @@ try{
     if(offline)await page.route('**/audio/*',r=>r.abort())
     await page.goto(new URL('/mark.svg',url).href)
     const result=await page.evaluate(async({sampleRate,offline})=>{
-      let context,loaded
+      let context,loaded,sprites=0
       const decoded=new Promise(resolve=>loaded=resolve)
       const sources=[]
       window.AudioContext=class extends OfflineAudioContext {
@@ -22,7 +22,7 @@ try{
         resume(){}
         async decodeAudioData(bytes){
           const buffer=await super.decodeAudioData(bytes)
-          if(buffer.duration>7)setTimeout(loaded,0)
+          if(buffer.duration>7&&++sprites===2)setTimeout(loaded,0)
           return buffer
         }
         createBufferSource(){
@@ -50,11 +50,25 @@ try{
       audio.mix(0,false)
       audio.melee(false)
       audio.mix(.5,false)
+      const baseCount=sources.length
+      const {WEAPONS}=await import('/src/arsenal.js')
+      for(const w of WEAPONS){
+        audio.sfx('aim',w.id)
+        if(w.frame)for(const action of ['fire','reload','insert','ready'])audio.sfx(action,w.id)
+      }
+      const custom=sources.slice(baseCount)
+      for(let chapter=1;chapter<=10;chapter++){
+        audio.sfx('summon',chapter)
+        audio.sfx('reveal',chapter)
+      }
       const buffers=sources.map(s=>s.buffer)
       const output=await context.startRendering()
       return {
-        sizes:buffers.map(b=>Math.round(b.duration*1000)),
-        flyby:sources.slice(-2).map(s=>Math.round(s.buffer.duration*1000/s.playbackRate.value)),
+        sizes:buffers.slice(0,baseCount).map(b=>Math.round(b.duration*1000)),
+        flyby:sources.slice(baseCount-2,baseCount).map(s=>Math.round(s.buffer.duration*1000/s.playbackRate.value)),
+        count:custom.length, total:sources.length,
+        unique:new Set(custom.map(s=>s.buffer)).size,
+        samples:custom.reduce((sum,s)=>sum+Math.round(s.buffer.duration*1000),0),
         valid:[...buffers,output].every(b=>{
           const data=b.getChannelData(0)
           return data.every(v=>Number.isFinite(v)&&Math.abs(v)<1)&&data.some(v=>Math.abs(v)>.1)
@@ -62,6 +76,12 @@ try{
       }
     },{sampleRate,offline})
     assert.ok(result.valid)
+    assert.equal(result.total,127)
+    assert.equal(result.count,84)
+    if(!offline){
+      assert.equal(result.unique,84)
+      assert.equal(result.samples,27368)
+    }
     assert.equal(result.sizes.length,23)
     assert.deepEqual(result.flyby,[280,280])
     if(!offline)assert.deepEqual(result.sizes.slice(0,-3),[

@@ -73,7 +73,38 @@ try{
     return {dist,done:!driver.game.transition}
   })
   assert.deepEqual(reduced,{dist:0,done:true})
+  const stillBoss=await page.evaluate(()=>{
+    visit(40)
+    const g=driver.game,t=g.run.elapsed,p=g.pos.clone()
+    frameAt(1.3)
+    const dist=g.pos.distanceTo(p)
+    frameAt(2.85)
+    return {dist,done:!g.transition&&g.run.elapsed===t&&g.pos.z===g.arena.spawn.z}
+  })
+  assert.deepEqual(stillBoss,{dist:0,done:true})
   await page.emulateMedia({reducedMotion:'no-preference'})
+  for(const [width,height] of [[390,844],[844,390],[1152,648]]){
+    await page.setViewportSize({width,height})
+    for (const n of [10,40,90,100]){
+      await page.evaluate(stage=>{
+        driver.game.resize()
+        visit(stage)
+        frameAt(.94)
+      },n)
+      if(width===1152)await shot('close'+n)
+      await page.evaluate(()=>frameAt(2.55))
+      const box=await page.locator('.boss-name').boundingBox()
+      assert.ok(box&&box.x>=0&&box.x+box.width<=width,'Clipped boss name '+n+' at '+width)
+      if(width===390)await shot('mobileBoss'+n)
+      if(n===10)await page.touchscreen.tap(188,216)
+      else await page.keyboard.press('Space')
+      assert.ok(await page.evaluate(()=>{
+        const g=driver.game,elapsed=g.run.elapsed
+        advance(.02)
+        return !g.transition&&!driver.input.jump&&g.pos.z===g.arena.spawn.z&&g.run.elapsed===elapsed
+      }))
+    }
+  }
   const icons=await page.evaluate(()=>{
     const {game:g,WEAPONS}=driver
     visit(100)

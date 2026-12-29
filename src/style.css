@@ -43,7 +43,7 @@ button:active{scale:.98}
 .panel{width:min(440px,94vw);padding:clamp(22px,4vw,36px);border:1px solid #ffffff27;background:linear-gradient(135deg,#192333f7,#0b111cf7);box-shadow:0 30px 100px #0006;position:relative;border-radius:9px;animation:open .18s ease-out}
 .panel>.square{position:absolute;top:18px;right:18px;width:36px;height:36px;background:#ffffff0b}
 @keyframes open{from{transform:translateY(12px);opacity:0}}
-.panel.wide{width:min(620px,95vw)}
+.panel.wide{width:min(620px,calc(100vw - 24px))}
 .centered{text-align:center}
 h2,h3,small,.numbers{font-family:var(--face);text-transform:uppercase}
 h2{font-size:clamp(34px,5vh,56px);line-height:1;font-weight:800;margin-bottom:26px}
@@ -80,7 +80,7 @@ kbd{font:700 15px var(--face);color:#f3f5fc;border:1px solid #ffffff45;padding:3
 .audition .icon{margin-right:5px;color:var(--hot)}
 @media(max-width:520px){.catalog{grid-template-columns:repeat(6,1fr)}.armory{padding:18px 12px}.audition .icon{width:1em}}
 @media(max-height:550px) and (orientation:landscape){
-  .panel.armory{display:grid;width:min(820px,96vw);grid-template-columns:52% 46%;column-gap:2%;align-items:center;padding:12px 18px}
+  .panel.armory{display:grid;width:min(820px,calc(100vw - 20px));grid-template-columns:52% 46%;column-gap:2%;align-items:center;padding:12px 18px}
   .armory>*{grid-column:1}
   .armory .catalog{grid-area:1/2/7/3;grid-template-columns:repeat(5,1fr);padding-top:46px}
   .armory .numbers{margin:7px auto;width:100%}

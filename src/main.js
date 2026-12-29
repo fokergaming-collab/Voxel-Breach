@@ -43,6 +43,11 @@ const reset=()=>{
 }
 let game,state='home',returnPage='home',index=0,cards,locked=false,timer,frame=0
 let cardPress=null, cardsReadyAt=0
+const auditionTimers=[]
+function stopAudition(){
+  for(const id of auditionTimers)clearTimeout(id)
+  auditionTimers.length=0
+}
 const preview=previewer()
 initUI(prefs.muted)
 paintSight(prefs)
@@ -53,6 +58,7 @@ function notice(s){
   timer=setTimeout(()=>$('notice').textContent='',2900)
 }
 function show(next,html=''){
+  stopAudition()
   preview.stop()
   reset()
   state=next
@@ -126,7 +132,7 @@ function start(){
       won(){show('won',endPage(game.run,true));sfx('level')},
       dead(){show('dead',endPage(game.run));sfx('death')}
     })
-    game.start()
+    game.start(stats.unlocked)
     stats.runs++
     stats.lvl=Math.max(1,stats.lvl)
     save()
@@ -151,7 +157,13 @@ function cycle(dir){
 function activate(a){
   unlockSound()
   if(a.startsWith('listen-')&&state==='arsenal'){
-    sfx(a.slice(7),WEAPONS[index].id)
+    stopAudition()
+    const w=WEAPONS[index], name=a.slice(7)
+    sfx(name,w.id)
+    if(name==='reload'){
+      auditionTimers.push(setTimeout(()=>sfx('insert',w.id),w.reload*720),
+        setTimeout(()=>sfx('ready',w.id),w.reload*1000))
+    }
     return
   }
   if(a!=='play')sfx('click')

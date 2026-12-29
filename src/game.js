@@ -49,8 +49,9 @@ export class Game {
     this.vm.dispose()
     this.enemies=this.arena=this.objects=this.traces=null
   }
-  start(){
+  start(discovered=[]){
     this.run=freshRun()
+    this.discovered=new Set(discovered)
     this.seed=Math.floor(Math.random()*2147483647)
     this.load()
   }
@@ -269,7 +270,7 @@ export class Game {
       if(!this.clear&&!this.enemies.list.length){
         this.clear=true
         if(r.pending)this.events.cancelFire()
-        this.drop=loot(r)
+        this.drop=loot(r,this.discovered)
         this.objects.clear(this.drop,r.mods)
         message(this.drop?'Skrzynia z bronią!':'Portal otwarty!')
         if(this.drop)this.chestLanding=.58

@@ -490,6 +490,19 @@ function furnish(root, p, { obstacles: allCover, mapDetails }, random, glow) {
   dressDistrict(p, { obstacles: allCover, mapDetails, wall, rod, quad, boulder, profile, glow })
   streetDetails(p, { X, obstacles, wall, rod, quad, boulder, profile, glow, random: randomSource(random()) })
 
+  // The detailed floor stops at the playable boundary. Continue below the
+  // scenery out to the fog horizon, without stretching the paving or adding
+  // a draw call. A slight overlap under the walls hides rounded lower edges.
+  const outside = port ? 0x2499b6 : p.stone
+  for (let side = 0; side < 4; side++) {
+    const { local } = wall(0, 0, side * Math.PI / 2)
+    const span = (side % 2 ? Z : X) - 1
+    const depth = (side % 2 ? X : Z) - 1
+    const level = port ? -.72 : -.055
+    quad(local(-span, level, -depth), local(span, level, -depth),
+      local(230, level, -230), local(-230, level, -230), outside)
+  }
+
   function markTree({ x, z }, r) {
     if (Math.abs(x) < X && Math.abs(z) < Z) mapDetails.trees.push({ x, z, r })
   }
@@ -617,7 +630,6 @@ function furnish(root, p, { obstacles: allCover, mapDetails }, random, glow) {
       ridge(k * TAU / 18, 78 + random() * 12, h)
     }
     if (port) {
-      box(0, -1.42, 0, 216, 1.4, 216, 0x2499b6)
       for (let i = 0; i < 190; i++) {
         const x = (random() - 0.5) * 112, z = (random() - 0.5) * 112
         if (Math.abs(x) > X || Math.abs(z) > Z) box(x, -0.68, z, 0.6 + random() * 3, 0.04, 0.25, 0x83dce2)
@@ -661,6 +673,7 @@ function furnish(root, p, { obstacles: allCover, mapDetails }, random, glow) {
           }
           if (side >= 1 && i % 4 === 1) {
             const tower = 10 + random() * 7
+            box(0, -.54, -2.35, 2.45, 1.36, 2.45, iron)
             box(0, tower / 2, -2.35, 1.1, tower, 1.1, 0xe4a135)
             box(0, tower, -2.35, 13, 0.6, 1.26, 0xe7aa3c)
             box(-1.36, tower - 1.15, -2.35, 1.7, 1.7, 1.6, 0x395b67)
@@ -778,6 +791,39 @@ function furnish(root, p, { obstacles: allCover, mapDetails }, random, glow) {
     return finish()
   }
   if (!market) outdoors()
+  if (market) {
+    // Close the four corner lots between the old walls. Rows of flat roofs
+    // beyond them dissolve into the haze during the wide opening shot.
+    const city = randomSource('bazaar skyline')
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      const { box, local } = wall(x * (X + 8), z * (Z + 8), 0)
+      const h = 6 + city() * 4
+      box(0, h / 2, 0, 13, h, 13, p.walls[2])
+      box(0, h, 0, 13.3, .32, 13.3, p.trim)
+      box(0, h + 1, 0, 8, 2, 8, p.walls[1])
+      profile(local(0, h + 2, 0), [[0, 3.8], [.4, 3.8, 0xd79c46], [2, 3.1, p.accent],
+        [3.1, 1.9, p.accent], [3.8, .36, p.accent], [5, 0, 0xf0af32]], 12)
+      for (const s of [-1, 1]) {
+        box(5 * s, h + 1.8, 5 * s, 1.3, 3.6, 1.3, p.trim)
+        box(5 * s, h + 3.6, 5 * s, 1.55, .4, 1.55, p.accent)
+      }
+    }
+    for (let side = 0; side < 4; side++) {
+      const { box } = wall(0, 0, side * Math.PI / 2)
+      for (const depth of [60, 74, 91]) {
+        for (let x = 6 - depth; x < depth; x += 12) {
+          const w = 8 + city() * 3, h = 4 + city() * 10
+          const z = -depth + city() * 2 - 1
+          box(x, h / 2, z, w, h, 10, p.walls[Math.floor(city() * p.walls.length)])
+          box(x, h, z, w + .3, .36, 10.3, p.trim)
+          if (city() < .48) box(x + 1, h + 1.3, z, 5, 2.6, 5, p.walls[0])
+          if (depth === 60) for (const u of [-2.4, 0, 2.4]) {
+            box(x + u, h - 1.85, z + 5, 1, 1.48, .1, p.shutter)
+          }
+        }
+      }
+    }
+  }
   // The perimeter is made of contiguous terraced houses, with taller
   // rooftop rooms set back from the street. No false passage between them.
   for (let side = 0; market && side < 4; side++) {

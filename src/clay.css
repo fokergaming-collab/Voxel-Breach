@@ -1,6 +1,6 @@
 /* Rounded, double-edged plastic shells with a soft bottom lip. */
 :root{--ink:#121a2a;--hot:#ff9d31;--face:'Jersey 10',sans-serif;--shell:linear-gradient(155deg,#3b4c62 0%,#29354b 60%,#222e42 100%);--rim:inset 0 2px 1px #ffffff42,inset 2px 0 2px #ffffff16,inset -2px -4px 2px #08112047,0 3px 0 #111829,0 6px 12px #0e162a39}
-.panel,.cards button,.btn,.square,kbd,.configTabs,.shapes,.palette button,.dots button:before{border-radius:14px}
+.panel,.cards button,.btn,.square,kbd,.configTabs,.shapes,.palette button{border-radius:14px}
 .panel{box-shadow:inset 1px 3px 1px #ffffff25,inset -2px -6px 3px #05081842,0 6px 0 #0d1320,0 24px 80px #0006;background:linear-gradient(145deg,#293950,#152033);border:3px solid #101828;border-radius:26px}
 .btn,.square,.panel>.square{background:var(--shell);border:2px solid #101927;box-shadow:var(--rim)}
 .btn.primary{background:linear-gradient(176deg,#ffb541,#ff8f25 55%,#ff7b12);border:2px solid #512506;box-shadow:inset 0 3px 1px #ffdf85,inset 0 -4px 2px #df5305,0 3px 0 #8e370f,0 6px 14px #100a0338;color:#281b19}
