@@ -3,6 +3,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {createWeaponModel} from './weapons.js'
 import {colors} from './progression.js'
+import {createPortal} from './portal.js'
 
 export function lighting(scene){
   const sun=new T.DirectionalLight(0xfff4e4,2.25)
@@ -79,51 +80,16 @@ export function previewer(){
 }
 
 export function createObjects(scene,arena){
-  const root=new T.Group(),portal=new T.Group()
-  root.add(portal)
+  const root=new T.Group()
+  const portal=createPortal(root,arena)
   scene.add(root)
-  const geometry=new T.BoxGeometry()
-  const palette=new Map()
-  function box(parent,x,y,z,w,h,d,color,lit=false){
-    const key=color+'-'+lit
-    if(!palette.has(key))palette.set(key,lit?new T.MeshBasicMaterial({color}):new T.MeshLambertMaterial({color}))
-    const mesh=new T.Mesh(geometry,palette.get(key))
-    mesh.position.set(x,y,z)
-    mesh.scale.set(w,h,d)
-    mesh.receiveShadow=!lit
-    parent.add(mesh)
-    return mesh
-  }
-  portal.position.set(arena.exit.x,0,arena.exit.z)
-  const dark=0x202935,gray=0x4c5869
-  box(portal,0,.09,0,4,.18,2.3,dark)
-  box(portal,0,3.8,0,3.9,.45,.82,dark)
-  const stripes=[]
-  for(const s of [-1,1]){
-    box(portal,1.65*s,2,0,.46,3.8,.72,dark)
-    for(const y of [.5,3.35])box(portal,1.65*s,y,0,.66,.68,.94,gray)
-    for(const y of [1.32,1.9,2.48])stripes.push(box(portal,1.65*s,y,.376,.12,.43,.04,0x546776,true))
-    stripes.push(box(portal,1.39*s,1.85,0,.09,3.5,.51,0x546776,true))
-  }
-  box(portal,0,3.84,.46,1.36,.33,.15,gray)
-  stripes.push(box(portal,0,3.84,.55,.92,.16,.03,0x546776,true))
-  const field=box(portal,0,1.89,0,2.8,3.46,.1,0x09dee9,true)
-  field.material.transparent=true
-  field.material.depthWrite=false
-  field.visible=false
-  const beams=[]
-  for(let i=0;i<18;i++)beams.push(box(portal,(Math.random()-.5)*2.65,0,.12,.045,.36,.04,0x98ffff,true))
-  beams.forEach(b=>b.visible=false)
   let chest
   function clear(item,mods){
     if(item&&!chest)chest=createChest(root,arena.chest,item,mods)
-    field.visible=true
-    stripes[0].material.color.set(0x70ffff)
-    beams.forEach(b=>b.visible=true)
+    portal.open()
   }
   function update(dt,t,opening){
-    field.material.opacity=.5+.16*Math.sin(t*3)
-    beams.forEach((b,i)=>b.position.y=.35+(t*1.7+i*.7)%3.05)
+    portal.update(dt)
     chest?.update(dt,opening)
   }
   return {clear,update,claim(){chest?.claim()},dispose:()=>release(root)}

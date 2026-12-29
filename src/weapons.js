@@ -231,6 +231,123 @@ function fitVariant(weapon, front, body, bolt, rotor, hot) {
       }
       tube(DARK,0,0,-608,58,79,31,10)
       return -648
+    case 'samum':
+      // Brass ribs over a pair of stacked, blued-steel bores.
+      box(0x875137,0,-18,-288,79,104,181,13)
+      for (const y of [-44,12]) {
+        tube(DARK,0,y,-366,29,150,15,8)
+        tube(paint,0,y,-418,31,22,17,8)
+        tube(BLACK,0,y,-440,28,12,16,8)
+      }
+      for (const s of both) {
+        box(BRASS,s*41,-16,-294,8,98,149,4)
+        for(let i=0;i<4;i++)box(DARK,s*45,-15,-251-i*29,5,64,17,2,-.26)
+        bolt.box(paint,s*34,32,-192,14,15,106,4)
+        box(0x875137,s*31,-131,16,8,109,56,4,-.17)
+        box(paint,s*36,-128,18,4,26,26,2,Math.PI/4)
+      }
+      box(paint,0,-16,-394,55,10,75,3)
+      return -446
+    case 'mantis':
+      box(DARK,0,-3,-375,152,81,98,14)
+      for (const s of both) {
+        segment(STEEL,[s*33,6,-222],[s*95,-24,-323],30,37)
+        segment(paint,[s*95,-24,-323],[s*83,9,-463],17,27,5)
+        bolt.segment(0x238a73,[s*94,-38,-322],[s*90,-16,-452],22,19,4)
+        box(paint,s*50,-24,-83,9,13,121,3)
+        segment(0x238a73,[s*29,-48,98],[s*29,1,242],21,21,6)
+        segment(paint,[s*38,-44,124],[s*38,-9,227],8,10,3)
+        for(const x of [18,55]) {
+          tube(STEEL,s*x,0,-446,18,98,9,8)
+          tube(BLACK,s*x,0,-487,18,23,10,8)
+          tube(paint,s*x,0,-464,19,12,10,8)
+        }
+      }
+      return -499
+    case 'anvil':
+      // A reciprocating furnace jacket exposes the hot core as it recoils.
+      tube(DARK,0,-8,-461,82,264,31,8)
+      hot.tube(paint,0,-8,-471,84,219,33,8)
+      for(let i=0;i<4;i++)bolt.tube(STEEL,0,-8,-380-i*56,94,34,81,8)
+      tube(BLACK,0,-8,-611,90,88,26,8)
+      tube(BRASS,0,-8,-637,94,17,32,8)
+      tube(EDGE,0,-8,-666,47,45,24,8)
+      for(const s of both) {
+        box(0x913820,s*87,-11,-481,26,64,302,9)
+        for(let i=0;i<5;i++){
+          box(BLACK,s*100,-9,-382-i*48,7,48,29,3,-.24)
+          hot.box(paint,s*105,-9,-382-i*48,6,36,15,3,-.24)
+        }
+        box(BRASS,s*48,-17,-148,16,58,120,7)
+        for(let i=0;i<3;i++)hot.box(paint,s*57,-13,-114-i*32,6,36,13,2,.26)
+      }
+      box(0x913820,0,-28,324,85,127,83,12,.14)
+      for(let i=0;i<3;i++)box(BRASS,0,-23,273-i*35,81,91,13,9)
+      return -689
+    case 'frost':
+      box(0x355787,0,0,-558,182,89,80,18)
+      for(let i=-2;i<=2;i++) {
+        const depth=102-19*Math.abs(i)
+        tube(SILVER,i*33,0,-587-depth/2,17,depth,10,6)
+        tube(paint,i*33,0,-575-depth,18,12,10,6)
+      }
+      for(const s of both) {
+        for(const y of [-29,29])tube(EDGE,s*50,y,-613,16,84,10,6)
+        bolt.box(0x386998,s*51,-53,-346,25,37,130,6)
+        for(let i=0;i<4;i++)bolt.box(paint,s*64,-51,-308-i*26,6,28,14,3,-.24)
+        segment(SILVER,[s*56,7,-390],[s*98,5,-565],28,26,5)
+        segment(paint,[s*70,15,-435],[s*105,8,-625],17,18,5)
+        segment(0x355787,[s*29,2,95],[s*32,-25,363],22,64)
+        segment(SILVER,[s*42,-9,141],[s*42,-31,331],7,27,3)
+        for(let i=0;i<3;i++)tube(paint,s*59,-9-i*26,-127,13,88,0,8)
+      }
+      return -689
+    case 'shuriken':
+      // Four swept vanes on a bearing advance one eighth-turn per two shots.
+      tube(0x933550,0,0,-466,64,78,32,8)
+      rotor.tube(DARK,0,0,-508,70,43,33,8)
+      rotor.tube(BRASS,0,0,-526,59,12,32,8)
+      for(let i=0;i<4;i++) {
+        const q=new THREE.Quaternion().setFromAxisAngle(Z,i*Math.PI/2)
+        rotor.extrude(0x9a2c54,0,0,-504,32,[[-28,44],[29,44],[13,90],[-46,109]],q)
+        rotor.extrude(paint,0,0,-504,34,[[-13,63],[19,53],[6,84],[-40,105]],q)
+        rotor.extrude(SILVER,0,0,-504,35,[[25,49],[13,90],[-46,109],[6,84]],q)
+      }
+      hot.tube(paint,0,0,-537,38,16,24,8)
+      for(const s of both) {
+        box(0x8e2853,s*56,3,-162,22,54,93,9)
+        tube(BRASS,s*57,3,-116,21,13,13,8)
+        hot.tube(paint,s*57,3,-112,12,9,0,6)
+        segment(0x9a2c54,[s*34,12,109],[s*35,-41,347],19,55)
+        for(let i=0;i<4;i++)box(BRASS,s*45,-9-i*6,205+i*28,9,45,12,3,.4)
+      }
+      return -545
+    case 'eclipse':
+      // Crescent jaws focus around a bright suspended emitter.
+      tube(BLACK,0,0,-546,77,109,40,12)
+      tube(BRASS,0,0,-588,80,21,44,12)
+      for(const s of both) {
+        segment(DARK,[s*51,0,-414],[s*112,0,-570],43,108,11)
+        segment(BRASS,[s*53,51,-422],[s*103,52,-571],11,13,4)
+        segment(0x942747,[s*70,0,-412],[s*132,0,-563],12,77,4)
+        segment(BRASS,[s*76,0,-412],[s*138,0,-563],10,32,4)
+        hot.segment(paint,[s*84,0,-422],[s*142,0,-558],10,14,4)
+        for(let i=0;i<3;i++){
+          box(BLACK,s*68,0,-211-34*i,12,110,23,4,-.17)
+          hot.box(paint,s*75,0,-211-34*i,6,85,12,3,-.17)
+        }
+        segment(BRASS,[s*30,-27,96],[s*48,-81,347],16,22,7)
+        segment(0x942747,[s*30,14,183],[s*48,-56,355],19,39,7)
+        for(const t of both) {
+          segment(0x942747,[s*105,0,-546],[s*88,t*72,-628],36,42,8)
+          segment(BRASS,[s*88,t*72,-628],[s*32,t*79,-678],26,25,5)
+          hot.segment(paint,[s*90,0,-558],[s*26,t*65,-676],11,13,4)
+        }
+      }
+      hot.tube(paint,0,0,-631,26,108,0,8)
+      tube(DARK,0,0,-644,37,37,23,8)
+      tube(BRASS,0,0,-662,38,13,24,8)
+      return -688
     default: return front
   }
 }
@@ -392,6 +509,9 @@ function buildGun(id, rarity, mods = {}) {
   kick = weapon.kick || kick
   if(weapon.id==='cyclone')railHeight=92
   if(weapon.id==='nova')railHeight=88
+  if(weapon.id==='anvil')railHeight=84
+  if(weapon.id==='shuriken')railHeight=106
+  if(weapon.id==='eclipse')railHeight=88
 
   // Visible edges, recessed panels and hardware also read in first person.
   // Keep the slide's cuts, rear plate and extractor on the moving mesh.
@@ -452,6 +572,12 @@ function buildGun(id, rarity, mods = {}) {
     }
   }
   if (small) {
+    if(id==='pistol'){
+      // The concealed feed stack emerges from the grip during extraction.
+      clip.box(STEEL,0,-117,9,47,135,51,5,-.17)
+      clip.tube(BRASS,0,-51,-1,10,42,0,8)
+      for(let i=0;i<5;i++)clip.box(BLACK,0,-77-i*19,28+i*3.25,28,8,6,2,-.17)
+    }
     clip.box(BLACK, 0, -192-mag*12, 21, 64, 34+mag*24, 74, 7)
     clip.box(mag ? accent : EDGE, 0, -208-mag*24, 22, 72, 15, 80, 5)
   } else {
@@ -607,7 +733,8 @@ function addArms(rig) {
   rig.support=left.mesh(group,'Lewa dłoń')
   rig.palm=new THREE.Vector3(x,y,z)
   rig.wrist=new THREE.Vector3(x-24,y-22,z+48)
-  rig.elbow=new THREE.Vector3(-428,-265,242)
+  rig.elbow=new THREE.Vector3()
+  rig.inversePose=new THREE.Quaternion()
   rig.armAxis=new THREE.Vector3()
 
   // Stretch the sleeve between the elbow and the hand. It stays connected
@@ -714,15 +841,21 @@ function handleWeapon(rig, reload, shot, recoil) {
     const side=drum?63:25
     magazine.position.set(-drop*side,-drop*travel,drop*28)
     magazine.rotation.x=drop*.1
-    const targetX=drum?-113:-61
-    const targetY=drum?-185:rig.small?-196:-154
+    const targetX=drum?-113:rig.small?-46:-61
+    const targetY=drum?-185:rig.small?-178:-154
     const targetZ=rig.small?15:-157
     support.position.set((targetX-palm.x)*reach-60*swing-side*drop,
       (targetY-palm.y)*reach-travel*drop-48*swing,
       (targetZ-palm.z)*reach+drop*28+(rig.grip?0:stroke)*(1-reach))
   }
-  armAxis.copy(rig.wrist).add(support.position)
-  arm.position.copy(armAxis)
+  // The elbow belongs to the player. A gun-local joint would rotate up
+  // through the image when the magazine well swings out during a reload.
+  // Convert the camera-space joint to millimetres in the receiver frame.
+  rig.elbow.set(-.155-.042*reach, -.426-.063*drop, -.19-.055*reach)
+    .sub(rig.group.position)
+    .applyQuaternion(rig.inversePose.copy(rig.group.quaternion).invert())
+    .divideScalar(rig.group.scale.x)
+  arm.position.copy(rig.wrist).add(support.position)
   armAxis.subVectors(rig.elbow,arm.position)
   arm.scale.z=armAxis.length()/500
   arm.quaternion.setFromUnitVectors(Z,armAxis.normalize())
@@ -865,6 +998,7 @@ export function createViewmodel(scene) {
     rig.flash.material.opacity = 1
     rig.ejector?.eject()
     if (rig.id === 'revolver') rig.cylinder.rotation.z += Math.PI/3
+    if (rig.weapon.id === 'shuriken') spin += Math.PI/8
   }
   function update(dt, { moving = false, sprinting = false, reload = 0, aim = 0, aspect = 16/9, slide:sliding = 0, vertical = 0, slash = 0 } = {}) {
     if (!rig) return
@@ -885,22 +1019,29 @@ export function createViewmodel(scene) {
     const pop = (recoil-settle) * kick * (1-aim*.77)
     const sway = hip * (.007+run*.006)
     const height = eye*.001
-    const x = (small ? .128 : .137) * THREE.MathUtils.clamp(aspect, .86, 1.07)
-    const y = (small ? .127 : .132) + Math.max(0, height-.087)*.86
-    const reach = -rig.sightZ * .001
-    const yaw = rig.optical ? .175*Math.min(1, aspect) : Math.min(small ? .298 : .26, (x-.068*(reach+.38))/reach)
-    const pitch = rig.optical ? .045 : Math.min(.17, (y-height+.003)/reach)
+    // Frame the actual barrel tip in the lower right, including extended
+    // barrels. The grip stays farther right, and only ADS aligns the sights.
+    const narrow = Math.max(0,1-aspect)
+    const depth = (small ? .49 : .47) + narrow*.34
+    const reach = -rig.front*.001
+    const halfWidth = Math.tan(Math.PI/6)*aspect // 60° hand lens
+    const yaw = (small ? .115 : .047)*Math.min(aspect,1)
+    const pitch = small ? .046 : .019
+    // Bring the well up and forward to keep the support hand visible.
+    const raise = id==='revolver' ? 0 : small ? .092 : .053
+    const x = (small ? .308 : .27)*halfWidth*(depth+reach) + reach*Math.sin(yaw)
+    const y = Math.max(small ? .173 : .192,height+.075) + narrow*.142
     const weight = small ? .9 : weapon.drum||id==='minigun' ? 1.14 : 1
     const roll = id==='revolver' ? .39 : rig.energy ? .55 : .74
     group.position.set(
-      x*hip + Math.sin(stride)*walk*sway + .006*align - lift*.021 - run*.034,
+      x*hip + Math.sin(stride)*walk*sway + .006*align - lift*.006 - run*.008,
       -y*hip - height*(1-hip) + pop*.054 + Math.sin(time*2.35)*.0019*hip+Math.cos(stride*2)*walk*sway*.58
-        - lower*.33 - lift*.002 - run*.045 - .009*align,
-      (small ? -.447 : -.413) + pop*.245 + .025*aim - Math.max(0, 1-aspect)*.15 - .049*lift,
+        - lower*.33 + lift*raise - run*.045 - .009*align,
+      -depth*hip - ((small ? .422 : .388) + narrow*.15)*(1-hip) + pop*.245 - (.049+raise)*lift,
     )
     group.rotation.set(
-      pitch*hip + pop + lift*.147 - lower*.54 - run*.084,
-      yaw*hip + .29*run + lift*.18 + pop*.14 + Math.cos(stride)*sway*walk,
+      pitch*hip + pop*(1-.29*hip) + lift*(.081-1.08*raise) - lower*.54 - run*.084,
+      yaw*hip + (.043*run + lift*.059)*Math.min(1,aspect) - pop*.045 + Math.cos(stride)*sway*walk,
       -.029*hip + pop*.125 - lift*roll - run*.16 + Math.sin(stride)*walk*sway*1.6 - .085*align*weight,
       'YXZ',
     )
@@ -917,6 +1058,8 @@ export function createViewmodel(scene) {
     if (id === 'minigun') {
       spin = THREE.MathUtils.damp(spin, shot < .11 ? 27 : 0, 8, dt)
       cylinder.rotation.z += spin * dt
+    } else if (weapon.id === 'shuriken') {
+      cylinder.rotation.z = spin - (1 - smooth(shot,0,.13)) * Math.PI/8
     }
     flash.visible = shot < .059
     if (flash.visible) {

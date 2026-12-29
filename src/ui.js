@@ -1,6 +1,7 @@
 import {logo} from './logo.js'
 import {WEAPONS} from './weapons.js'
 import {colors,rarities} from './progression.js'
+import {perkIcon} from './perkArt.js'
 import {chapterIndex} from './campaign.js'
 import {heart,star,skull,flag,rounds,weaponIcon} from './sprites.js'
 import {Volume2,VolumeX,Maximize,Minimize,Keyboard,Settings,ChartNoAxesColumn,ChevronsRight,ChevronLeft,ChevronRight,Mouse,Heart,Pause,Plus,X,PackageOpen,Target,Skull,ArrowLeft,ShieldPlus,Flame,Crosshair,Footprints,Droplet,Focus,Cross,BatteryCharging,Scan,Zap,RotateCw,ChevronsUp,Trophy,MoveRight,DoorOpen} from 'lucide'
@@ -28,7 +29,7 @@ export function initUI(muted){
     ${btn('settings','Ustawienia','Settings')}
   </nav></div>
   <div id="tools"></div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><small>V 1.4.0</small></footer>`
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><small>V 1.6.0</small></footer>`
   tools(muted)
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`
@@ -79,10 +80,22 @@ export function armoryPage(index,stats){
     <div class="catalog">${WEAPONS.map((g,i)=>`<button aria-label="${g.name}" title="${g.name}" aria-pressed="${i===index}" style="--paint:#${g.color.toString(16).padStart(6,'0')}" data-action="view${i}">${weaponIcon(g.id)}</button>`).join('')}</div>`,'','wide centered armory')
 }
 export function cardsPage(r,cards){
-  return `<div class="centered"><small>Arena ${r.stage} ukończona · Poziom postaci ${r.level-r.pending+1}</small><h2>Wybierz ulepszenie</h2>
-  <div class="cards">${cards.map((c,i)=>`<button data-action="card${i}" style="--rarity:${colors[c.rarity]}">
-    <small>${rarities[c.rarity]}</small>${icon(c.icon)}<h3>${c.name}</h3><b>${c.bonus}</b><p>${c.label}</p>
-    <div>${c.mod?'Moduł broni • '+(r.mods[c.key]+1)+'/3':'Cecha gracza'}<kbd>${i+1}</kbd></div></button>`).join('')}</div></div>`
+  const progress=r.pending>1?`<span>Pozostało ${r.pending}</span>`:''
+  return `<section class="upgrades" aria-labelledby="perk-title">
+    <div class="perk-progress"><span>${flag} Arena ${r.stage} ukończona</span>
+      <span>${star} Poziom postaci ${r.level-r.pending+1}</span>${progress}</div>
+    <h2 id="perk-title" class="outlined">Wybierz <span>ulepszenie</span></h2>
+    <div class="cards">${cards.map((c,i)=>`<button data-action="card${i}" aria-keyshortcuts="${i+1}"
+      style="--rarity:${colors[c.rarity]};--order:${i}">
+      <span class="perk-frame">
+        <span class="perk-rank">${rarities[c.rarity]}</span>
+        <span class="perk-scene">${perkIcon(c.key)}<i></i><i></i><i></i><i></i></span>
+        <span class="perk-name">${c.name}</span>
+        <b>${c.bonus}</b><span class="perk-label">${c.label}</span>
+        <span class="perk-type">${c.mod?'Moduł broni · '+(r.mods[c.key]+1)+'/3':'Cecha gracza'}<kbd>${i+1}</kbd></span>
+      </span>
+    </button>`).join('')}</div>
+  </section>`
 }
 export function pausePage(r,name){
   return panel('Pauza',`<nav>${btn('resume','Wznów','Play','primary')}${btn('controls','Sterowanie','Keyboard')}${btn('settings','Ustawienia','Settings')}${btn('leave','Zakończ grę','DoorOpen')}</nav>`,`Etap ${chapterIndex(r.stage)+1} · ${name}<br>Poziom gry ${r.stage} · Postać ${r.level}`,'',false)

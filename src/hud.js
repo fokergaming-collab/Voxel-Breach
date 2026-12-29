@@ -1,4 +1,5 @@
 import {terrain,radar} from './radar.js'
+import {displayThreat} from './enemyWarning.js'
 import {SLIDE_RECOVERY} from './motion.js'
 import {$} from './ui.js'
 import {colors} from './progression.js'
@@ -53,6 +54,16 @@ function pop(el,keyframes,ms){
   for(const a of el.getAnimations())a.cancel()
   el.animate(keyframes,{duration:ms,easing:'ease-out'})
 }
+export function gainHealth(amount){
+  const label=document.createElement('span')
+  label.className='healed'
+  label.textContent='+'+amount+' PZ'
+  $('status').append(label)
+  pop(label,[{opacity:0,transform:'translateY(12px)'},{opacity:1,offset:.12},
+    {opacity:1,offset:.68},{opacity:0,transform:'translateY(-28px)'}],935)
+  pop($('status'),[{filter:'drop-shadow(0 0 16px #2aff7b)'},{filter:'var(--drop)'}],600)
+  setTimeout(()=>label.remove(),930)
+}
 export function gainXP(amount){
   const node=$('gain')
   text('gain','+'+amount)
@@ -68,6 +79,7 @@ export function pulse(kill,crit){
   m.animate([{opacity:1,transform:'rotate(45deg) scale(1.55)'},{opacity:1,transform:'rotate(45deg) scale(.9)',offset:.38},{opacity:0,transform:'rotate(45deg) scale(1.13)'}],{duration:kill?290:185})
 }
 export function stageIntro(g){
+  for(const el of $('status').querySelectorAll('.healed'))el.remove()
   $('messages').replaceChildren()
   for(const {node} of floats)node.remove()
   floats.clear()
@@ -151,6 +163,7 @@ export function display(g,input){
     hint=g.time<3?'WASD   Ruch     LPM   Strzał     PPM   Celuj':'Spacja   Skok     C   Wślizg     V   Nóż     R   Przeładuj'
   }
   text('prompt',hint)
+  displayThreat(g)
   radar(g)
   if(floats.size){
     g.camera.updateMatrixWorld()

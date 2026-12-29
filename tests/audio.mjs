@@ -22,7 +22,7 @@ try{
         resume(){}
         async decodeAudioData(bytes){
           const buffer=await super.decodeAudioData(bytes)
-          if(buffer.duration>7&&++sprites===2)setTimeout(loaded,0)
+          if((buffer.duration>7||Math.abs(buffer.duration-.96)<.001)&&++sprites===3)setTimeout(loaded,0)
           return buffer
         }
         createBufferSource(){
@@ -62,24 +62,34 @@ try{
         audio.sfx('reveal',chapter)
       }
       const buffers=sources.map(s=>s.buffer)
+      const boots=['walk','walk','sprint','sprint'].map((gait,i)=>{
+        Object.defineProperty(context,'currentTime',{configurable:true,value:.34*(i+1)})
+        return audio.sfx('step',gait).buffer
+      })
       const output=await context.startRendering()
       return {
+        boots:boots.map(b=>Math.round(b.duration*1000)),
+        feet:new Set(boots).size,
         sizes:buffers.slice(0,baseCount).map(b=>Math.round(b.duration*1000)),
         flyby:sources.slice(baseCount-2,baseCount).map(s=>Math.round(s.buffer.duration*1000/s.playbackRate.value)),
-        count:custom.length, total:sources.length,
+        count:custom.length, total:buffers.length,
         unique:new Set(custom.map(s=>s.buffer)).size,
-        samples:custom.reduce((sum,s)=>sum+Math.round(s.buffer.duration*1000),0),
-        valid:[...buffers,output].every(b=>{
+        samples:custom.slice(0,84).reduce((sum,s)=>sum+Math.round(s.buffer.duration*1000),0),
+        synthesized:new Set(custom.slice(84).map(s=>s.buffer)).size,
+        valid:[...buffers,...boots,output].every(b=>{
           const data=b.getChannelData(0)
           return data.every(v=>Number.isFinite(v)&&Math.abs(v)<1)&&data.some(v=>Math.abs(v)>.1)
         })
       }
     },{sampleRate,offline})
     assert.ok(result.valid)
-    assert.equal(result.total,127)
-    assert.equal(result.count,84)
+    assert.deepEqual(result.boots,Array(4).fill(offline?174:240))
+    assert.equal(result.feet,offline?1:4)
+    assert.equal(result.total,157)
+    assert.equal(result.count,114)
+    assert.equal(result.synthesized,30)
     if(!offline){
-      assert.equal(result.unique,84)
+      assert.equal(result.unique,114)
       assert.equal(result.samples,27368)
     }
     assert.equal(result.sizes.length,23)

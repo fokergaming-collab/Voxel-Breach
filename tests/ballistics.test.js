@@ -1,10 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Matrix4,Scene,Vector3} from 'three'
+import {Color,Matrix4,Scene,Vector3} from 'three'
+import {createArena} from '../src/arena.js'
 import {createBallistics} from '../src/ballistics.js'
 import {WEAPONS} from '../src/weapons.js'
 
 const start=new Vector3(.1,1.5,6)
+test('rendered wall faces, floor and sky resolve from the camera even above the old two-metre limit',()=>{
+  const scene=new Scene(),arena=createArena(scene,1,9831)
+  const normal=new Vector3(),color=new Color()
+  const origin=new Vector3(0,1.65,arena.spawn.z)
+  const floor=new Vector3(0,-80,arena.spawn.z)
+  assert.ok(arena.impact(origin,floor,normal,color))
+  assert.ok(Math.abs(floor.y)<1e-6&&normal.y>.999)
+  const sky=new Vector3(0,90,arena.spawn.z)
+  assert.equal(arena.impact(origin,sky,normal,color),false)
+  const outer=new Vector3(0,2.95,153)
+  origin.y=2.95
+  assert.ok(arena.impact(origin,outer,normal,color))
+  assert.ok(outer.z<=arena.bounds.maxZ+.002&&outer.z>arena.bounds.maxZ-1.25)
+  assert.ok(normal.z<-.99)
+  arena.dispose()
+})
+
 function range(theme='market'){
   const scene=new Scene()
   const arena={
@@ -23,7 +41,7 @@ test('only solid surfaces emit ricochets and dust, leaving aim and muzzle coordi
     ['perimeter',[125,1.5,6],true],['harbor',[125,1.5,6],false],
     ['sky',[0,80,-80],false],['enemy',[0,1.5,0],false],
   ]){
-    const {fx,root,blocks}=range(name)
+    const {fx,root,blocks,scene}=range(name)
     const muzzle=start.clone(),end=new Vector3(...target)
     fx.shot(muzzle,end,'pistol',name==='enemy')
     fx.update(.04)
@@ -34,6 +52,7 @@ test('only solid surfaces emit ricochets and dust, leaving aim and muzzle coordi
     assert.equal(root.visible,impact,name)
     fx.update(1)
     assert.equal(root.visible,false)
+    assert.equal(scene.getObjectByName('Przestrzeliny').children.length,Number(impact),name)
     fx.dispose()
   }
 })
@@ -91,4 +110,26 @@ test('a shotgun blast shares one muzzle bloom and repeated fire stays inside the
   fx.dispose()
   assert.equal(disposed,6)
   assert.equal(scene.children.length,0)
+})
+
+test('crater relief and old impacts survive burst pool rollover, then release on arena disposal',()=>{
+  const {scene,fx}=range()
+  const marks=scene.getObjectByName('Przestrzeliny')
+  fx.shot(start,new Vector3(0,1,0),'pistol',false)
+  const first=marks.children[0]
+  const initial=first.instanceMatrix.array.slice(0,16)
+  first.geometry.computeBoundingBox()
+  const {min,max}=first.geometry.boundingBox
+  assert.ok(min.z<0&&max.z>0)
+  for(let i=0;i<320;i++)fx.shot(start,new Vector3(Math.sin(i),1.6,0),'plasma',false)
+  fx.update(300)
+  assert.equal(marks.children.reduce((sum,m)=>sum+m.count,0),321)
+  assert.deepEqual(first.instanceMatrix.array.slice(0,16),initial)
+  let freed=0
+  for(const part of [...marks.children,first.material,first.geometry]){
+    part.addEventListener('dispose',()=>freed++)
+  }
+  fx.dispose()
+  assert.equal(freed,5)
+  assert.equal(marks.parent,null)
 })

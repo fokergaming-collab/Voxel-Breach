@@ -35,7 +35,7 @@ export class MouseLook {
 }
 
 export function movement(){
-  return {feet:0,vy:0,grounded:true,eye:EYE,slide:0,cd:0,dx:0,dz:0,tilt:0,land:0}
+  return {feet:0,vy:0,grounded:true,eye:EYE,slide:0,cd:0,dx:0,dz:0,tilt:0,land:0,stride:0}
 }
 function above(p,b){
   return p.x>b.min.x-RADIUS&&p.x<b.max.x+RADIUS&&p.z>b.min.z-RADIUS&&p.z<b.max.z+RADIUS
@@ -106,9 +106,16 @@ export function movePlayer(g,dt,input,sound){
       m.grounded=true
     }else m.grounded=false
   }
-  g.moving=m.grounded&&!m.slide&&Math.hypot(p.x-oldX,p.z-oldZ)>.0001
-  g.stepTime-=dt
-  if(g.moving&&g.stepTime<=0){sound('step');g.stepTime=2.1/speed}
+  const travelled=Math.hypot(p.x-oldX,p.z-oldZ)
+  g.moving=m.grounded&&!m.slide&&travelled>.0001
+  // Integrate the actual stride, including partial stick input and wall sliding.
+  if(g.moving){
+    m.stride-=travelled
+    if(m.stride<=0){
+      sound('step',g.sprinting?'sprint':'walk')
+      m.stride+=g.sprinting?2.36:input.aim?1.77:2.16
+    }
+  }else m.stride=0
   m.tilt=damp(m.tilt,m.slide>0?1:0,18,dt)
   m.land=damp(m.land,0,13,dt)
   m.eye=EYE-.82*m.tilt-(g.prefs.shake?m.land:0)

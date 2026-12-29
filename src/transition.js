@@ -1,7 +1,7 @@
 import {MathUtils} from 'three'
 import {chapterIndex,CHAPTERS,CHAPTER_SIZE} from './campaign.js'
 import {$} from './ui.js'
-import {sfx} from './audio.js'
+import {sfx,playScore,stopScore} from './audio.js'
 import {flyover,cutState,FLIGHT_TIME,CUTS} from './flyover.js'
 import {bossScene,BOSS_TIME,REVEAL} from './bossIntro.js'
 import {tactics} from './hud.js'
@@ -14,11 +14,14 @@ const two=n=>String(n).padStart(2,'0')
 // Both the camera and typography run on the game clock so a pause freezes
 // the whole shot. Only the transition advances, never combat or the run timer.
 export function beginTransition(g,leaving=false){
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const screen=$('transition'), stage=g.run.stage, chapter=chapterIndex(stage)+1
   const boss=!leaving&&g.boss?.boss?g.boss:null
+  const gentle=matchMedia('(prefers-reduced-motion: reduce)').matches
+  // A system preference softens the flyover. Only the in-game switch
+  // replaces it with a still, including for settings saved before this option.
+  const reduced=leaving?gentle:g.prefs.flyovers===false
   const duration=leaving?(reduced?.2:.58):reduced?2.8:boss?BOSS_TIME:FLIGHT_TIME
-  g.transition={leaving,reduced,duration,elapsed:0,from:g.pos.clone(),yaw:g.yaw,pitch:g.pitch,
+  g.transition={chapter,leaving,reduced,gentle,duration,elapsed:0,from:g.pos.clone(),yaw:g.yaw,pitch:g.pitch,
     scene:boss?bossScene(g):null}
   g.events.cancelFire()
   $('touch').style.visibility='hidden'
@@ -27,12 +30,14 @@ export function beginTransition(g,leaving=false){
   screen.hidden=false
   screen.className=leaving?'depart':boss?'arrive encounter':'arrive'
   screen.classList.toggle('still',reduced)
+  screen.classList.toggle('gentle',gentle)
   screen.style.setProperty('--accent',boss?'#'+boss.cfg.color.toString(16).padStart(6,'0'):g.arena.mapColors.accent)
   const sparks=Array.from({length:36},(_,i)=>
     '<i style="--angle:'+i*10+'deg;--reach:'+(14+i*37%47)+'vmax;--size:'+(3+i%5)+'px"></i>').join('')
   screen.innerHTML='<div class="streaks">'+sparks+'</div><div class="gate"></div>'
   if(boss){
     screen.innerHTML=`
+      <div class="shock"></div>
       <div class="flare"></div>
       <div class="boss-title">
         <div class="boss-index">${skull} Boss ${two(chapter)} <i></i> ${g.arena.name}</div>
@@ -53,14 +58,15 @@ export function beginTransition(g,leaving=false){
       <div class="flyby"><i></i></div>`)
   }
   if(!leaving){
-    const note=matchMedia('(pointer:coarse)').matches?'Dotknij, aby pominąć':'<span>Spacja</span> Skip'
+    playScore(g.transition)
+    const note=matchMedia('(pointer:coarse)').matches?'Dotknij, aby pominąć':'<span>Spacja</span> Pomiń'
     screen.insertAdjacentHTML('beforeend',`<div class="skip-flight">${note}</div>`)
   }
   animate(g,0)
 }
 
 function animate(g,t,dt=0){
-  const screen=$('transition'), {leaving,from,yaw,pitch,reduced,scene}=g.transition
+  const screen=$('transition'), {leaving,from,yaw,pitch,reduced,gentle,scene}=g.transition
   const time=g.transition.elapsed
   const motion=reduced?0:smoothstep(t,.04,.96)
   const flash=leaving?smoothstep(t,.38,.96):1-smoothstep(time,0,.46)
@@ -73,29 +79,31 @@ function animate(g,t,dt=0){
     cam.rotation.set(pitch*(1-motion),yaw-motion*Math.atan2(Math.sin(yaw),Math.cos(yaw)),0,'YXZ')
     cam.fov=g.prefs.fov+25*motion
   }else if(scene){
-    scene.frame(dt,time,reduced)
+    scene.frame(dt,time,reduced,gentle)
     const appear=reduced?1:smoothstep(time,REVEAL-.2,REVEAL+.15)
     const settle=reduced?1:smoothstep(time,REVEAL+.12,REVEAL+.43)
     const exit=smoothstep(t,.87,.96)
     screen.style.setProperty('--reveal',appear)
     screen.style.setProperty('--settle',settle)
     screen.style.setProperty('--title',appear*(1-exit))
-    screen.style.setProperty('--flare',reduced?0:1-smoothstep(Math.abs(time-REVEAL),.02,.37))
+    screen.style.setProperty('--flare',reduced?0:(gentle?.22:.78)*(1-smoothstep(Math.abs(time-REVEAL),.02,.37)))
+    screen.style.setProperty('--blast',reduced||gentle?1:smoothstep(time,REVEAL-.12,REVEAL+.7))
     screen.style.setProperty('--shut',Math.max(exit,1-smoothstep(time,0,.32)))
     screen.style.setProperty('--sweep',reduced?1:smoothstep(time,REVEAL-.21,REVEAL+.67))
   }else{
     const enter=smoothstep(time,.12,.59)
-    const exit=reduced?smoothstep(t,.75,.98):smoothstep(time,3.46,3.9)
+    const exit=reduced?smoothstep(t,.75,.98):smoothstep(time,CUTS[0]-.52,CUTS[0]-.07)
     screen.style.setProperty('--title',enter-exit)
     screen.style.setProperty('--reveal',reduced?1:enter)
     screen.style.opacity=1-smoothstep(t,.88,.998)
     if(reduced){
       flyover(cam,g.arena,g.run.stage,1.08,g.prefs.fov)
     }else{
-      flyover(cam,g.arena,g.run.stage,time,g.prefs.fov)
+      flyover(cam,g.arena,g.run.stage,time,g.prefs.fov,gentle)
       const {strength,wipe}=cutState(time)
       screen.style.setProperty('--cut',strength)
       screen.style.setProperty('--travel',wipe)
+      screen.style.setProperty('--bars',1-smoothstep(time,CUTS[1]+.28,FLIGHT_TIME))
     }
   }
   cam.updateProjectionMatrix()
@@ -129,6 +137,7 @@ export function updateTransition(g,dt){
 }
 
 export function endTransition(g){
+  stopScore()
   g.transition.scene?.dispose()
   $('transition').hidden=true
   $('transition').removeAttribute('style')

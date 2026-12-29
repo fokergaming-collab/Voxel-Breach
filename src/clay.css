@@ -1,14 +1,12 @@
 /* Rounded, double-edged plastic shells with a soft bottom lip. */
 :root{--ink:#121a2a;--hot:#ff9d31;--face:'Jersey 10',sans-serif;--shell:linear-gradient(155deg,#3b4c62 0%,#29354b 60%,#222e42 100%);--rim:inset 0 2px 1px #ffffff42,inset 2px 0 2px #ffffff16,inset -2px -4px 2px #08112047,0 3px 0 #111829,0 6px 12px #0e162a39}
-.panel,.cards button,.btn,.square,kbd,.configTabs,.shapes,.palette button{border-radius:14px}
+.panel,.btn,.square,kbd,.configTabs,.shapes,.palette button{border-radius:14px}
 .panel{box-shadow:inset 1px 3px 1px #ffffff25,inset -2px -6px 3px #05081842,0 6px 0 #0d1320,0 24px 80px #0006;background:linear-gradient(145deg,#293950,#152033);border:3px solid #101828;border-radius:26px}
 .btn,.square,.panel>.square{background:var(--shell);border:2px solid #101927;box-shadow:var(--rim)}
 .btn.primary{background:linear-gradient(176deg,#ffb541,#ff8f25 55%,#ff7b12);border:2px solid #512506;box-shadow:inset 0 3px 1px #ffdf85,inset 0 -4px 2px #df5305,0 3px 0 #8e370f,0 6px 14px #100a0338;color:#281b19}
 .btn:active,.square:active{translate:0 2px}
 #front .btn{border-radius:16px}
 #front nav{gap:clamp(8px,1.55vh,20px)}
-.cards button{box-shadow:inset 1px 3px 2px #fff3,inset -1px -5px 1px #050a1f61,0 5px 0 #111629,0 10px 24px #0406166b;border-radius:22px;border-width:2px 2px 5px}
-.cards button>.icon{background:color-mix(in srgb,var(--rarity) 18%,#132033);padding:.52em;stroke-width:2;border-radius:24%;box-shadow:inset 0 3px 2px #fff2,inset 0 -4px 1px #080f265c,0 4px 0 #050e22}
 kbd{border-radius:6px;box-shadow:0 2px #101624}
 #notice{border-radius:14px}
 #hud #reticle,#optic{position:absolute;display:grid;place-items:center;width:84px;height:84px;top:50%;left:50%;translate:-50% -50%;filter:none}
@@ -50,7 +48,6 @@ kbd{border-radius:6px;box-shadow:0 2px #101624}
   .palette{font-size:13px}
   .palette button{width:21px;height:21px}
   .palette div{gap:6px}
-  .cards button>.icon{padding:6px}
 }
 @media(max-width:380px){
   .palette{flex-direction:column;gap:8px;align-items:start}

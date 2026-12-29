@@ -1,5 +1,52 @@
 import * as THREE from 'three'
 
+// Compare the 16 PCF taps at the receiver plane's depth at each tap. A
+// constant centre depth produces repeated triangles on sloping receivers.
+// The smooth weights go to zero at the edges as the kernel crosses texels.
+const softShadows = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+  /#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)[\s\S]*?(?=#elif defined\( SHADOWMAP_TYPE_VSM \))/,
+  `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
+    vec3 n = cross(dFdx(shadowCoord.xyz), dFdy(shadowCoord.xyz));
+    vec2 slope = abs(n.z) > 1e-14 ? clamp(-n.xy/n.z, -3., 3.) : vec2(0.);
+    vec2 st = shadowCoord.xy * shadowMapSize;
+    vec2 base = floor(st - .5) + .5;
+    float visibility = 0., norm = 0.;
+    for (int j=-1; j<=2; j++) for (int i=-1; i<=2; i++) {
+      vec2 texel = base + vec2(i,j);
+      vec2 offset = texel - st;
+      vec2 w = 1. - smoothstep(vec2(0.), vec2(2.), abs(offset));
+      float weight = w.x * w.y;
+      float depth = shadowCoord.z + dot(slope, offset / shadowMapSize);
+      visibility += weight * texture2DCompare(shadowMap, texel / shadowMapSize, depth);
+      norm += weight;
+    }
+    shadow = visibility / norm;
+  `)
+
+export function softSurface(material) {
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', softShadows)
+  }
+  return material
+}
+
+// Clamp the reconstruction filter to a screen pixel at close range. Nearest
+// magnification disables anisotropy in Three, which blurs distant roads.
+export function crispSurface(material) {
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', softShadows)
+      .replace('#include <map_fragment>', `
+      vec2 dim = vec2(textureSize(map,0));
+      vec2 texel = vMapUv * dim;
+      vec2 width = clamp(fwidth(texel),vec2(.02),vec2(1.));
+      vec2 center = floor(texel)+.5;
+      vec2 nearest = center + clamp((abs(texel-center)-.5)/width+.5,0.,.5)*sign(texel-center);
+      diffuseColor *= textureGrad(map,nearest/dim,dFdx(vMapUv),dFdy(vMapUv));
+    `)
+  }
+  return material
+}
+
 // One tiling normal map adds relief at walking distance without increasing
 // the resolution of the baked road layout or changing the collision plane.
 export function detailedFloor(map, theme, x, z, random) {
@@ -11,8 +58,9 @@ export function detailedFloor(map, theme, x, z, random) {
   const cell = (i,j) => (j & (size - 1)) * size + (i & (size - 1))
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     let h = random() * grain
-    if (panels && (j%16 === 0 || (i + 16 * (j>>4))%32 === 0)) h -= .24
-    if (theme === 'harbor') h += j%8 === 0 ? -.38 : Math.sin(i*.25 + j*2) * .06
+    // Grout and plank edges already follow the world-space paving. A second
+    // unrelated grid in tangent space used to stripe the roads and carpets.
+    if (theme === 'harbor') h += Math.sin(i*Math.PI/12.8 + j*2) * .04
     if (theme === 'desert') h += .1 * Math.sin((j + 3 * Math.sin(i*Math.PI/32)) * Math.PI/8)
     if (theme === 'neon') h += .045 * Math.sin((i + j*3)*Math.PI/8)
     heights[cell(i,j)] = h
@@ -31,11 +79,12 @@ export function detailedFloor(map, theme, x, z, random) {
   normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping
   normalMap.repeat.set(x / 2, z / 2)
   normalMap.magFilter = THREE.LinearFilter
+  normalMap.anisotropy = 8
   normalMap.minFilter = THREE.LinearMipmapLinearFilter
   normalMap.generateMipmaps = true
   normalMap.needsUpdate = true
   const shine = { neon: 0x7f9ad1, alpine: 0x7387a2, void: 0x502f52, harbor: 0x514b44 }
-  return new THREE.MeshPhongMaterial({ map, normalMap, specular: shine[theme] ?? 0x222020, shininess: 28 })
+  return crispSurface(new THREE.MeshPhongMaterial({ map, normalMap, specular: shine[theme] ?? 0x222020, shininess: 28 }))
 }
 
 // Depth-tested light halos share one draw, including in the flyover.
@@ -247,8 +296,11 @@ function bazaar({ X, wall, rod, quad, obstacles, random, profile, glow }) {
         box(x,1.72,t*d*.17,.104,1.83,.083,gold)
         box(x,1.72+t*.76,0,.107,.094,d*.36,ivory)
       }
+      // Extend the identically coloured faces just past their neighbours.
+      // This also hides subpixel gaps after the instance matrices round.
+      const row=.135
       for (let j=-3;j<=3;j++) {
-        box(x,1.72+j*.135,0,.115,.134,(4-Math.abs(j))*d*.061,gold)
+        box(x,1.72+j*row,0,.115,row+.001,(4-Math.abs(j))*d*.061,gold)
       }
       box(x,1.72,0,.126,.31,.31,teal)
       box(x,2.71,0,.17,.12,d*.56,wood)

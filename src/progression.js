@@ -9,7 +9,7 @@ export const stageHasChest = isBossLevel
 export function freshRun(){
   return {
     stage:1, level:1, xp:0, goal:520, pending:0, kills:0, bosses:0, elapsed:0,
-    hp:100, maxHp:100, regen:0, speed:1, damage:1, rate:1, resistance:0,
+    hp:100, maxHp:100, speed:1, damage:1, rate:1, resistance:0,
     reload:1, crit:0, capacity:1, precision:1, active:0,
     sprint:1, jumpHeight:1.55, slideRecovery:1, weakBonus:0,
     bonuses:{},mods:{scope:0,grip:0,barrel:0,mag:0}, inventory:[{id:'pistol',rarity:0,ammo:WEAPONS[0].mag}]
@@ -19,7 +19,6 @@ export function earn(run,enemy){
   run.xp+=enemy.xp
   run.kills++
   if(enemy.boss) run.bosses++
-  if(run.kills%3===0)run.hp=Math.min(run.maxHp,run.hp+run.regen)
   while(run.xp>=run.goal){
     run.xp-=run.goal
     run.level++
@@ -29,7 +28,6 @@ export function earn(run,enemy){
 }
 export function nextArena(r){
   if(r.stage>=LAST_LEVEL)return false
-  r.hp=isBossLevel(r.stage)?r.maxHp:Math.min(r.maxHp,r.hp+16)
   for(const w of r.inventory)w.ammo=weaponStats(r,w).mag
   r.stage++
   return true
@@ -77,8 +75,8 @@ const upgrades=[
   ['barrel','Lufa wzmacniana','Flame',5,21,'Obrażenia broni', (r,n)=>r.damage=1+(n+(r.bonuses.power||0))/100],
   ['mag','Magazynek','BatteryCharging',12,50,'Pojemność magazynka',(r,n)=>r.capacity=1+n/100],
   ['grip','Chwyt taktyczny','Focus',5,21,'Szybkostrzelność',(r,n)=>r.rate=1+n/100],
-  ['hp','Witalność','Cross',10,60,'Maks. zdrowie i leczenie',(r,n,gain)=>{r.maxHp+=gain;r.hp+=gain},' PZ'],
-  ['regen','Wampiryzm','Droplet',1,2,'Leczenie co 3 eliminacje',(r,n)=>r.regen=n,' PZ'],
+  ['hp','Witalność','Cross',10,60,'Maksymalne zdrowie',(r,n,gain)=>r.maxHp+=gain,' PZ'],
+  ['regen','Pierwsza pomoc','Droplet',4,12,'Szansa na apteczkę',null,' p.p.'],
   ['speed','Lekki krok','Footprints',4,20,'Prędkość ruchu',(r,n)=>r.speed=1+n/100],
   ['sprint','Dopalacz','ChevronsRight',6,18,'Prędkość sprintu',(r,n)=>r.sprint=1+n/100],
   ['jump','Sprężyny','ChevronsUp',7,30,'Wysokość skoku',(r,n)=>r.jumpHeight=1.55*(1+n/100)],
@@ -109,7 +107,7 @@ export function deal(r){
       select(){
         if(mod) r.mods[key]++
         r.bonuses[key]=current+amount
-        apply(r,current+amount,amount)
+        apply?.(r,current+amount,amount)
         if(key==='mag') for(const item of r.inventory)item.ammo=weaponStats(r,item).mag
         r.pending--
       }

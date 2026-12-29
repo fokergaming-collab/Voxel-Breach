@@ -8,7 +8,7 @@ import {Game} from './game.js'
 import {WEAPONS} from './weapons.js'
 import {deal,equipDrop,weaponStats} from './progression.js'
 import {previewer} from './objects.js'
-import {sfx,unlockSound,mix} from './audio.js'
+import {sfx,unlockSound,mix,stopScore,playScore} from './audio.js'
 import { $,initUI,tools,btn,panel,controlsPage,scorePage,armoryPage,cardsPage,pausePage,endPage } from './ui.js'
 
 function read(key,defaults){
@@ -63,6 +63,8 @@ function show(next,html=''){
   reset()
   state=next
   const playing=next==='playing'
+  if(!playing)stopScore()
+  else playScore(game?.transition||game?.stinger)
   $('menu').hidden=next!=='home'
   $('cover').hidden=next!=='home'&&returnPage!=='home'
   $('screen').hidden=!html

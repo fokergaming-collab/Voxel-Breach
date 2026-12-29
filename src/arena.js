@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { chapterIndex } from './campaign.js'
+import { impactQuery } from './impacts.js'
 import { arenaLayout, X, Z } from './arenaLayout.js'
 import { dressDistrict } from './districts.js'
 import { regions, decorateRegion } from './regions.js'
-import { detailedFloor, lampGlows, streetDetails } from './arenaDetails.js'
+import { crispSurface, softSurface, detailedFloor, lampGlows, streetDetails } from './arenaDetails.js'
 
 const TAU = Math.PI * 2
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
@@ -94,8 +95,7 @@ function createGround(root, palette, { obstacles, mapDetails }, random) {
       }
     }
   }
-  // Bake broad contact shadows into the paving to complement the sharp
-  // directional shadows. The four sides are filled below while paving.
+  // Keep the darkest contact when the soft edges of adjacent shadows meet.
   for (const o of obstacles) {
     const x0 = (X + o.x) * scale, z0 = (Z - o.z) * scale
     const w = o.w * scale / 2, d = o.d * scale / 2
@@ -103,7 +103,8 @@ function createGround(root, palette, { obstacles, mapDetails }, random) {
       for (let j = Math.floor(z0 - d - scale); j <= z0 + d + scale; j++) {
         const dx = Math.max(0, Math.abs(i + 0.5 - x0) - w)
         const dz = Math.max(0, Math.abs(j + 0.5 - z0) - d)
-        occlusion[j * width + i] = 0.49 * Math.exp(-Math.sqrt(dx * dx + dz * dz) * 0.19)
+        const index = j * width + i
+        occlusion[index] = Math.max(occlusion[index], .39 * Math.exp(-Math.sqrt(dx * dx + dz * dz) * .25))
       }
     }
   }
@@ -229,8 +230,8 @@ function createGround(root, palette, { obstacles, mapDetails }, random) {
   map.colorSpace = THREE.SRGBColorSpace
   map.generateMipmaps = true
   map.minFilter = THREE.LinearMipmapLinearFilter
-  map.magFilter = theme === 'market' ? THREE.NearestFilter : THREE.LinearFilter
-  map.anisotropy = 8
+  map.magFilter = THREE.LinearFilter
+  map.anisotropy = 16
   map.needsUpdate = true
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(X * 2, Z * 2),
     detailedFloor(map, theme, X, Z, randomSource(theme)))
@@ -246,10 +247,11 @@ function createSky(root, p, elapsed) {
   light.castShadow = true
   light.shadow.mapSize.set(2048, 2048)
   const radius = Math.ceil(Math.hypot(X, Z)) + 1
-  Object.assign(light.shadow.camera, { left: -radius, right: radius, top: 46, bottom: -43, near: 1, far: 130 })
+  Object.assign(light.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: 1, far: 125 })
   light.shadow.camera.updateProjectionMatrix()
-  light.shadow.bias = -0.00014
-  light.shadow.normalBias = 0.025
+  light.shadow.bias = -0.000072
+  light.shadow.normalBias = 0.012
+  light.shadow.intensity = .9
   light.shadow.autoUpdate = false
   light.shadow.needsUpdate = true
   const bounce = new THREE.DirectionalLight(p.sky, 0.68)
@@ -282,28 +284,47 @@ function createSky(root, p, elapsed) {
       }
       float noise(vec2 p) {
         vec2 i = floor(p), f = fract(p);
-        f = f * f * (3. - 2. * f);
+        f = f * f * f * (f * (f * 6. - 15.) + 10.);
         return mix(mix(hash(i),hash(i+vec2(1.,0.)), f.x),
                    mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.)), f.x), f.y);
+      }
+      // Rotate successive octaves to break the noise lattice. The offset
+      // sample towards the sun gives each bank a lit crest and shaded base.
+      float billows(vec2 p) {
+        mat2 turn = mat2(1.61,1.23,-1.23,1.61);
+        float n = .52 * noise(p);
+        p = turn*p+13.8; n += .25 * noise(p);
+        p = turn*p+4.31; n += .13 * noise(p);
+        p = turn*p+23.7; n += .065 * noise(p);
+        return n + .035 * noise(turn*p);
       }
       void main() {
         vec3 dir = normalize(vDir);
         float u = pow(clamp(dir.y, 0., 1.), .68);
         vec3 color = mix(horizon, zenith, smoothstep(0., .78, u));
         float angle = max(0., dot(dir, sunDir));
-        // A stepped silhouette keeps the drift of the cloud banks in the
-        // same visual language as the buildings. Night worlds get stars.
-        vec2 sky = dir.xz / (.22 + max(dir.y, 0.));
-        vec2 p = floor(sky * 90.) / 90. + vec2(elapsed * .006, .0);
-        float cloud = noise(p * vec2(2.2, 4.1)) * .64 + noise(p * 9.) * .25 + noise(p * 23.) * .11;
-        float veil = smoothstep(.045,.32,dir.y) * (.25 * step(.54, cloud) + .27 * step(.61, cloud) + .23 * step(.7, cloud));
+        vec2 sky = dir.xz / (.16 + max(dir.y, 0.));
         if (night) {
           float star = hash(floor(sky * 350.));
           color += smoothstep(.9991, 1., star) * (.5 + .35 * sin(elapsed*1.6 + star*9300.)) * smoothstep(.19, .62, dir.y);
         }
-        color = mix(color, mix(horizon, sunlight, .42), veil * (night ? .19 : .73));
-        color += sunlight * (.32 * pow(angle, 13.) + .55 * pow(angle, 140.)
-             + 2. * smoothstep(.9978, .9981, angle));
+        color += sunlight * (.23 * pow(angle, 13.) + .55 * pow(angle, 140.)
+             + 2. * smoothstep(.9976, .9981, angle));
+        if (dir.y>.015) {
+          vec2 uv = sky*vec2(1.65,2.14) + vec2(elapsed*.011,0.);
+          float shape = billows(uv);
+          float fringe = billows(uv*5.2 + vec2(0.,elapsed*.019))-.5;
+          float density = shape + .19*fringe;
+          float alpha = smoothstep(.502,.556,density) * smoothstep(.015,.31,dir.y);
+          vec2 offset = (sunDir.xz - sky*sunDir.y) * .093;
+          float cover = billows(uv+offset);
+          float light = clamp(.54 + 4.1*(density-cover) + .36*fringe,0.,1.);
+          float rim = (1.-smoothstep(.525,.69,density)) * pow(angle,5.);
+          vec3 shade = mix(zenith,horizon,.56) * (night?.49:.68);
+          vec3 crest = mix(vec3(1.),sunlight,.49) + .22*rim;
+          if (night) crest = mix(horizon,sunlight,.38)*.7;
+          color = mix(color, mix(shade,crest,light), alpha * (night?.54:.95));
+        }
         if (eclipse) color = mix(color, vec3(.044,.009,.057), smoothstep(.99815,.99838,angle));
         gl_FragColor = vec4(color, 1.);
         #include <tonemapping_fragment>
@@ -387,16 +408,17 @@ function atmosphere(root, palette, random, elapsed) {
 // Subtle batches of sandstone and darker mortar on the larger wall faces.
 function masonry() {
   const rng = randomSource('limestone')
-  const data = new Uint8Array(128 * 64 * 4)
+  const width = 480, height = 256
+  const data = new Uint8Array(width * height * 4)
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 10; col++) {
       const tone = 255 - rng() * 16
-      for (let y = row * 8; y < (row + 1) * 8; y++) {
-        const left = Math.floor(col * 12.8)
-        const shade = Math.pow(1 - y / 64, 6) * 27 + Math.pow(y / 64, 14) * 15
-        for (let x = left; x < Math.floor((col + 1) * 12.8); x++) {
-          const i = (y * 128 + (x + (row % 2) * 6) % 128) * 4
-          const grain = Math.min(255, tone - shade + rng() * 7 - ((y % 8 === 0 || x === left) ? 13 : 0))
+      for (let y = row * 32; y < (row + 1) * 32; y++) {
+        const shade = Math.pow(1 - y / height, 6) * 27 + Math.pow(y / height, 14) * 15
+        for (let x = 0; x < 48; x++) {
+          const i = (y * width + (x + col*48 + (row % 2)*24) % width) * 4
+          const seam = x === 0 || y%32 === 0 ? 26 : x === 1 || y%32 === 1 ? 10 : y%32 === 31 ? -7 : 0
+          const grain = Math.min(255, tone - shade + rng()*9 - seam - (rng() < .022 ? 14 : 0))
           data[i] = data[i + 1] = grain
           data[i + 2] = grain - rng() * 2
           data[i + 3] = 255
@@ -404,11 +426,12 @@ function masonry() {
       }
     }
   }
-  const map = new THREE.DataTexture(data, 128, 64)
+  const map = new THREE.DataTexture(data, width, height)
   map.colorSpace = THREE.SRGBColorSpace
   map.generateMipmaps = true
   map.minFilter = THREE.LinearMipmapLinearFilter
   map.magFilter = THREE.LinearFilter
+  map.anisotropy = 16
   map.needsUpdate = true
   return map
 }
@@ -451,7 +474,7 @@ function geometryBatch(root) {
     root.add(mesh)
   }
   function finish() {
-    const matter = new THREE.MeshLambertMaterial()
+    const matter = softSurface(new THREE.MeshLambertMaterial())
     function batch(parts, geometry, material = matter) {
       const mesh = new THREE.InstancedMesh(geometry, material, parts.length)
       const tint = new THREE.Color()
@@ -467,13 +490,13 @@ function geometryBatch(root) {
     if (glows.length) batch(glows, new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
     if (blocks.length) batch(blocks, new RoundedBoxGeometry(1, 1, 1, 1, 0.037))
     if (walls.length) {
-      batch(walls, new RoundedBoxGeometry(1, 1, 1, 1, 0.021), new THREE.MeshLambertMaterial({ map: masonry() }))
+      batch(walls, new RoundedBoxGeometry(1, 1, 1, 1, 0.021), crispSurface(new THREE.MeshLambertMaterial({ map: masonry() })))
     }
     const leaves = new THREE.BufferGeometry()
     leaves.setAttribute('position', new THREE.Float32BufferAttribute(triangles, 3))
     leaves.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3))
     leaves.computeVertexNormals()
-    add(new THREE.Mesh(leaves, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: true })))
+    add(new THREE.Mesh(leaves, softSurface(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: true }))))
   }
   return { wall, rod, quad, boulder, finish }
 }
@@ -1050,7 +1073,6 @@ function furnish(root, p, { obstacles: allCover, mapDetails }, random, glow) {
     }
   }
 
-  const poles = []
   for (const o of obstacles) {
     if (o.h < 3) {
       stack(o)
@@ -1111,44 +1133,15 @@ function furnish(root, p, { obstacles: allCover, mapDetails }, random, glow) {
       }
     } else {
       const nearLeft = o.z > 9 && o.z < 18 && o.x < 0 && o.x > -8
-      const nearRight = o.z >= 9 && o.z <= 18 && o.x > 0 && o.x < 8
       if (nearLeft || random() < 0.74) {
         box(-0.2, h + 0.1, -0.5, 0.95, 0.2, 0.86, p.base)
         palm(local(-0.2, h, -0.5), 2.32 + random() * 1.65)
       }
-      if (nearRight) poles.push(V(o.x - o.w / 2 + 0.36, h, o.z - o.d / 2 + 0.38))
-      else if (random() < 0.26) poles.push(local(w / 2 - 0.38, h, d / 2 - 0.42))
       const reverse = wall(o.x, o.z, (turns + 2) * Math.PI / 2)
       windows(reverse.box, w - 0.58, 1.74, d / 2 - 0.075, 2, true)
     }
   }
 
-  // Keep the hanging cables above the play space even at maximum sag.
-  if (market) poles.push(V(-X, 4, -Z * 0.5), V(-X, 4, Z * 0.62), V(X, 4, -Z * 0.62), V(X, 4, Z * 0.52))
-  const ordered = poles.sort((a, b) => Math.atan2(a.z, a.x) - Math.atan2(b.z, b.x))
-  const heights = ordered.map(p => Math.abs(p.x) < 6 ? 6.95 : 8 + random())
-  for (let i = 0; i < ordered.length; i++) {
-    const pos = ordered[i], next = ordered[(i + 1) % ordered.length]
-    const h = heights[i], nextH = heights[(i + 1) % ordered.length]
-    const end = V(pos.x, h + 0.16, pos.z)
-    rod(pos, end, 0.105, wood)
-    const { box } = wall(pos.x, pos.z, 0)
-    box(0, h - 0.22, 0, 1.71, 0.12, 0.14, wood)
-    box(0, h - 0.61, 0, 1.05, 0.1, 0.13, wood)
-    for (const k of [-1, 0, 1]) {
-      let start = V(pos.x + k * 0.67, h, pos.z)
-      box(k * 0.67, h - 0.09, 0, 0.115, 0.27, 0.12, iron)
-      const sag = 1.48 + random() * 1.2
-      for (let j = 1; j <= 14; j++) {
-        const t = j / 14
-        const point = pos.clone().lerp(next, t)
-        point.x += k * 0.67
-        point.y = h + t * (nextH - h) - 4 * t * (1 - t) * sag
-        rod(start, point, 0.022, 0x353037)
-        start = point
-      }
-    }
-  }
   finish()
 }
 
@@ -1171,6 +1164,7 @@ export function createArena(scene, stage = 1, seed = 0) {
   scene.add(root)
   return {
     ...data, name: p.name, theme: p.theme, mapColors: p.mapColors,
+    impact: impactQuery(root),
     update(dt, time) { elapsed.value = time ?? elapsed.value + dt },
     dispose() {
       scene.remove(root)

@@ -15,29 +15,32 @@ const chassis = {
   crab:    {height:1.65, aim:1.15, radius:.55},
   machine: {height:2.26, aim:1.46, radius:.52},
   beast:   {height:1.95, aim:1.32, radius:.54},
+  spirit:  {height:2.1, aim:1.26, radius:.53, fly:.78},
+  bird:    {height:1.62, aim:.94, radius:.48, fly:1.62},
+  walker:  {height:2.45, aim:1.58, radius:.55},
   seraph:  {height:4.6, aim:2.35, radius:1.42, fly:1.08},
 }
 const bosses = [
-  {kind:'sultan', name:'Sułtan Mosiądzu', body:'machine', scale:2.04, hp:600, speed:1.95, range:9,
-    shell:0xbb5c12, color:0xffc937, moves:['barrage','mortar','bolt']},
-  {kind:'jade', name:'Jadeitowy Kieł', body:'beast', scale:2.3, hp:1140, speed:4, range:2.6,
-    shell:0x078a70, color:0x65ff63, moves:['dash','venom','fan']},
-  {kind:'furnace', name:'Hutnik Magmy', body:'machine', scale:2.12, hp:1400, speed:2.2, range:7,
-    shell:0xa33314, color:0xff6821, moves:['rain','wave','barrage']},
-  {kind:'admiral', name:'Admirał Głębin', body:'drone', scale:2.42, hp:1570, speed:3.45, range:12,
-    shell:0x234994, color:0x31f4e3, moves:['spiral','laser','burst']},
-  {kind:'frost', name:'Biały Szpon', body:'beast', scale:2.34, hp:1780, speed:4.3, range:2.6,
-    shell:0x93d4ff, color:0x43caff, moves:['dash','wave','burst']},
-  {kind:'ronin', name:'Ronin Sakury', body:'machine', scale:2.05, hp:1990, speed:3.7, range:3.5,
-    shell:0xc3286b, color:0xff8fc6, moves:['dash','dash','barrage','laser']},
-  {kind:'matrix', name:'Matryca-7', body:'seraph', scale:1, hp:2160, speed:3.45, range:13,
-    shell:0xe831d4, color:0x20f4ff, moves:['laser','spiral','rain','burst']},
-  {kind:'ra', name:'Oko Ra', body:'seraph', scale:1.07, hp:2460, speed:3.1, range:10,
-    shell:0xd19a1d, color:0xffcf26, moves:['wave','spiral','storm','bolt']},
-  {kind:'spore', name:'Król Zarodników', body:'beast', scale:2.48, hp:2740, speed:3.65, range:5,
-    shell:0x8c52b2, color:0x49ffcb, moves:['venom','burst','storm','dash']},
-  {kind:'abyss', name:'Władca Otchłani', body:'machine', scale:2.21, hp:3200, speed:3.25, range:7,
-    shell:0x613686, color:0xc96bff, moves:['storm','dash','wave','spiral','laser']},
+  {kind:'sultan', name:'Sułtan Mosiądzu', body:'machine', scale:2.04, hp:1360, speed:2.8, range:9,
+    shell:0xbb5c12, color:0xffc937, moves:['barrage','mortar','bolt'],counter:'rain'},
+  {kind:'jade', name:'Jadeitowy Kieł', body:'beast', scale:2.3, hp:1880, speed:4, range:2.6,
+    shell:0x078a70, color:0x65ff63, moves:['dash','venom','fan'],counter:'hedge'},
+  {kind:'furnace', name:'Hutnik Magmy', body:'machine', scale:2.12, hp:2180, speed:2.2, range:7,
+    shell:0xa33314, color:0xff6821, moves:['rain','wave','barrage'],counter:'fissure'},
+  {kind:'admiral', name:'Admirał Głębin', body:'drone', scale:2.42, hp:2410, speed:3.45, range:12,
+    shell:0x234994, color:0x31f4e3, moves:['spiral','laser','burst'],counter:'pulse'},
+  {kind:'frost', name:'Biały Szpon', body:'beast', scale:2.34, hp:2680, speed:4.3, range:2.6,
+    shell:0x93d4ff, color:0x43caff, moves:['dash','wave','burst'],counter:'shards'},
+  {kind:'ronin', name:'Ronin Sakury', body:'machine', scale:2.05, hp:2980, speed:3.7, range:3.5,
+    shell:0xc3286b, color:0xff8fc6, moves:['dash','dash','barrage','laser'],counter:'sweep'},
+  {kind:'matrix', name:'Matryca-7', body:'seraph', scale:1, hp:3320, speed:3.45, range:13,
+    shell:0xe831d4, color:0x20f4ff, moves:['laser','spiral','rain','burst'],counter:'pinch'},
+  {kind:'ra', name:'Oko Ra', body:'seraph', scale:1.07, hp:3730, speed:3.1, range:10,
+    shell:0xd19a1d, color:0xffcf26, moves:['wave','spiral','storm','bolt'],counter:'vortex'},
+  {kind:'spore', name:'Król Zarodników', body:'beast', scale:2.48, hp:4120, speed:3.65, range:5,
+    shell:0x8c52b2, color:0x49ffcb, moves:['venom','burst','storm','dash'],counter:'acid'},
+  {kind:'abyss', name:'Władca Otchłani', body:'machine', scale:2.21, hp:4820, speed:3.25, range:7,
+    shell:0x613686, color:0xc96bff, moves:['storm','dash','wave','spiral','laser'],counter:'storm'},
 ]
 
 function encounter(stage,available) {
@@ -45,7 +48,7 @@ function encounter(stage,available) {
   const chapter=chapterIndex(stage)
   const boss=isBossLevel(stage), elite=isEliteLevel(stage)
   const count=boss ? 5+Math.floor(chapter/2) : 8+Math.floor((stage-1)/12)+Math.min(2,Math.floor(stage/4))-Number(elite)
-  const {front,special,captain}=factions[chapter]
+  const {front,special,captain,guardian}=factions[chapter]
   const units=[]
   if (boss) units.push({...bosses[chapter],boss:true,xp:145+chapter*10})
   if (elite) units.push(captain)
@@ -54,7 +57,15 @@ function encounter(stage,available) {
   const local=(stage-1)%CHAPTER_SIZE+1
   const unlocked=Number(local>=(chapter?1:4))+Number(local>=(chapter?4:7))
   const interval=boss||elite ? 5 : 4
+  // Bring the guardian down the open centre lane twice per chapter.
+  const guardianSlot=local===3||local===8?0:2
   for(let i=units.length;i<Math.min(count,available,16);i++) {
+    // Replace one ordinary fighter. Keep the tutorial, elite and boss
+    // encounters intact, along with every specialist slot.
+    if(i===guardianSlot&&!boss&&!elite&&stage>1){
+      units.push(guardian)
+      continue
+    }
     const support=unlocked&&i%interval===interval-1
     units.push(support ? special[(local+Math.floor(i/interval))%unlocked] : front[(i+local-1)%front.length])
   }
@@ -216,7 +227,8 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
       kind, name:cfg.name, boss, elite, xp:cfg.xp, hp, maxHp:hp, radius:cfg.radius,
       height:cfg.height, aimHeight:cfg.aim, position, model, rig, cfg, shadow, material, glint,
       phase:index*2.39, stride:0, speed:cfg.speed*(1+difficulty*.2), flash:0, recoil:0,
-      timer: 1.15+(index%5)*.51, charge:0, pattern:0, attack:'', target:new V3(),
+      timer: boss||elite ? .65 : 1.15+(index%5)*.51, charge:0, pattern:0, attack:'', target:new V3(),
+      sidestep:0, evadeAt:0, flank:index%2?1:-1, counter:false,
       dash:0, volley:0, nextShot:0,
     })
   }
@@ -395,6 +407,7 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
 
   function injure(enemy,origin,point,damage,headshot) {
     impact(point,tmp.copy(origin).sub(point).normalize(),headshot)
+    const before=enemy.hp
     enemy.hp = Math.max(0,enemy.hp-damage)
     enemy.flash = .115
     const killed = enemy.hp<=0
@@ -412,15 +425,74 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
       }
       onSound(enemy.boss?'bossKill':'kill')
       onKill(enemy)
-    } else burst(point,5,.068,enemy.cfg.color)
+    } else {
+      burst(point,5,.068,enemy.cfg.color)
+      const leader=enemy.boss||enemy.elite
+      if(leader&&before>enemy.maxHp*.5&&enemy.hp<=enemy.maxHp*.5){
+        // The counter is queued, never interrupting a marked attack or
+        // cancelling damage from the remaining pellets of a shot.
+        enemy.counter=true
+        enemy.timer=Math.min(enemy.timer,.5)
+        burst(enemy.position,18,.15,enemy.cfg.color,.52)
+      }
+      if(damage>0&&time>=enemy.evadeAt&&(leader||stage>1&&enemy.cfg.range>3)){
+        enemy.flank*=-1
+        enemy.sidestep=leader?.54:.32
+        enemy.evadeAt=time+(leader?1.58:2.35)
+      }
+    }
     return {distance:origin.distanceTo(point),killed,headshot,enemy,damage}
   }
 
   const up = new V3(0,1,0), forward = new V3(0,0,1)
   const zones=[]
   const windup={slam:.92,dash:.86,laser:1.04,mortar:1.1,rain:1.15,storm:1.28,venom:1.12,wave:1.04,
-    ripple:1.08,acid:1.13,fissure:1.18,vortex:.74,needle:.58,shards:.65,twins:.53}
-  const reach={slash:1.89,dash:13.5,laser:30,ripple:14}
+    ripple:1.08,acid:1.13,fissure:1.18,vortex:.74,needle:.58,shards:.65,twins:.53,
+    sweep:.72,pinch:.79,hedge:1.18,pulse:1.23}
+  const reach={slash:1.89,dash:13.5,laser:30,ripple:14,pulse:14}
+  const volleys={spiral:3,burst:3,needle:2,vortex:2,sweep:5,pinch:3}
+  const waveSpeed=10.4
+  const warning={}
+  // Match the HUD countdown to collision geometry. Only one warning is
+  // needed even when storm or fissure creates several overlapping rings.
+  function threat(player) {
+    let soonest=Infinity
+    for(const z of zones){
+      const e=z.owner, p=z.shape.position
+      const dist=Math.hypot(p.x-player.x,p.z-player.z)
+      const wave=z.type==='wave'
+      let eta
+      if(wave){
+        const remaining=dist-z.radius-z.age*waveSpeed
+        if(z.hit||remaining<-.7||dist>(e.boss?26:16)||blocked(walls,p,player,0,true))continue
+        eta=(z.active?0:e.charge)+Math.max(0,remaining-.7)/waveSpeed
+        if(eta>1.8)continue
+      }else{
+        if(dist>z.radius+.25||player.y<=p.y||blocked(walls,p,player))continue
+        eta=z.active?Math.max(0,z.tick):e.charge
+      }
+      if(eta>=soonest)continue
+      soonest=eta
+      warning.kind=wave?'wave':z.type
+      warning.source=wave?p:e.position
+      warning.left=eta/(wave?1.8:z.active?.62:e.duration)
+    }
+    for(const e of list){
+      if(e.attack!=='dash'||(!e.charge&&!e.dash))continue
+      const p=e.position
+      const dx=e.target.x-p.x, dz=e.target.z-p.z, length=Math.hypot(dx,dz)
+      if(!length)continue
+      const t=clamp(((player.x-p.x)*dx+(player.z-p.z)*dz)/(length*length),0,1)
+      if(Math.hypot(player.x-p.x-t*dx,player.z-p.z-t*dz)>e.radius+.52)continue
+      const eta=e.charge+t*length/(e.boss?24:19)
+      if(eta>=soonest)continue
+      soonest=eta
+      warning.kind='dash'
+      warning.source=p
+      warning.left=e.charge/e.duration
+    }
+    return soonest===Infinity?null:warning
+  }
 
   // The solid perimeter is the actual danger area. The inner circle shrinks
   // to zero at detonation. Shared materials/geometries survive repeated casts.
@@ -492,7 +564,7 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
       }
       z.age+=dt
       if(z.type==='wave'){
-        const r=z.radius+z.age*10.4
+        const r=z.radius+z.age*waveSpeed
         z.shape.scale.setScalar(r)
         perimeter(p,r,52,.48,e.cfg.color)
         if(!z.hit&&Math.abs(dist-r)<.7&&feet<.67&&!blocked(walls,p,player,0,true)){
@@ -547,17 +619,27 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
   }
 
   function salvo(e) {
+    e.nextShot=.24
     if(e.attack==='spiral') {
       for(let i=0;i<16;i++) fire(e,(i+e.volley*.36)*TAU/16,8.5,10)
     }else if(e.attack==='vortex'){
       for(let i=0;i<8;i++)fire(e,(i+(e.volley===1?.5:0))*TAU/8,9,7)
     }else if(e.attack==='needle'){
       fire(e,0,15,7)
+      e.nextShot=.34
+    }else if(e.attack==='sweep'){
+      // Each pass travels the opposite way across a locked firing arc.
+      fire(e,(e.volley-3)*.17*(e.pattern%4===1?1:-1),9.5,6)
+      e.nextShot=.13
+    }else if(e.attack==='pinch'){
+      // Scissors close in three beats. The last shot plugs the middle.
+      if(e.volley===1)fire(e,0,13,9)
+      else for(const s of [-1,1])fire(e,s*(e.volley-1)*.16,11,7)
+      e.nextShot=.17
     }else{
       for(let i=-1;i<=1;i++)fire(e,i*.18+(1-e.volley)*.13,13,9)
     }
     onSound(e.boss?'bossShot':'enemyShot')
-    e.nextShot=e.attack==='needle'?.34:.24
     e.volley--
   }
 
@@ -565,7 +647,8 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
     e.recoil=1
     const delay=e.boss?1.15:e.elite?1.58:e.attack==='slash'?1.08:2.1+Math.random()*.95
     e.timer=delay*(1-.16*difficulty)
-    if(e.boss&&e.hp<e.maxHp*.45)e.timer*=.74
+    if((e.boss||e.elite)&&e.hp<=e.maxHp*.5)e.timer*=e.boss?.74:.82
+    if(e.counter)e.timer=Math.min(e.timer,.5)
     if(e.attack==='slash'){
       if(dist<2.1&&visible&&feet<1.38)hurt(10,e.position)
       onSound('melee')
@@ -577,8 +660,8 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
       onSound('melee')
       return
     }
-    if(e.attack==='spiral'||e.attack==='burst'||e.attack==='needle'||e.attack==='vortex'){
-      e.volley=e.attack==='needle'||e.attack==='vortex'?2:3
+    if(volleys[e.attack]){
+      e.volley=volleys[e.attack]
       salvo(e)
       return
     }
@@ -602,10 +685,7 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
     onSound(e.boss?'bossShot':'enemyShot')
   }
 
-  function prepare(e,player,dist) {
-    const {moves}=e.cfg
-    const attack=moves[e.pattern%moves.length]
-    if(dist>=(e.boss?33:reach[attack]??22))return
+  function prepare(e,player,dist,attack) {
     // Queue overlapping artillery, laser and charge warnings. This never
     // holds up a boss, an elite, or a close-range claw attack.
     const slash=attack==='dash'&&!e.boss&&dist<1.9
@@ -613,9 +693,11 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
       if(!e.boss&&!e.elite&&time<nextWarning)return
       nextWarning=time+.55
     }
-    e.pattern++
+    const counter=e.counter
+    if(counter)e.counter=false
+    else e.pattern++
     e.attack=slash?'slash':attack
-    if(e.boss&&dist<3.6&&e.pattern%2===0)e.attack='slam'
+    if(e.boss&&dist<3.6&&e.pattern%2===0&&!counter)e.attack='slam'
     e.duration = windup[e.attack] || (e.boss ? .66 : .42)
     e.charge=e.duration
     e.target.copy(player)
@@ -634,6 +716,12 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
           break
         }
       }
+    }else if(e.attack==='pulse'){
+      // Drop the shockwave just short of the player. A wall along the
+      // ground path stops it even if a flyer can see over that wall.
+      tmp.copy(e.position).lerp(player,Math.max(0,1-4/dist))
+      if(blocked(walls,e.position,tmp,0,true))tmp.copy(e.position)
+      zone(e,tmp.x,tmp.z,1,'wave')
     }else if(e.attack==='wave'||e.attack==='ripple'){
       zone(e,e.position.x,e.position.z,1,'wave')
     }else if(e.attack==='slam'){
@@ -642,6 +730,10 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
       zone(e,player.x,player.z,e.attack==='acid'?2.35:3.85,'venom')
     }else if(e.attack==='mortar'){
       zone(e,player.x,player.z,e.boss?3.2:2.65)
+    }else if(e.attack==='hedge'){
+      // Unlike fissure this line crosses the path. Dodge towards or away.
+      tmp.copy(player).sub(e.position).setY(0).normalize()
+      for(let n=-1;n<=1;n++)zone(e,player.x+n*tmp.z*3.25,player.z-n*tmp.x*3.25,1.77)
     }else if(e.attack==='fissure'){
       tmp.copy(player).sub(e.position).setY(0).normalize()
       for(let n=-1;n<=1;n++)zone(e,player.x+n*tmp.x*3.85,player.z+n*tmp.z*3.85,2.1)
@@ -692,14 +784,16 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
         rig.arms[i].rotation.x=(melee ? -.31*step-swing : -.12*step-.13*charge)-e.recoil*.34+idle*.025
       }
       model.rotation.z=wave*.044
-      model.rotation.x=e.dash?.28:e.attack==='dash'?-charge*.21:0
+      model.rotation.x=e.dash?(body==='walker'?.075:.28):e.attack==='dash'?-charge*.21:0
     }
+    rig.pose?.(idle,charge,e.recoil,elapsed*6+e.phase,e.volley)
     rig.weak.rotation.x=clamp(Math.atan2(p.y+e.aimHeight-1.6,dist),-.21,.42)-e.recoil*.17
-    const size=(body==='seraph' ? 1.48 : .65)*(1+charge*1.55)
+    const glow=rig.glow??1
+    const size=(body==='seraph' ? 1.48 : .65)*(1+charge*1.55*glow)
     glint.scale.set(size,size*.64,1)
-    glint.material.opacity=.67+.11*idle+charge*.27
+    glint.material.opacity=(.67+.11*idle+charge*.27)*glow
     if (e.flash>0) e.material.emissive.setScalar(e.flash*6)
-    else e.material.emissive.setHex(e.cfg.color).multiplyScalar(.015+charge*.37)
+    else e.material.emissive.setHex(e.cfg.color).multiplyScalar(.015+charge*.37*glow)
   }
 
   // Only pose the boss during its introduction. The simulation clock, first
@@ -735,11 +829,15 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
 
   function dash(e,player,dt) {
     const p=e.position
-    const step=Math.min(e.dash,dt*(e.boss?24:19))
+    let step=Math.min(e.dash,dt*(e.boss?24:19))
     tmp.copy(e.target).sub(p).normalize()
-    const t=clamp(tmp.x*(player.x-p.x)+tmp.z*(player.z-p.z),0,step)
-    const contact=Math.hypot(p.x+tmp.x*t-player.x,p.z+tmp.z*t-player.z)
-    if(contact<e.radius+.3&&feet<1.17&&!blocked(walls,p,player)){
+    const dx=player.x-p.x, dz=player.z-p.z, radius=e.radius+.3
+    const projection=tmp.x*dx+tmp.z*dz, t=clamp(projection,0,step)
+    if(Math.hypot(tmp.x*t-dx,tmp.z*t-dz)<radius&&feet<1.17&&!blocked(walls,p,player)){
+      // Stop at first contact instead of finishing the frame's whole dash
+      // step inside the camera. The player can still jump over a charge.
+      const side=tmp.x*dz-tmp.z*dx
+      step=clamp(projection-Math.sqrt(Math.max(0,radius*radius-side*side)),0,step)
       hurt(e.boss?18:12,p)
       e.dash=0
     }else e.dash-=step
@@ -776,7 +874,12 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
       e.charge=Math.max(0,e.charge-dt)
       if (!e.charge) strike(e,dist,visible)
     } else {
-      if (!visible || dist>e.cfg.range+(.25*e.cfg.range)) {
+      // Respect the reach of the next attack. A captain with a short
+      // counter must not circle forever beyond the radius of its wave.
+      const {moves}=e.cfg
+      const attack=e.counter?e.cfg.counter:moves[e.pattern%moves.length]
+      const range=e.boss?33:reach[attack]??(e.elite?32:22)
+      if (!visible || dist>Math.min(e.cfg.range*1.25,range-.18)) {
         const target=(e.boss?bossPaths:paths)(p,player)
         const tx=target.x-p.x, tz=target.z-p.z
         const speed=Math.min(e.speed,Math.hypot(tx,tz)/dt)
@@ -789,7 +892,15 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
         vx=(dz*strafe+dx*retreat)/dist
         vz=(-dx*strafe+dz*retreat)/dist
       }
-      if (e.timer<=0 && visible) prepare(e,player,dist)
+      if(e.sidestep>0&&visible){
+        // Sidestep perpendicular to the player. Keep normal navigation
+        // around cover, and never steer during a telegraphed attack.
+        const speed=(e.boss||e.elite?4.8:3.3)*e.flank
+        vx=.5*vx+dz*speed/dist
+        vz=.5*vz-dx*speed/dist
+        e.sidestep=Math.max(0,e.sidestep-dt)
+      }
+      if(e.timer<=0&&visible&&dist<range)prepare(e,player,dist,attack)
     }
     if(e.charge||e.dash||e.volley){
       face(e,e.target.x-p.x,e.target.z-p.z,dt)
@@ -841,5 +952,5 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
     resources.clear()
     geometry.clear()
   }
-  return {list, update, previewBoss, shoot, melee, dispose}
+  return {list, update, previewBoss, shoot, melee, threat, dispose}
 }

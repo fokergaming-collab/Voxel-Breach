@@ -43,14 +43,14 @@ try{
     await page.evaluate(()=>frameAt(3.12))
     await shot('fly'+i+'b')
     if(i===1){
-      await page.evaluate(()=>frameAt(3.978))
+      await page.evaluate(()=>frameAt(4.23))
       await shot('cut')
     }
     await page.evaluate(()=>frameAt(4.62))
     if(i===1)await shot('fly1c')
     const result=await page.evaluate(()=>{
       const g=driver.game,t=g.run.elapsed
-      frameAt(5.5)
+      frameAt(6)
       const ended=!g.transition&&g.run.elapsed===t&&g.pos.x===g.arena.spawn.x&&g.pos.z===g.arena.spawn.z
       advance(.02)
       return ended
@@ -64,24 +64,35 @@ try{
   await page.keyboard.press('Space')
   assert.ok(await page.evaluate(()=>{advance(.02);return !driver.game.transition&&!driver.input.jump}))
   await page.emulateMedia({reducedMotion:'reduce'})
+  const gentle=await page.evaluate(()=>{
+    visit(1)
+    const g=driver.game,p=g.pos.clone(),before=g.run.elapsed
+    frameAt(.85)
+    const dist=p.distanceTo(g.pos)
+    frameAt(3)
+    return dist>1&&g.pos.y<6&&g.transition.gentle&&g.run.elapsed===before
+  })
+  assert.ok(gentle)
   const reduced=await page.evaluate(()=>{
+    driver.game.prefs.flyovers=false
     visit(21)
     const p=driver.game.pos.clone()
     frameAt(.85)
     const dist=p.distanceTo(driver.game.pos)
     frameAt(2.85)
+    driver.game.prefs.flyovers=true
     return {dist,done:!driver.game.transition}
   })
   assert.deepEqual(reduced,{dist:0,done:true})
-  const stillBoss=await page.evaluate(()=>{
+  const gentleBoss=await page.evaluate(()=>{
     visit(40)
     const g=driver.game,t=g.run.elapsed,p=g.pos.clone()
     frameAt(1.3)
     const dist=g.pos.distanceTo(p)
-    frameAt(2.85)
-    return {dist,done:!g.transition&&g.run.elapsed===t&&g.pos.z===g.arena.spawn.z}
+    frameAt(4.9)
+    return {moving:dist>.01,done:!g.transition&&g.run.elapsed===t&&g.pos.z===g.arena.spawn.z}
   })
-  assert.deepEqual(stillBoss,{dist:0,done:true})
+  assert.deepEqual(gentleBoss,{moving:true,done:true})
   await page.emulateMedia({reducedMotion:'no-preference'})
   for(const [width,height] of [[390,844],[844,390],[1152,648]]){
     await page.setViewportSize({width,height})
@@ -123,7 +134,7 @@ try{
       return node.innerHTML
     })
   })
-  assert.equal(new Set(icons).size,24)
+  assert.equal(new Set(icons).size,30)
   for(const [w,h] of [[1280,720],[1024,768],[868,600],[844,390],[740,550],[640,360],[568,320],[390,844],[320,568],[768,1024]]){
     await page.setViewportSize({width:w,height:h})
     const overlaps=await page.evaluate(()=>{
@@ -148,5 +159,5 @@ try{
     if(overlaps.length)errors.push([w,overlaps])
   }
   assert.deepEqual(errors,[])
-  console.log('All 10 flyovers, both skip controls, reduced motion and 24 silhouettes OK')
+  console.log('All 10 flyovers, both skip controls, reduced motion and 30 silhouettes OK')
 }finally{await browser.close()}

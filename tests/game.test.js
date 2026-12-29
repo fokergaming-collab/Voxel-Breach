@@ -23,7 +23,7 @@ test('fresh run, multi-level experience and long-run upgrade choices',()=>{
     assert.ok(Object.values(r.mods).every(n=>n<=3))
   }
   assert.deepEqual(Object.values(r.mods),[3,3,3,3])
-  assert.ok(r.damage<=1.35&&r.resistance<=.24&&r.regen<=2&&r.maxHp<=160)
+  assert.ok(r.damage<=1.35&&r.resistance<=.24&&(r.bonuses.regen||0)<=12&&r.maxHp<=160)
   assert.ok(r.speed<=1.2&&r.sprint<=1.18&&r.weakBonus<=.4&&r.crit<=.21)
 })
 
@@ -57,7 +57,7 @@ test('one campaign, separate map and character levels, no level 101',()=>{
     assert.equal(nextArena(r),n<100)
     if(n<100){
       assert.deepEqual([r.xp,r.level,r.goal],prev)
-      assert.equal(r.hp,n%10===0?r.maxHp:31)
+      assert.equal(r.hp,15)
       assert.equal(r.inventory[0].ammo,weaponStats(r).mag)
     }
   }

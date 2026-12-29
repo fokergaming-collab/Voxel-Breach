@@ -1,5 +1,6 @@
 @import '@fontsource/barlow/latin-600.css';
 @import '@fontsource/barlow/latin-ext-600.css';
+@import './upgrades.css';
 :root{color-scheme:dark;--hot:#ff841f;--muted:#aeb9ca;--ink:#0c111b;--stroke:#ecf5ff33;--face:'Barlow Condensed',Impact,sans-serif;--edge:clamp(18px,3vw,54px);font:600 16px Barlow,Arial,sans-serif;background:var(--ink);color:#fff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{overflow:hidden;margin:0;width:100%;height:100%;user-select:none;touch-action:none}
@@ -70,7 +71,7 @@ kbd{font:700 15px var(--face);color:#f3f5fc;border:1px solid #ffffff45;padding:3
 .armory h2{margin-bottom:0}
 .armory .spin{height:clamp(100px,min(22vh,44vw),220px)}
 .armory .numbers{margin:14px auto}
-.catalog,.audition{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.catalog,.audition{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
 .audition{grid-template-columns:repeat(3,1fr);margin:12px auto}
 .catalog button,.audition button{min-width:0;background:#34456366;box-shadow:inset 0 1px #fff2,0 2px #060e18;border-radius:8px;padding:5px;height:clamp(34px,5vh,47px)}
 .catalog svg{width:100%;height:100%;pointer-events:none}
@@ -92,14 +93,6 @@ kbd{font:700 15px var(--face);color:#f3f5fc;border:1px solid #ffffff45;padding:3
 }
 .reward small{color:var(--rarity)}
 .reward .spin{background:radial-gradient(closest-side,color-mix(in srgb,var(--rarity),transparent 77%),transparent)}
-.cards{display:flex;gap:min(2vw,24px);justify-content:center;flex-wrap:wrap}
-.cards button{width:min(28vw,288px);background:linear-gradient(180deg,color-mix(in srgb,var(--rarity) 13%,#0d1620),#111825 56%);border:1px solid color-mix(in srgb,var(--rarity) 50%,transparent);border-top:4px solid var(--rarity);display:flex;align-items:center;flex-direction:column;position:relative;padding:clamp(14px,3.2vh,30px) 20px 19px;border-radius:6px;box-shadow:0 12px 40px #0003;animation:open .26s ease-out}
-.cards button:hover,.cards button:focus-visible{transform:translateY(-8px);border-color:var(--rarity);filter:brightness(1.22)}
-.cards .icon{display:block;width:clamp(34px,8vh,76px);height:clamp(34px,8vh,76px);margin:clamp(8px,3vh,28px) auto clamp(12px,4vh,36px);stroke-width:1.5;filter:drop-shadow(0 0 20px color-mix(in srgb,var(--rarity),transparent 52%))}
-.cards small,.cards b,.cards .icon{color:var(--rarity)}
-.cards b{font:700 clamp(24px,4.4vh,42px) var(--face);margin-top:12px}
-.cards p{margin:2px 0 28px}
-.cards button div{display:flex;align-items:center;width:100%;justify-content:space-between;padding-top:13px;border-top:1px solid var(--stroke);margin-top:auto;color:#b1bfce;font-size:14px}
 #notice{position:fixed;bottom:10%;left:50%;transform:translateX(-50%);border-radius:5px;background:#101826f2;padding:12px 20px;text-align:center;pointer-events:none}
 #notice:empty,.mobileInfo{display:none}
 @media(max-aspect-ratio: 6/5){
@@ -114,14 +107,6 @@ kbd{font:700 15px var(--face);color:#f3f5fc;border:1px solid #ffffff45;padding:3
   #front nav{width:90%}
   #front .btn{height:clamp(40px,6.4vh,72px);font-size:clamp(18px,2.5vh,25px)}
   #front .primary{height:clamp(44px,7.2vh,82px);font-size:clamp(22px,3.2vh,32px)}
-  .cards{flex-direction:column;gap:10px}
-  .cards button{width:86vw;display:grid;grid-template-columns:56px 1fr auto;gap:4px 10px;padding:15px;text-align:left}
-  .cards button .icon{grid-row:1/4;grid-column:1;width:40px;height:40px;margin:auto}
-  .cards button>div{display:none}
-  .cards b{grid-column:3;grid-row:1/3;font-size:24px;margin:0}
-  .cards small{font-size:13px;margin:0}
-  .cards p{grid-column:2/4;margin:0;font-size:14px}
-  .cards h3{font-size:21px}
 }
 @media(max-height:550px){
   #front{gap:4vh;width:min(42vw,70vh);top:47%}
@@ -131,12 +116,6 @@ kbd{font:700 15px var(--face);color:#f3f5fc;border:1px solid #ffffff45;padding:3
   footer button,footer small{font-size:12px}
   #tools .square{width:34px;height:34px;font-size:14px}
   .panel{padding:18px 26px}
-  .cards h3{font-size:20px}
-  .cards p{font-size:13px;margin-bottom:8px}
-  .cards button{padding:9px}
-  .cards button div{font-size:12px;padding-top:5px}
-  .cards small{font-size:12px}
-  .cards button b{margin-top:3px}
   .panel .btn{height:42px}
   h2{margin-bottom:14px;font-size:30px}
   .numbers{margin:10px auto}

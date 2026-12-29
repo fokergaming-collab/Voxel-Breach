@@ -281,10 +281,11 @@ function crossing(p, tools) {
   const light = ['market','sakura','harbor','alpine','desert'].includes(p.theme) ? 0xffc054 : accent
   for (const s of signs) {
     const x = s*5.6
-    box(x,1.56,0,3.2,3.12,3.2,p.walls[0])
+    // Terminate inside the cap, never flush with its upper face.
+    box(x,1.46,0,3.2,2.92,3.2,p.walls[0])
     box(x,.33,0,3.3,.66,3.3,p.base)
     box(x,2.82,0,3.3,.6,3.3,accent)
-    box(x,3.03,0,3.31,.1,3.31,p.trim)
+    box(x,3.03,0,3.36,.1,3.36,p.trim)
     box(x,4.96,0,.87,3.72,.87,material)
     box(x,3.33,0,1.4,.42,1.4,p.base)
     for (const t of signs) {

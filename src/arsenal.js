@@ -42,12 +42,24 @@ export const WEAPONS = [
     frame: 'plasma', pitch: 1.48, kick: .045 },
   { id: 'pulsar', name: 'Pulsar', type: 'Akcelerator impulsowy', damage: 32, interval: .164, mag: 30, reload: 1.6, spread: .011, pellets: 1, auto: true, color: 0xc767fc,
     frame: 'railgun', sample: 'plasma', pitch: 1.23, kick: .07 },
+  { id: 'samum', name: 'Samum', type: 'Rewolwer pionowy', damage: 44, interval: .41, mag: 6, reload: 1.38, spread: .017, pellets: 2, auto: false, color: 0xffc15b,
+    frame: 'revolver', pattern: 'stack', kick: .21 },
+  { id: 'mantis', name: 'Modliszka', type: 'PM czterolufowy', damage: 8, interval: .152, mag: 36, reload: 1.61, spread: .032, pellets: 4, auto: true, color: 0x54f7aa,
+    frame: 'smg', pattern: 'claws', kick: .066 },
+  { id: 'anvil', name: 'Kowadło', type: 'Działo hutnicze', damage: 217, interval: .965, mag: 4, reload: 2.28, spread: .0012, pellets: 1, auto: false, color: 0xff6a20,
+    frame: 'marksman', energy: true, kick: .256 },
+  { id: 'frost', name: 'Szron', type: 'Strzelba odłamkowa', damage: 17, interval: .71, mag: 7, reload: 1.82, spread: .082, pellets: 9, auto: false, color: 0x77ddff,
+    frame: 'shotgun', pattern: 'shards', kick: .186 },
+  { id: 'shuriken', name: 'Shuriken', type: 'Obrotowy miotacz', damage: 9, interval: .207, mag: 23, reload: 1.74, spread: .041, pellets: 5, auto: true, color: 0xff8dc4,
+    frame: 'plasma', pattern: 'pinwheel', kick: .079 },
+  { id: 'eclipse', name: 'Zaćmienie', type: 'Karabin półksiężycowy', damage: 28, interval: .627, mag: 9, reload: 1.94, spread: .023, pellets: 5, auto: false, color: 0xff335b,
+    frame: 'railgun', pattern: 'slash', kick: .178 },
 ]
 export const arsenalById = new Map(WEAPONS.map(w => [w.id, w]))
 
 // Generate one camera-space ray in place. Patterned guns trade some of
 // their single-target accuracy for predictable coverage of a group.
-export function shotPattern(out, weapon, index, aim = 0) {
+export function shotPattern(out, weapon, index, aim = 0, volley = 0) {
   const { pattern, spread, pellets } = weapon
   const radius = spread * (1 - .63 * aim)
   let x, y
@@ -60,9 +72,22 @@ export function shotPattern(out, weapon, index, aim = 0) {
   } else if (pattern === 'triangle') {
     x = Math.sin(index * 2 * Math.PI / 3) * .75
     y = Math.cos(index * 2 * Math.PI / 3) * .75
-  } else if (pattern === 'ring') {
+  } else if (pattern === 'stack') {
+    x = 0
+    y = index ? 1 : -1
+  } else if (pattern === 'claws') {
+    x = [-1, -.24, .24, 1][index]
+    y = 0
+  } else if (pattern === 'shards') {
+    // Five across the centre and two pairs straddling the gaps.
+    x = index < 5 ? (index - 2) * .47 : index % 2 ? -.705 : .705
+    y = index < 5 ? 0 : index < 7 ? .34 : -.34
+  } else if (pattern === 'slash') {
+    x = (index - 2) * .4
+    y = (volley % 2 ? -.75 : .75) * x
+  } else if (pattern === 'ring' || pattern === 'pinwheel') {
     // Keep a central shot so aiming at a far-away weak point still pays off.
-    const theta = (index - 1) * 2 * Math.PI / (pellets - 1)
+    const theta = (index - 1) * 2 * Math.PI / (pellets - 1) + (pattern === 'pinwheel' ? volley * Math.PI / 8 : 0)
     x = index ? Math.cos(theta) : 0
     y = index ? Math.sin(theta) : 0
   } else {

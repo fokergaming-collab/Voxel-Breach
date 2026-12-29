@@ -29,7 +29,7 @@ try{
     window.sheet=mode=>{
       const sheet=document.createElement('canvas'),ctx=sheet.getContext('2d')
       const close=mode!=='models'
-      const columns=4,width=close?384:332,height=close?244:165
+      const columns=5,width=close?364:332,height=close?244:165
       sheet.width=columns*width
       sheet.height=Math.ceil(WEAPONS.length/columns)*height
       ctx.font='bold 14px sans-serif'
@@ -43,11 +43,11 @@ try{
         }else{
           model=createWeaponModel(gun.id,3)
           model.rotation.set(.24,-1.34,.04)
-          model.position.z=-.66
+          model.position.z=-.76
           scene.add(model)
         }
         renderer.render(scene,camera)
-        if(close)ctx.drawImage(renderer.domElement,287,156,576,384,x,y,width-1,height-1)
+        if(close)ctx.drawImage(renderer.domElement,mode==='hip'||mode==='reload'?384:192,156,576,384,x,y,width-1,height-1)
         else ctx.drawImage(renderer.domElement,0,30,960,480,x,y,width-1,height-1)
         ctx.fillStyle='#15233e'
         ctx.fillText(gun.name,x+6,y+17)
@@ -97,7 +97,7 @@ try{
       document.getElementById('gun').getAnimations().forEach(a=>a.finish())
     }
   })
-  for(const [id,rank] of [['pistol',0],['echo',2],['harpoon',3],['thunder',0],['nova',3]]){
+  for(const [id,rank] of [['pistol',0],['echo',2],['harpoon',3],['thunder',0],['nova',3],['samum',0],['mantis',0],['anvil',0],['frost',1],['shuriken',0],['eclipse',3]]){
     await page.evaluate(([id,rank])=>equip(id,rank),[id,rank])
     await page.screenshot({path:'test-results/weapon-'+id+'.jpg',quality:94})
     await page.mouse.down({button:'right'})
@@ -105,6 +105,11 @@ try{
     assert.ok(await page.evaluate(()=>driver.game.aim>.999))
     await page.screenshot({path:'test-results/weapon-'+id+'-ads.jpg',quality:94})
     await page.mouse.up({button:'right'})
+  }
+  for(const [width,height,id] of [[390,844,'pistol'],[390,844,'eclipse'],[1024,768,'harpoon'],[1720,720,'shuriken']]){
+    await page.setViewportSize({width,height})
+    await page.evaluate(id=>{driver.game.resize();equip(id,id==='pistol'?0:3)},id)
+    await page.screenshot({path:'test-results/weapon-'+id+'-'+width+'.jpg',quality:94})
   }
   await page.evaluate(()=>{
     const {game:g,WEAPONS,input}=driver

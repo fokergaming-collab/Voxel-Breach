@@ -6,7 +6,7 @@ import {deal,freshRun} from '../src/progression.js'
 
 function setup(){
   const g={pos:new Vector3(0,1.65,0),motion:movement(),run:freshRun(),prefs:{shake:false},
-    arena:{bounds:{minX:-25,maxX:25,minZ:-28,maxZ:28}},walls:[],yaw:0,stepTime:0}
+    arena:{bounds:{minX:-25,maxX:25,minZ:-28,maxZ:28}},walls:[],yaw:0}
   const actions={keys:new Set(),x:0,z:0},sounds=[]
   function run(frames){for(let i=0;i<frames;i++)movePlayer(g,.01,actions,id=>sounds.push(id))}
   return {g,actions,sounds,run}
@@ -48,6 +48,24 @@ test('slide has a fixed world direction, separate cooldown and wall collisions',
   run(30)
   assert.ok(g.pos.x<-3)
   assert.equal(sounds.filter(x=>x==='slide').length,2)
+})
+test('footstep cadence follows distance, pauses at solid cover and switches to sprint',()=>{
+  const {g,actions}=setup()
+  const steps=[]
+  const walk=n=>{for(let i=0;i<n;i++)movePlayer(g,.01,actions,(name,gait)=>{
+    if(name==='step')steps.push(gait)
+  })}
+  actions.z=-.5
+  walk(100)
+  assert.deepEqual(steps,['walk','walk'])
+  actions.z=-1
+  walk(100)
+  assert.deepEqual(steps.slice(2),['sprint','sprint','sprint','sprint'])
+  g.walls.push(new Box3(new Vector3(-3,0,-13),new Vector3(3,3,-12.5)))
+  walk(100)
+  const count=steps.length
+  walk(200)
+  assert.equal(steps.length,count)
 })
 test('pointer lock noise, movement spikes, frame batching and focus loss',()=>{
   const mouse=new MouseLook(),received=[]

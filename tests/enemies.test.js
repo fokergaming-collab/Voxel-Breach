@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene,Vector3} from 'three'
 import {createEnemies} from '../src/enemies.js'
+import {factions} from '../src/bestiary.js'
 
 // A small deterministic arena isolates enemy timing and hit tests from the
 // procedural scenery. The normal camera looks along -Z at eye height.
@@ -34,6 +35,9 @@ test('all 100 encounters have the intended ranks and a gradual increase in troop
     assert.equal(units.list.filter(e=>e.boss).length,Number(stage%10===0))
     assert.equal(units.list.filter(e=>e.elite).length,Number(stage%10===5))
     assert.ok(units.list.length<=16)
+    const guardian=factions[Math.floor((stage-1)/10)].guardian
+    assert.equal(units.list.filter(e=>e.kind===guardian.kind).length,Number(stage>1&&stage%5!==0))
+    if(stage%5===3)assert.equal(first.kind,guardian.kind)
     if(stage%10===0)bosses.add(first.name)
     if(stage%10===5)elites.add(first.kind)
     for(const e of units.list)if(!e.elite&&!e.boss){
@@ -51,8 +55,8 @@ test('all 100 encounters have the intended ranks and a gradual increase in troop
     if(stage===99)assert.equal(units.list.length,16)
     finish()
   }
-  assert.equal(infantry.size,50)
-  assert.ok(habitats.every(types=>types.size===5))
+  assert.equal(infantry.size,60)
+  assert.ok(habitats.every(types=>types.size===6))
   assert.equal(elites.size,10)
   assert.equal(bosses.size,10)
 })
@@ -83,7 +87,89 @@ test('all local species and captains have hittable bodies and exposed weak point
       finish()
     }
   }
-  assert.equal(names.size,60)
+  assert.equal(names.size,70)
+})
+
+function guardianFight(stage,obstacles=[]){
+  const f=fight(stage,3,obstacles)
+  const enemy=f.units.list[2]
+  f.units.list.splice(0,2)
+  enemy.position.set(0,enemy.cfg.fly||0,0)
+  enemy.model.rotation.y=0
+  enemy.timer=0
+  f.advance(1)
+  return {...f,enemy}
+}
+
+test('all guardians wind up with distinct silhouettes, move their limbs and expose a weak point',()=>{
+  const sequences=new Set()
+  for(let stage=2;stage<100;stage+=10){
+    const {units,enemy,player,advance,damage,finish}=guardianFight(stage)
+    const {rig,cfg}=enemy
+    assert.equal(enemy.attack,cfg.moves[0])
+    sequences.add(cfg.moves.join('/'))
+    const angle=rig.arms[0].quaternion.clone()
+    advance(13)
+    assert.deepEqual(damage,[])
+    assert.ok(angle.angleTo(rig.arms[0].quaternion)>.01,enemy.name)
+    const aim=rig.weak.getWorldPosition(new Vector3()).sub(player).normalize()
+    assert.equal(units.shoot(player,aim,9,5000)?.headshot,true,enemy.name)
+    advance(90)
+    assert.deepEqual(damage,[])
+    finish()
+  }
+  assert.equal(sequences.size,10)
+})
+
+test('sweeps and closing volleys lock to the original target',()=>{
+  for(const [stage,attack] of [[2,'sweep'],[62,'pinch']])for(const dodge of [false,true]){
+    const {enemy,player,advance,damage,finish}=guardianFight(stage)
+    assert.equal(enemy.attack,attack)
+    if(dodge)player.x=4.5
+    advance(25)
+    assert.deepEqual(damage,[])
+    advance(34)
+    assert.equal(damage.length,dodge?0:1,attack)
+    finish()
+  }
+})
+
+test('mantis charges end at first contact and leave the camera outside the head',()=>{
+  for(const dt of [.016,.04,.05]){
+    const {units,enemy,player,damage,finish}=guardianFight(12)
+    for(let i=0;i<120&&!damage.length;i++){
+      units.update(dt,player)
+      const aim=enemy.rig.weak.getWorldPosition(new Vector3()).sub(player).normalize()
+      assert.equal(units.shoot(player,aim,9,0)?.headshot,true)
+    }
+    assert.equal(damage.length,1)
+    assert.equal(enemy.dash,0)
+    assert.ok(Math.abs(player.z-enemy.position.z-enemy.radius-.3)<1e-6)
+    finish()
+  }
+})
+
+test('the fire line punishes strafing, the remote pulse can be jumped or blocked',()=>{
+  for(const sidestep of [false,true]){
+    const {enemy,player,advance,damage,finish}=guardianFight(22)
+    assert.equal(enemy.attack,'hedge')
+    if(sidestep)player.x+=3.25
+    else player.z+=3.25
+    advance(34)
+    assert.equal(damage.length,sidestep?1:0)
+    finish()
+  }
+  for(const mode of ['stand','jump','cover']){
+    const wall={x:0,z:2,w:3,d:.5,h:.85}
+    const {enemy,advance,player,damage,finish}=guardianFight(32,mode==='cover'?[wall]:[])
+    assert.equal(enemy.attack,'pulse')
+    advance(33)
+    assert.deepEqual(damage,[])
+    if(mode==='jump')player.y+=1.3
+    advance(20,mode==='jump'?1.3:0)
+    assert.equal(damage.length,mode==='stand'?1:0)
+    finish()
+  }
 })
 
 test('a boss close-up moves the rig but never spends the opening attack or runs combat',()=>{
@@ -104,6 +190,80 @@ test('a boss close-up moves the rig but never spends the opening attack or runs 
     gear.updateMatrix()
     assert.ok(!gear.matrix.equals(pose))
     assert.equal(first.timer,before[0][1]-.04)
+    finish()
+  }
+})
+
+test('the first elite and Sultan both survive a full magazine of accurate pistol fire',()=>{
+  for(const [stage,shots] of [[5,19],[10,35]]){
+    const {player,units,first,finish}=fight(stage)
+    const aim=first.rig.weak.getWorldPosition(new Vector3()).sub(player).normalize()
+    for(let i=1;i<=shots;i++){
+      const hit=units.shoot(player,aim,9,24)
+      assert.equal(hit.headshot,true)
+      assert.equal(hit.killed,i===shots)
+      assert.ok(Math.abs(first.hp-Math.max(0,first.maxHp-i*24*1.65))<1e-8)
+    }
+    finish()
+  }
+})
+
+test('every leader counterattacks at half health without interrupting an existing wind-up',()=>{
+  for(let stage=5;stage<=100;stage+=5){
+    const {player,units,first,advance,finish}=fight(stage)
+    first.timer=0
+    advance(1)
+    const opening=first.attack
+    const aim=first.rig.weak.getWorldPosition(new Vector3()).sub(player).normalize()
+    units.shoot(player,aim,9,first.hp*.55)
+    assert.ok(first.counter&&first.hp>0,first.name)
+    assert.equal(first.attack,opening)
+    for(let i=0;i<100&&first.counter;i++)advance(1)
+    assert.equal(first.counter,false,first.name)
+    assert.equal(first.attack,first.cfg.counter,first.name)
+    assert.equal(first.pattern,1)
+    finish()
+  }
+})
+
+test('the opening lane is contested and a sidestep never moves a committed attack',()=>{
+  for(const stage of [5,10]){
+    const {player,units,first,advance,finish}=fight(stage)
+    player.z=27
+    const aim=first.rig.weak.getWorldPosition(new Vector3()).sub(player).normalize()
+    units.shoot(player,aim,35,24)
+    advance(19)
+    assert.ok(Math.abs(first.position.x)>1.5)
+    const initial=first.position.clone()
+    assert.ok(first.charge>0)
+    advance(9)
+    assert.deepEqual(first.position,initial)
+    finish()
+  }
+})
+
+test('only ground danger and charges raise the warning, including persistent or moving zones',()=>{
+  for(const [stage,kind] of [[1,null],[5,'mortar'],[15,'dash'],[25,null],[35,'wave'],[90,'venom'],[95,'fissure'],[100,'storm']]){
+    const {player,units,first,advance,finish}=fight(stage)
+    assert.equal(units.threat(player),null)
+    first.timer=0
+    advance(5)
+    assert.equal(units.threat(player)?.kind??null,kind,first.name)
+    if(kind){
+      const left=units.threat(player).left
+      advance(8)
+      assert.ok(units.threat(player).left<left)
+      if(kind==='wave'||kind==='venom'||kind==='dash'){
+        advance(kind==='dash'?10:20)
+        assert.equal(units.threat(player)?.kind,kind)
+      }
+      player.x=23
+      assert.equal(units.threat(player),null)
+      player.x=0
+      const aim=first.rig.weak.getWorldPosition(new Vector3()).sub(player).normalize()
+      assert.ok(units.shoot(player,aim,16,9999)?.killed)
+      assert.equal(units.threat(player),null)
+    }
     finish()
   }
 })

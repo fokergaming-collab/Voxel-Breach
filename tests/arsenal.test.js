@@ -26,6 +26,71 @@ test('every weapon has a distinct silhouette and a valid projectile cone',()=>{
   }
 })
 
+test('pinwheel and slash change orientation between shots without losing their centre',()=>{
+  const ray=(gun,index,n)=>shotPattern(new T.Vector3(),WEAPONS.find(w=>w.id===gun),index,0,n)
+  const axis=new T.Vector3(0,0,-1)
+  for(let n=0;n<8;n++){
+    assert.ok(ray('shuriken',0,n).equals(axis))
+    assert.ok(ray('eclipse',2,n).equals(axis))
+    const r=ray('shuriken',1,n)
+    assert.ok(Math.abs(Math.atan2(r.y,r.x)-n*Math.PI/8)<1e-8)
+    assert.equal(Math.sign(ray('eclipse',4,n).y),n%2?-1:1)
+  }
+})
+
+test('hip fire keeps the barrel below and to the right of the crosshair on phones and desktops',()=>{
+  const scene=new T.Scene(), vm=createViewmodel(scene)
+  const camera=new T.PerspectiveCamera(60,1,.01,10), tip=new T.Vector3()
+  for(const w of WEAPONS)for(const level of [0,3]){
+    vm.equip(w.id,2,{barrel:level,scope:level,mag:level,grip:level})
+    const flash=scene.getObjectByName('Rozbłysk')
+    for(const aspect of [390/844,1,4/3,16/9,21/9]){
+      camera.aspect=aspect
+      camera.updateProjectionMatrix()
+      vm.update(1,{aspect})
+      flash.getWorldPosition(tip).project(camera)
+      const label=w.id+' '+level+' '+aspect
+      assert.ok(tip.x>.26&&tip.x<.4&&tip.y<-.2&&tip.y>-.75,label)
+      vm.fire()
+      vm.update(.02,{aspect})
+      flash.getWorldPosition(tip).project(camera)
+      assert.ok(tip.x>.25&&tip.y<0,label+' recoil')
+      vm.update(.6,{aspect,reload:.6})
+      flash.getWorldPosition(tip).project(camera)
+      assert.ok(tip.x>.17&&tip.y<-.1,label+' reload')
+    }
+  }
+  vm.dispose()
+})
+
+test('the support sleeve stays on the wrist and the elbow stays below the frame throughout reloads',()=>{
+  const scene=new T.Scene(), vm=createViewmodel(scene)
+  const camera=new T.PerspectiveCamera(60,1,.01,10)
+  const point=new T.Vector3(), wrist=new T.Vector3()
+  for(const w of WEAPONS)for(const level of [0,3]){
+    vm.equip(w.id,2,{barrel:level,scope:level,mag:level,grip:level})
+    vm.update(.48)
+    const arm=scene.getObjectByName('Przedramię')
+    const hand=scene.getObjectByName('Lewa dłoń')
+    const joint=wrist.subVectors(arm.position,hand.position)
+    for(const aspect of [390/844,1,16/9,2560/1272,21/9]){
+      camera.aspect=aspect
+      camera.updateProjectionMatrix()
+      for(let step=0;step<=50;step++){
+        vm.update(.02,{aspect,reload:step/50,moving:true})
+        scene.updateMatrixWorld()
+        const label=w.id+' '+level+' '+aspect+' '+step
+        point.setFromMatrixPosition(arm.matrixWorld)
+        hand.worldToLocal(point)
+        assert.ok(point.distanceTo(joint)<1e-6,label+' wrist')
+        point.set(0,0,500).applyMatrix4(arm.matrixWorld).project(camera)
+        assert.ok(point.y < -1.5 && point.z < 1,label+' elbow')
+      }
+    }
+  }
+  vm.dispose()
+})
+
 test('idle sights have a clear axis and the world tracer lines up with its muzzle',()=>{
   const scene=new T.Scene(), vm=createViewmodel(scene)
   const world=new T.PerspectiveCamera(83,16/9,.055,320)

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import {fieldGear} from './enemyGear.js'
+import {guardianRig} from './guardianModels.js'
 
 const sides = [-1, 1]
 const V3 = THREE.Vector3
@@ -465,7 +466,8 @@ export function buildRig(model, cfg, material, cube, geometry, keep) {
     rig.targets.push(mesh)
     return mesh
   }
-  if (body==='drone') droneRig(part,rig)
+  if (body==='spirit'||body==='walker'||body==='bird') guardianRig(part,rig,cfg)
+  else if (body==='drone') droneRig(part,rig)
   else if (body==='seraph') seraphRig(part,rig)
   else if (body==='crab') crabRig(part,rig,cfg)
   else if (body==='idol') idolRig(part,rig,cfg)

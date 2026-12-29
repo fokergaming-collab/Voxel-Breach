@@ -23,24 +23,36 @@ try{
   await page.evaluate(()=>{
     window.manual=true
     const {game:g,input}=driver
+    window.duels={}
     window.advance=(n=1,shoot=false)=>{
       const draw=g.draw
       g.draw=()=>{}
       try{for(let i=0;i<n&&driver.state==='playing';i++){
         if(shoot&&g.enemies.list.length){
           const e=g.enemies.list[0]
-          const offset=e.boss?4.6:2.7
+          // Circle the target during sustained fire so the driver no
+          // longer stands inside every marked attack. Use the actual
+          // weapon, reload timing, damage, HP and live enemy movement.
+          const offset=e.boss||e.elite?6.5:3.3
           for(let j=0;j<12;j++){
-            g.yaw=j*Math.PI/6
+            g.yaw=g.time*7.5/offset+j*Math.PI/6
             g.pos.set(e.position.x+Math.sin(g.yaw)*offset,1.65,e.position.z+Math.cos(g.yaw)*offset)
             const p=g.pos
             const inside=g.walls.some(b=>b.containsPoint(p))
             if(!inside&&Math.abs(p.x)<g.arena.bounds.maxX-.5&&Math.abs(p.z)<g.arena.bounds.maxZ-.5)break
           }
-          g.pitch=Math.atan2(e.position.y+e.aimHeight-g.pos.y,offset)
+          const weak=e.rig.weak.getWorldPosition(g.point)
+          g.yaw=Math.atan2(g.pos.x-weak.x,g.pos.z-weak.z)
+          g.pitch=Math.atan2(weak.y-g.pos.y,Math.hypot(g.pos.x-weak.x,g.pos.z-weak.z))
           input.tap=true
         }
+        const leader=shoot&&g.boss, hp=leader?.hp
         g.update(.04,input)
+        if(leader&&hp>leader.hp){
+          const duel=window.duels[leader.name]??={first:g.time,hits:0,maxHp:leader.maxHp}
+          duel.hits++
+          if(!leader.hp)duel.seconds=Number((g.time-duel.first).toFixed(2))
+        }
       }}finally{g.draw=draw;draw.call(g)}
     }
     const e=g.enemies.list[0]
@@ -90,7 +102,12 @@ try{
         await shot('mods'+stage)
         continue
       }
-      if(s.state!=='playing'||s.clear)break
+      if(s.state!=='playing')break
+      if(s.clear){
+        if(!await page.evaluate(()=>driver.game.choosingSoon))break
+        await page.evaluate(()=>advance(14))
+        continue
+      }
       await page.evaluate(()=>{if(!driver.game.enemies.list.length)advance();else advance(80,true)})
     }
     const s=await get()
@@ -119,6 +136,7 @@ try{
       }
       await page.evaluate(()=>{const g=driver.game; g.pos.set(g.arena.exit.x,1.65,g.arena.exit.z+2);advance(15)})
     }
+    const portalHP=(await get()).hp
     await page.keyboard.press('KeyE')
     if(stage===10){
       await page.evaluate(()=>advance(8))
@@ -128,10 +146,14 @@ try{
       await shot('chapter2')
       await page.evaluate(()=>advance(120))
     }else await page.evaluate(()=>advance(10))
+    assert.equal((await get()).hp,portalHP)
   }
+  const duels=await page.evaluate(()=>window.duels)
+  console.log('Timed fights',duels)
+  assert.ok(duels['Wezyr artylerii'].seconds>3)
+  assert.ok(duels['Sułtan Mosiądzu'].seconds>6)
   assert.equal((await get()).stage,11)
   assert.equal((await get()).level,4)
-  assert.equal((await get()).hp,100)
   await page.evaluate(()=>{advance(2300)})
   console.log('Death',await get())
   assert.equal((await get()).state,'dead')

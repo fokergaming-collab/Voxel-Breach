@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {arsenalById} from './arsenal.js'
+import {createImpacts} from './impacts.js'
 
 // Tracer tint, width at the muzzle, exposure time in seconds.
 const loads={
@@ -27,9 +28,15 @@ const loads={
   prism:    [0x53acff,.009,.169],
   ember:    [0xff4a11,.007,.106],
   pulsar:   [0xdb63ff,.012,.124],
+  samum:    [0xffc96a,.007,.123],
+  mantis:   [0x52ee9a,.004,.079],
+  anvil:    [0xff6231,.018,.178],
+  frost:    [0x88dcff,.005,.126],
+  shuriken: [0xff9ecf,.006,.105],
+  eclipse:  [0xff254f,.01,.159],
 }
 const V=T.Vector3, forward=new V(0,0,1)
-const hot=new T.Color(0xfff6c6), white=new T.Color(0xffffff), soot=new T.Color(0x302b34)
+const hot=new T.Color(0xfff6c6), white=new T.Color(0xffffff)
 
 // One batch of blocks and one of soft, additive halos. Per-instance alpha
 // lets a dozen overlapping impacts fade independently in just two draws.
@@ -151,6 +158,7 @@ export function createBallistics(scene,arena) {
   root.name='Efekty strzałów'
   root.visible=false
   scene.add(root)
+  const craters=createImpacts(scene),surfaceColor=new T.Color()
   const blocks=batch(root,false,224), halos=batch(root,true,24)
   const obj=new T.Object3D()
   const dir=new V(),end=new V(),normal=new V(),tmp=new V()
@@ -172,10 +180,11 @@ export function createBallistics(scene,arena) {
     return f
   }
 
-  function shot(start,target,gunId,hitEnemy){
+  function shot(start,target,gunId,hitEnemy,origin=start){
     if(disposed)return
     end.copy(target)
-    const wall=!hitEnemy&&surface(arena,start,end,normal)
+    surfaceColor.copy(dust)
+    const wall=!hitEnemy&&(arena.impact?arena.impact(origin,end,normal,surfaceColor):surface(arena,origin,end,normal))
     dir.subVectors(end,start)
     const d=dir.length()
     if(d<.001)return
@@ -197,9 +206,9 @@ export function createBallistics(scene,arena) {
     }
     if(!wall)return
     const scale=T.MathUtils.clamp(d*.26,.23,1)*(pellet?.67:1)
+    craters.add(end,normal,pellet?.053:.063+width*2.7,surfaceColor)
     end.addScaledVector(normal,.022)
     emit('bloom',end,tint,.94*scale,.109)
-    emit('mark',end,soot,.112*scale,.92).v.copy(normal)
     // Distribute fragments around the plane of the surface. Vary their
     // speed and angle while keeping the burst on the exposed side.
     if(normal.y)tangent.set(1,0,0)
@@ -215,7 +224,8 @@ export function createBallistics(scene,arena) {
         .addScaledVector(normal,(1+Math.random()*4.5)*scale)
       f.v.y+=1.3*scale
     }
-    if(!pellet&&dir.dot(normal)<0&&dir.dot(normal)>-.8){
+    const glancing=!pellet&&dir.dot(normal)<0&&dir.dot(normal)>-.8
+    if(glancing){
       // Glancing hits throw a longer spark at the reflected angle.
       const ric=emit('spark',end,hot,.026*scale,.17)
       ric.v.copy(dir).reflect(normal).multiplyScalar(15)
@@ -225,6 +235,7 @@ export function createBallistics(scene,arena) {
       f.v.randomDirection().addScaledVector(normal,1.08).multiplyScalar((.6+Math.random())*scale)
       f.v.y+=.74*scale
     }
+    return {distance:d,cue:glancing?'ricochet':'masonry'}
   }
 
   function trace(f,t){
@@ -261,10 +272,6 @@ export function createBallistics(scene,arena) {
         obj.quaternion.identity()
         obj.scale.setScalar(f.size*(1+t*.37))
         halos.draw(obj,f.color,.51*(1-t)**2)
-      }else if(f.type==='mark'){
-        obj.quaternion.setFromUnitVectors(forward,f.v)
-        obj.scale.set(f.size,f.size,.009)
-        blocks.draw(obj,f.color,.7*(1-t*t))
       }else if(f.type==='spark'){
         obj.position.addScaledVector(f.v,age)
         obj.position.y-=8*age*age
@@ -293,6 +300,7 @@ export function createBallistics(scene,arena) {
     scene.remove(root)
     blocks.dispose()
     halos.dispose()
+    craters.dispose()
     pool.length=0
   }
   return {shot,update,dispose}

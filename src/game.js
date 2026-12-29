@@ -2,14 +2,15 @@ import * as T from 'three'
 import {createArena} from './arena.js'
 import {createEnemies} from './enemies.js'
 import {createBallistics} from './ballistics.js'
+import {healthDrops} from './healthDrops.js'
 import {createViewmodel,shotPattern,SLASH_HIT,SLASH_DURATION} from './weapons.js'
 import {createObjects,lighting} from './objects.js'
 import {earn,loot,weaponStats,freshRun,nextArena} from './progression.js'
-import {isBossLevel,startsChapter} from './campaign.js'
+import {isBossLevel,startsChapter,chapterIndex} from './campaign.js'
 import {beginTransition,updateTransition,endTransition} from './transition.js'
 import {movement,movePlayer} from './motion.js'
-import {sfx,melee as knifeSound,stage as stageSound} from './audio.js'
-import {display,message,pulse,stageIntro,damageText,gainXP} from './hud.js'
+import {sfx,melee as knifeSound,stage as stageSound,playScore,stopScore} from './audio.js'
+import {display,message,pulse,stageIntro,damageText,gainXP,gainHealth} from './hud.js'
 
 const {clamp,damp}=T.MathUtils
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -17,7 +18,7 @@ export class Game {
   constructor(canvas,settings,events){
     this.render=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
     this.render.autoClear=false
-    this.render.shadowMap.type=T.PCFShadowMap
+    this.render.shadowMap.type=T.PCFSoftShadowMap
     this.prefs=settings
     this.events=events
     this.world=new T.Scene()
@@ -42,12 +43,15 @@ export class Game {
   }
   cleanup(){
     if(this.transition)endTransition(this)
+    if(this.stinger)stopScore()
+    this.stinger=null
     this.enemies?.dispose()
+    this.health?.dispose()
     this.traces?.dispose()
     this.objects?.dispose()
     this.arena?.dispose()
     this.vm.dispose()
-    this.enemies=this.arena=this.objects=this.traces=null
+    this.enemies=this.arena=this.objects=this.traces=this.health=null
   }
   start(discovered=[]){
     this.run=freshRun()
@@ -63,10 +67,15 @@ export class Game {
       new T.Vector3(x-w/2,0,z-d/2),new T.Vector3(x+w/2,h,z+d/2)))
     this.objects=createObjects(this.world,this.arena)
     this.traces=createBallistics(this.world,this.arena)
+    this.health=healthDrops(this.world,this.arena.bounds,this.walls,this.run,gain=>{
+      gainHealth(gain)
+      sfx('heal')
+    })
     this.enemies=createEnemies(this.world,this.arena,stage,{
       onKill:e=>{
         const before=this.run.pending
         earn(this.run,e)
+        this.health.spawn(e)
         if(this.run.pending>before)message('Awans! Wybór po walce')
         gainXP(e.xp)
         this.events.kill(e)
@@ -82,7 +91,7 @@ export class Game {
     })
     this.boss=this.enemies.list.find(e=>e.boss||e.elite)
     this.pos.set(this.arena.spawn.x,1.65,this.arena.spawn.z)
-    this.yaw=this.pitch=this.aim=this.injury=this.kick=this.stepTime=this.time=this.sceneryTime=0
+    this.yaw=this.pitch=this.aim=this.injury=this.kick=this.time=this.sceneryTime=0
     this.motion=movement()
     this.transition=null
     this.knifeCooldown=this.slash=0
@@ -97,7 +106,13 @@ export class Game {
       beginTransition(this)
       stageSound()
     }else if(this.boss?.boss)beginTransition(this)
-    else sfx('warp')
+    else {
+      sfx('warp')
+      // Short excerpts accompany the level banner without delaying combat.
+      this.stinger={short:true,chapter:chapterIndex(stage)+1,elapsed:0,
+        offset:((stage%10)*3%8)*.5,duration:this.boss?2.36:1.43}
+      playScore(this.stinger)
+    }
     this.events.stage()
   }
   get item(){return this.run.inventory[this.run.active]}
@@ -156,11 +171,11 @@ export class Game {
     this.vm.fire()
     this.vm.muzzle(this.muzzle,this.camera,this.handsCam)
     sfx('fire',w.id)
-    let hit=false,kill=false,crit=false
+    let hit=false,kill=false,crit=false,wall
     const impacts=new Map()
     for(let i=0;i<w.pellets;i++){
       this.ray.origin.copy(this.pos)
-      shotPattern(this.ray.direction,w,i,this.aim).applyQuaternion(this.camera.quaternion)
+      shotPattern(this.ray.direction,w,i,this.aim,w.mag-this.item.ammo-1).applyQuaternion(this.camera.quaternion)
       let limit=125
       for(const box of this.walls){
         if(this.ray.intersectBox(box,this.point))limit=Math.min(limit,this.pos.distanceTo(this.point))
@@ -168,7 +183,8 @@ export class Game {
       const lucky=Math.random()<this.run.crit
       const result=this.enemies.shoot(this.pos,this.ray.direction,limit,w.damage*(lucky?2:1),this.run.weakBonus)
       this.ray.at(result?.distance??limit,this.point)
-      this.traces.shot(this.muzzle,this.point,w.id,!!result)
+      const contact=this.traces.shot(this.muzzle,this.point,w.id,!!result,this.pos)
+      if(contact&&(!wall||contact.distance<wall.distance))wall=contact
       if(result){
         const total=impacts.get(result.enemy) || {amount:0,critical:false}
         total.amount+=result.damage
@@ -184,7 +200,7 @@ export class Game {
       for(const [enemy,total] of impacts)damageText(enemy,total)
       pulse(kill,crit)
       sfx(crit?'crit':'hit')
-    }
+    }else if(wall)sfx(wall.cue,undefined,wall.distance)
   }
   get nearExit(){return this.clear&&distance(this.pos,this.arena.exit)<3.15}
   get target(){return this.drop&&!this.nearExit?this.arena.chest:this.arena.exit}
@@ -224,6 +240,13 @@ export class Game {
     const tapped=input.tap
     input.tap=false
     this.time+=dt
+    if(this.stinger){
+      this.stinger.elapsed=this.time
+      if(this.time>=this.stinger.duration){
+        stopScore()
+        this.stinger=null
+      }
+    }
     r.elapsed+=dt
     this.kick=damp(this.kick,0,20,dt)
     this.injury=Math.max(0,this.injury-dt)
@@ -282,6 +305,7 @@ export class Game {
         if(this.chestLanding<=0)sfx('chestDrop')
       }
       this.enemies.update(dt,this.pos,this.motion.feet)
+      this.health.update(dt,this.pos,this.motion.feet)
     }
     this.objects.update(dt,this.time,!!this.opening)
     this.traces.update(dt)

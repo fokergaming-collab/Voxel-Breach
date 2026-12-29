@@ -2,7 +2,7 @@ import {$,panel,btn} from './ui.js'
 
 export const defaults={
   volume:62, muted:false, sensitivity:50, adsSensitivity:58, fov:64,
-  shadows:true, shake:true, crossShape:'plus', crossColor:'#ffffff', crossSize:8,
+  shadows:true, shake:true, flyovers:true, crossShape:'plus', crossColor:'#ffffff', crossSize:8,
   crossGap:5, crossWidth:2, crossEdge:true, dotColor:'#ff3547', dotSize:5,
 }
 const shades=['#ffffff','#67ff92','#48ebff','#ffdb39','#ff3547','#fb80ff']
@@ -42,7 +42,8 @@ export function configPage(p,scope=false){
     ${range('adsSensitivity','Czułość przy celowaniu',5,125,'%')}
     ${range('fov','Pole widzenia',50,90,'°')}
     ${range('volume','Głośność',0,100,'%')}
-    ${toggle('shadows','Cienie')}${toggle('shake','Wstrząsy kamery')}</div>`
+    ${toggle('shadows','Miękkie cienie')}${toggle('shake','Wstrząsy kamery')}
+    ${toggle('flyovers','Przeloty nad mapą')}</div>`
   const sight=`<div class="sightDemos"><div><span id="demoSight">${cross(p)}</span><b>Z biodra</b></div>
     <div><span id="demoOptic" class="optic">${dot(p)}</span><b>Przybliżenie</b></div></div>
     <div class="shapes">${Object.entries(types).map(([v,n])=>`<button data-action="shape" value="${v}" aria-pressed="${v===p.crossShape}">${n}</button>`).join('')}</div>

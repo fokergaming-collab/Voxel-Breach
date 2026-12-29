@@ -20,6 +20,46 @@ const styles={
   abyss:   [-1,.92,1.32,'shard',10]
 }
 
+// A rotating crest in world space, occluded by the boss. The divisions
+// follow each boss's motif, from six ice crystals to sixteen sun rays.
+function crest(color,rays){
+  return new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+    uniforms:{ink:{value:color},teeth:{value:rays},time:{value:0},energy:{value:0}},
+    transparent:true,depthWrite:false,side:T.DoubleSide,
+    vertexShader:`
+      varying vec2 p;
+      void main(){
+        p=uv*2.-1.;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 p;
+      uniform vec3 ink;
+      uniform float teeth,time,energy;
+      float line(float d,float w){
+        float aa=max(.001,fwidth(d));
+        return 1.-smoothstep(w,w+aa,abs(d));
+      }
+      void main(){
+        float r=length(p),a=atan(p.y,p.x);
+        float arc=(a+.21*time)*teeth;
+        float rune=abs(fract(arc/6.283185+.5)-.5);
+        float cut=abs(r-.546)+rune*.31;
+        float glyph=line(cut-.054,.004)+line(cut,.014);
+        float ticks=line(r-.539,.015)*smoothstep(.85,.96,cos((a-.34*time)*teeth*6.));
+        float rings=line(r-.48,.009)+line(r-.616,.003)+line(r-.637,.006)*smoothstep(-.8,-.4,cos(arc));
+        float corona=pow(max(0.,cos(arc)),16.)*exp(-abs(r-.64)*9.);
+        float rim=exp(-19.*abs(r-.615))+.6*exp(-28.*abs(r-.48));
+        float halo=1.-smoothstep(.46,.79,r);
+        float gold=max(rings,max(glyph,ticks));
+        vec3 col=mix(vec3(.009,.013,.046),ink,.18+.14*sin(time*2.+r*22.));
+        col+=ink*(.65*rim+1.24*corona)+gold*(ink*1.35+vec3(.48));
+        gl_FragColor=vec4(col,energy*min(1.,.79*halo+gold+.6*rim+corona));
+        #include <colorspace_fragment>
+      }`
+  }))
+}
+
 export function bossScene(g){
   const e=g.boss, [sign,elevation,arc,kind,rays]=styles[e.kind]
   const root=new T.Group()
@@ -29,6 +69,9 @@ export function bossScene(g){
   const height=Math.max(size.y,e.height)
   const center=e.position.y+height*(e.kind==='admiral'?.32:.52)
   const color=new T.Color(e.cfg.color), white=new T.Color(0xfff9eb)
+  const seal=crest(color,rays)
+  seal.position.set(0,center+.14*height,-Math.max(size.z*.47,1.42))
+  root.add(seal)
   const cube=new T.BoxGeometry()
   const material=new T.MeshBasicMaterial({transparent:true,depthWrite:false})
   const count=114
@@ -62,10 +105,14 @@ export function bossScene(g){
     obj.updateMatrix()
     motes.setMatrixAt(i,obj.matrix)
   }
-  function effects(t){
+  function effects(t,gentle){
     const kick=smoothstep(t,REVEAL-.36,REVEAL+.08)
     const blast=1-(1-smoothstep(t,REVEAL-.08,REVEAL+1.55))**2
     rim.intensity=10+59*kick-40*blast
+    const power=smoothstep(t,.12,1.63)*(1-smoothstep(t,4.14,4.57))
+    seal.material.uniforms.energy.value=power
+    seal.material.uniforms.time.value=sign*(gentle?.42*t:t+blast*1.1)
+    seal.scale.setScalar(height*(gentle?2.36:1.55+1.08*kick-.25*blast))
     material.opacity=.95*(1-smoothstep(t,3.98,4.52))
     rings.forEach((mesh,i)=>{
       const u=clamp((t-REVEAL-i*.15)/1.14,0,1)
@@ -106,32 +153,35 @@ export function bossScene(g){
     }
     motes.instanceMatrix.needsUpdate=true
   }
-  function frame(dt,seconds,reduced){
+  function frame(dt,seconds,reduced,gentle){
     const t=reduced?2.77:seconds
     const u=t/BOSS_TIME
     g.enemies.previewBoss(reduced?0:dt,u)
     const release=smoothstep(t,1.19,1.97)
     const focus=smoothstep(t,2.1,4.4)
-    const angle=e.model.rotation.y+sign*(arc*(1-u)-.52*release-.18)
+    const angle=e.model.rotation.y+sign*(gentle?.18-.31*u:arc*(1-u)-.52*release-.18)
     const camera=g.camera
     const reach=Math.max(height*1.62,size.x*1.07/camera.aspect)
     const close=Math.max(height,size.x*.81)*(1.12-.25*smoothstep(t,0,1.32))
-    const dist=lerp(close,Math.min(10.3,reach)*(1-.09*focus),release)
-    const y=lerp(height*elevation+e.position.y,center*.41,release)
+    const wide=Math.min(10.3,reach)*(1-.09*focus)
+    const dist=gentle?wide*(.9+.1*release):lerp(close,wide,release)
+    const y=lerp(gentle?center*.62:height*elevation+e.position.y,center*.41,release)
     g.pos.set(e.position.x+dist*Math.sin(angle),Math.max(.34,y),e.position.z+dist*Math.cos(angle))
     e.glint.getWorldPosition(target)
     target.y+=.13*height*(smoothstep(t,0,1.5)-1)
-    target.lerp(wideTarget,release)
+    target.lerp(wideTarget,gentle?.86+.14*release:release)
     camera.lookAt(target)
     const kick=g.prefs.shake&&!reduced?Math.sin(46*t)*.018*(1-smoothstep(Math.abs(t-REVEAL),0,.26)):0
-    camera.rotateZ(kick+sign*(.065*(1-release)-.026*Math.sin(Math.PI*focus)))
+    if(!gentle)camera.rotateZ(kick+sign*(.065*(1-release)-.026*Math.sin(Math.PI*focus)))
     const widthFov=T.MathUtils.radToDeg(2*Math.atan(size.x*.62/(dist*camera.aspect)))
-    camera.fov=lerp(40,Math.max(53,widthFov),release)+Math.max(0,1-camera.aspect)*9
-    effects(t)
+    camera.fov=lerp(40,Math.max(53,widthFov),gentle?1:release)+Math.max(0,1-camera.aspect)*9
+    effects(t,gentle||reduced)
   }
   return {frame,dispose(){
     root.removeFromParent()
     motes.dispose()
+    seal.geometry.dispose()
+    seal.material.dispose()
     cube.dispose()
     material.dispose()
     wave.dispose()

@@ -27,6 +27,7 @@
 #badge.pending:after{content:'+';position:absolute;right:-.26em;top:-.07em;font-size:1.28em;line-height:.7;color:#9eff9c;-webkit-text-stroke:.13em #102036;paint-order:stroke fill}
 #status{left:var(--gap);bottom:var(--gap);gap:.14em;font-size:3.85em}
 #hp,#ammo{line-height:.85;padding-bottom:.07em}
+.healed{position:absolute;bottom:110%;left:0;color:#6bffa2;font-size:.48em;white-space:nowrap;line-height:1}
 #heart,#heart svg{width:.98em;height:.98em;display:block}
 #heart{position:relative}
 #heart>svg{filter:grayscale(.45) brightness(.63)}
@@ -117,7 +118,6 @@
   .numbers{font-size:19px}
   .numbers b{font-size:31px}
   small{font-size:19px}
-  .cards small{font-size:17px}
   h2{font-size:clamp(42px,6.3vh,68px)}
 }
 @media(min-width:1000px){footer button{font-size:19px}}
