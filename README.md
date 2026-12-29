@@ -1,4 +1,4 @@
-# Voxel Breach 2.0.0
+# Voxel Breach 2.1.0
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
@@ -14,9 +14,12 @@ Podczas gry naciśnij **Esc** lub **P**. Przycisk **Zapisz grę** zachowa stan a
 
 1. Gospodarz wybiera zapis i otwiera **Kooperacja → Utwórz pokój**. Kliknięcie siedmioznakowego kodu kopiuje go do schowka.
 2. Pozostali gracze wybierają **Kooperacja**, wpisują kod i naciskają **Dołącz**. Gospodarz rozpoczyna grę, gdy wszyscy są w pokoju. Po starcie skład jest zamknięty.
-3. Walczcie razem. Przy dwóch graczach przeciwnicy mają 2× więcej PZ niż solo, przy trzech 3×, a przy czterech 4×. Dotyczy to również posiłków, elit i bossów. Gdy ktoś wychodzi, przeciwnicy zachowują aktualny procent zdrowia.
-4. Każdy ma własny zapas amunicji i zdrowia. Kolor pancerza odpowiada znacznikowi na minimapie. Jeśli sojusznik przetrwa 8 sekund lub oczyści arenę, powalony gracz wraca z połową maksymalnego zdrowia. Każdą apteczkę można podnieść tylko raz.
-5. Gospodarz wybiera ulepszenia i nagrody dla drużyny oraz przeprowadza ją przez portal. Jego pauza zatrzymuje walkę dla wszystkich. Menu gościa pozostawia walkę aktywną. Gospodarz zapisuje kampanię w swoim pliku. Po wyjściu może założyć kolejny pokój z tego zapisu lub kontynuować solo. Zapisy gości pozostają bez zmian.
+3. Zapowiedzi etapów i bossów z muzyką zaczynają się wspólnie po wczytaniu areny. Gospodarz może pominąć scenę dla całej drużyny. Na pozostałych poziomach słychać krótki motyw etapu. Menu otwarte klawiszem **Esc** lub **P** nie zatrzymuje walki.
+4. Na nowych arenach w kooperacji jest około 10% mniej wrogów niż solo. Zdrowie wrogów, w tym elit, posiłków i bossów, wynosi 1,7× wartości z trybu solo przy dwóch graczach, 2,4× przy trzech i 3,1× przy czterech. Po odejściu gracza wrogowie zachowują aktualny procent zdrowia.
+5. Każdy ma własny zapas amunicji i zdrowia. Kolor pancerza odpowiada znacznikowi na minimapie. Jeśli sojusznik przetrwa 8 sekund lub oczyści arenę, powalony gracz wraca z połową maksymalnego zdrowia. Każdą apteczkę można podnieść tylko raz.
+6. Cała drużyna zdobywa EXP i awansuje razem. Po walce każdy sam wybiera kartę za każdy awans. Ulepszenia działają na postać i broń gracza, który je wybrał. Karta „Pierwsza pomoc” zwiększa szansę na apteczkę po jego eliminacjach.
+7. Po bossie każdy może podejść do tej samej skrzyni i nacisnąć **E**. Każdy ogląda własną animację i dostaje osobno wylosowaną broń. Możesz ją zabrać (**E**), zostawić (**Q**) lub jako gość pominąć skrzynię klawiszem **E** przy portalu. Gospodarz zabiera drużynę na następną arenę, gdy wszyscy zakończą wybór.
+8. Gospodarz zapisuje kampanię ze swoim wyposażeniem i ulepszeniami. Nowy pokój zaczyna od stanu gospodarza. Indywidualne wybory gości przechodzą na kolejne areny w tym pokoju. Ich zapisy kampanii pozostają bez zmian.
 
 Pokój działa w przeglądarce gospodarza i zamyka się przy jego wyjściu. Połączenie wykorzystuje WebRTC i publiczną usługę sygnalizacji PeerJS. Graj z zaufanymi znajomymi, ponieważ uczestnicy mogą poznać swój adres IP. Sieci blokujące WebRTC mogą uniemożliwić połączenie. W razie problemu sprawdź kod, połączenie z internetem i czy gospodarz nadal czeka w pokoju.
 
@@ -25,7 +28,7 @@ Pokój działa w przeglądarce gospodarza i zamyka się przy jego wyjściu. Poł
 1. **Obejrzyj arenę.** Kamera okrąży Złoty Bazar, przeleci nisko nad aleją i opadnie do pozycji gracza. Zobaczysz też pierwszy poziom każdego kolejnego etapu. Przed walką z bossem poznasz jego imię i wskazówkę, jak uniknąć ataku. Aby pominąć scenę, naciśnij spację lub dotknij ekranu telefonu. Systemowe ograniczenie ruchu łagodzi przeloty. Jeśli wolisz nieruchomy widok, wyłącz **Przeloty nad mapą** w ustawieniach gry. Walka i licznik czasu ruszają dopiero po zapowiedzi.
 2. **Wyeliminuj wrogów.** Zaczynasz z pistoletem Sęp-12. Czerwone punkty na radarze wskazują zwykłych wrogów, fioletowy romb oznacza elitę, a złoto-czerwony oznacza bossa. Posiłki przychodzą falami, a ostatni oddział broni drogi do portalu. Pomarańczowy pierścień wskazuje przeciwnika, który przyspiesza ruch i ataki pobliskich wrogów. Trafiaj w głowy i rdzenie. Złota liczba oznacza obrażenia krytyczne. Omijaj oznaczone pola, schodź z linii strzału i przeskakuj fale uderzeniowe.
 3. **Odbierz ulepszenia po walce.** Za eliminacje zdobywasz EXP. Pierwszy awans wymaga 520 EXP, a każdy kolejny o 70 EXP więcej. Zielony plus przy gwieździe przypomina o czekającym ulepszeniu. Dopiero po pokonaniu ostatniego wroga wybierasz jedną z trzech kart za każdy zdobyty poziom postaci. Zwolnij przycisk strzału i kliknij kartę albo naciśnij 1, 2 lub 3. Cechy postaci mają limity. Celownik, lufa, chwyt i magazynek mają po trzy poziomy i zmieniają wygląd broni.
-4. **Zbieraj apteczki.** Zielone plusy na minimapie wskazują apteczki. Podejdź do krzyżyka, by odzyskać do 5 PZ. Znacznik znika po zebraniu. Przy pełnym zdrowiu krzyżyk zostaje na arenie. Szansa na apteczkę wynosi 16% po pokonaniu zwykłego przeciwnika, 50% po elicie i 80% po bossie. Karta „Pierwsza pomoc” zwiększa tę szansę, a „Witalność” podnosi limit zdrowia.
+4. **Zbieraj apteczki.** Stonowane sylwetki palm, drzew i grzybów oznaczają stałe elementy terenu. Zielone krzyżyki z ramką wskazują apteczki. Pod minimapą widać ich liczbę, a po walce także wskazówkę o skrzyni lub portalu. Pełną legendę znajdziesz w menu pauzy. Podejdź do krzyżyka, by odzyskać do 5 PZ. Znacznik znika po zebraniu. Przy pełnym zdrowiu krzyżyk zostaje na arenie. Szansa na apteczkę wynosi 16% po pokonaniu zwykłego przeciwnika, 50% po elicie i 80% po bossie. Karta „Pierwsza pomoc” zwiększa tę szansę, a „Witalność” podnosi limit zdrowia.
 5. **Przejdź przez portal.** Każdy etap ma własną bramę z ruchomym wirem. Po walce z bossem możesz najpierw otworzyć złotą skrzynię. Przejście uzupełnia amunicję. Stan zdrowia pozostaje taki sam także po bossie, więc przed wyjściem zbierz potrzebne apteczki.
 
 Każdy z dziesięciu przelotów ma własny motyw muzyczny. Wejściom bossów towarzyszą trzy motywy bitewne i świetlne pieczęcie. Pulsujący wykrzyknik wskazuje kierunek zagrożenia podczas szarży, ataków z ziemi i fal uderzeniowych. Pierścień pokazuje czas na unik.
@@ -60,7 +63,7 @@ Flaga pokazuje numer areny, czaszka liczbę pozostałych wrogów ze wszystkich f
 
 Każdy z 10 etapów obejmuje 10 aren o wymiarach **66 × 72 m**. Pięć układów centrum areny, zmienne trasy do portalu, boczne przejścia pod bramami i losowo rozmieszczone osłony pozwalają okrążyć przeciwników. W zależności od etapu możesz schować się choćby za wozem z przyprawami, posągiem węża lub bębnem taiko.
 
-W kampanii spotkasz **70 rodzajów zwykłych wrogów**. Każdy etap ma siedem własnych typów, w tym dwóch specjalistów, strażnika i jednostkę wsparcia. Od poziomu 2 na każdej zwykłej arenie strażnik zastępuje jednego szeregowego wroga. Na trzeciej i ósmej arenie etapu pojawia się na głównej alei. Wypatruj wachlarzowych salw, pocisków zamykających drogę z obu stron, poprzecznego pasa wybuchów i fal uderzeniowych. Na piątej arenie każdego etapu czeka elita, a na dziesiątej boss z obstawą.
+W kampanii spotkasz **100 rodzajów zwykłych wrogów**. Każdy etap ma dziesięć własnych typów. Na drugiej, czwartej i szóstej arenie etapu poznajesz kolejne trzy jednostki z własnymi atakami. Dołączają do zwykłych fal, zachowując ich liczebność. Starsze zapisy zachowują poprzedni skład rozpoczętej areny. Od poziomu 2 na każdej zwykłej arenie strażnik zastępuje jednego szeregowego wroga. Na trzeciej i ósmej arenie etapu pojawia się na głównej alei. Wypatruj wachlarzowych salw, pocisków zamykających drogę z obu stron, poprzecznego pasa wybuchów i fal uderzeniowych. Na piątej arenie każdego etapu czeka elita, a na dziesiątej boss z obstawą.
 
 | Areny | Etap | Strażnik | Specjaliści | Elita | Boss |
 | --- | --- | --- | --- | --- | --- |
@@ -77,7 +80,18 @@ W kampanii spotkasz **70 rodzajów zwykłych wrogów**. Każdy etap ma siedem w�
 
 ## Arsenał i skrzynie
 
-W menu **Arsenał** obejrzysz 30 modeli broni, również te, których jeszcze nie udało ci się zdobyć. Klikaj ikony lub używaj strzałek w lewo i w prawo. Porównaj obrażenia, szybkostrzelność i pojemność magazynka. Przyciski **Strzał**, **Przeładuj** i **Celuj** pozwalają odsłuchać dźwięki wybranej broni.
+W menu **Arsenał** obejrzysz 34 modele broni, również te, których jeszcze nie udało ci się zdobyć. Klikaj ikony lub używaj strzałek w lewo i w prawo. Porównaj obrażenia, szybkostrzelność i pojemność magazynka. Przyciski **Strzał**, **Przeładuj** i **Celuj** pozwalają odsłuchać dźwięki wybranej broni.
+
+Przyciski **Celownik**, **Lufa**, **Chwyt** i **Magazynek** przełączają podgląd od wersji podstawowej (0) do trzeciego poziomu. W Arsenale widzisz statystyki podstawowe. W kampanii montujesz dodatki przez wybór kart po awansie. Poziomy dodatków obowiązują dla całego ekwipunku i są widoczne też na broni partnerów w kooperacji.
+
+Po pierwszym bossie pierwszeństwo mają nieodkryte modele spośród czterech poniższych broni.
+
+| Broń | Działanie |
+| --- | --- |
+| Cewka | Piorun przeskakuje na maksymalnie trzy kolejne cele w zasięgu 9 m od poprzedniego trafienia. |
+| Kometa | Granat leci łukiem i wybucha przy zderzeniu. Promień wybuchu wynosi 5 m. |
+| Tartak | Obracająca się tarcza przecina wrogów, zawraca po około 29 m lub przy przeszkodzie i może trafić drugi raz. |
+| Osobliwość | Wir przyciąga pobliskich wrogów i uderza trzema impulsami w promieniu 6 m. Bossów nie można przesunąć. |
 
 Przy strzelaniu z biodra broń trzymasz z prawej strony. Przycelowanie ustawia przyrządy na środku i zmniejsza rozrzut. Trafienia w ściany zostawiają wyszczerbienia i pęknięcia do czasu przejścia przez portal. Ślady nie zmieniają kolizji.
 
@@ -85,16 +99,18 @@ Przy strzelaniu z biodra broń trzymasz z prawej strony. Przycelowanie ustawia p
 | --- | --- |
 | Dwa pociski w pionie | Samum |
 | Cztery pociski w linii, dwa blisko środka | Modliszka |
-| Pojedynczy ciężki pocisk | Kowadło |
-| Dziewięć odłamków w trzech rzędach | Szron |
+| Ciężki pocisk z wybuchem o promieniu 4 m | Kowadło |
+| Plazma rażąca dodatkowe cele w promieniu 2,8 m | Iskra |
+| Przebijanie do czterech lub dwóch celów | Widmo, Harpun |
+| Dziewięć odłamków spowalniających wrogów na 1,6 s | Szron |
 | Pięć pocisków, obrót układu o 22,5° po strzale | Shuriken |
 | Pięć pocisków, naprzemiennie po dwóch przekątnych | Zaćmienie |
 | Dwa pociski obok siebie | Osa, Orion |
 | Trzy pociski w trójkącie | Hydra, Wir |
 | Wachlarz | Brzytwa, Pryzmat |
 | Pierścień z pociskiem pośrodku | Grom, Nova |
-| Pojedynczy pocisk na strzał | Echo, Ryś, Żubr, Harpun, Żmija, Pulsar |
-| Trzy iskry o losowym rozrzucie | Żagiew |
+| Pojedynczy pocisk na strzał | Echo, Ryś, Żubr, Żmija, Pulsar |
+| Trzy iskry podpalające cel na sekundę | Żagiew |
 
 **Skrzynia pojawia się wyłącznie po oczyszczeniu areny bossa.** Zawiera broń co najmniej rzadką, której nie masz w bieżącym ekwipunku. W pierwszej kolejności wypadają modele, których jeszcze nie udało ci się zebrać w tej przeglądarce. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. W jednej rozgrywce zbierzesz maksymalnie 11 modeli razem z początkowym pistoletem. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki w danej przeglądarce.
 
@@ -133,6 +149,9 @@ node tests/controls.mjs
 node tests/touch.mjs
 node tests/audio.mjs
 node tests/arsenal.mjs
+node tests/launchers.mjs
+node tests/radar.mjs
+node tests/guardians.mjs --vanguards
 node tests/visuals.mjs
 node tests/impacts.mjs
 node tests/portals.mjs
@@ -140,7 +159,7 @@ node tests/guardians.mjs
 ```
 
 - `browser.mjs` i `touch.mjs` sprawdzają grę na komputerze i urządzeniu dotykowym. Przyjmują również adres działającego wdrożenia jako argument.
-- `saves.mjs` sprawdza pauzę, zapis, wyjście, ponowne wczytanie i reset. `coop.mjs` wymaga internetu. Otwiera osobne konteksty Chrome, sprawdza limit graczy, komunikację przez WebRTC, wspólną walkę oraz rozłączenia. Na lokalnym serwerze Vite dodatkowo wymusza zdarzenia w grze, żeby sprawdzić synchronizację.
+- `saves.mjs` sprawdza pauzę, zapis, wyjście, ponowne wczytanie i reset. `coop.mjs` wymaga internetu. Otwiera osobne konteksty Chrome, sprawdza limit graczy, komunikację przez WebRTC, zapowiedzi z muzyką, wspólną walkę, indywidualne nagrody i rozłączenia. Na lokalnym serwerze Vite dodatkowo wymusza zdarzenia w grze, żeby sprawdzić synchronizację.
 - `loop.mjs` sprawdza pierwszą walkę z bossem, awanse, skrzynię, śmierć i restart. Opcja `--skip` sprawdza pozostawienie broni w skrzyni.
 - `upgrades.mjs` sprawdza awans podczas ciągłego ostrzału, wybór kilku kart po zakończeniu walki i dostęp do portalu.
 - `campaign.mjs` przechodzi przez 100 aren i sprawdza nagrody, zapowiedzi, wejścia bossów oraz zakończenie. W swojej sesji testowej zwiększa obrażenia i przyspiesza symulację.
@@ -156,14 +175,14 @@ node tests/guardians.mjs
 
 - `src/campaign.js`, `arena.js`, `arenaLayout.js`, `arenaDetails.js`, `districts.js`, `regions.js` — harmonogram walk, drogi, osłony, charakterystyczne modele i otoczenie aren.
 - `src/flyover.js`, `bossIntro.js`, `transition.js`, `transition.css` — zapowiedzi etapów, prezentacje bossów i przejścia przez portal.
-- `src/bestiary.js`, `enemies.js`, `enemyModels.js`, `guardianModels.js`, `enemyGear.js` — skład grup przeciwników, zachowanie, modele i animacje.
-- `src/arsenal.js`, `weapons.js`, `ballistics.js`, `impacts.js` — parametry broni, rozrzut, modele, animacje broni i noża oraz efekty strzałów.
+- `src/bestiary.js`, `enemies.js`, `enemyModels.js`, `guardianModels.js`, `enemyGear.js`, `vanguards.js`, `vanguardModels.js` — skład grup przeciwników, zachowanie, modele i animacje.
+- `src/arsenal.js`, `weapons.js`, `specialWeapons.js`, `ordnance.js`, `ballistics.js`, `impacts.js` — parametry broni, rozrzut, modele, animacje broni i noża oraz efekty strzałów.
 - `src/portal.js`, `portalFrames.js` — modele bram, animowane wiry, światło i cząsteczki.
 - `src/healthDrops.js`, `enemyWarning.js`, `perkArt.js` — apteczki, ostrzeżenia przed atakami i ilustracje kart.
 - `public/audio/score-0.mp3` do `score-12.mp3` — 10 motywów etapów i 3 wejścia bossów z Sound. Przy krótkich zapowiedziach zwykłych aren słychać fragmenty utworu danego etapu.
 - `src/game.js`, `motion.js`, `progression.js`, `objects.js`, `reward.js` — walka, ruch, awanse, nagrody, portal i podgląd wyposażenia.
 - `src/main.js`, `ui.js`, `settings.js`, `radar.js`, `sprites.js`, `hud.js`, `logo.js` i arkusze CSS — sterowanie i interfejs.
-- `src/audio.js` — miks Web Audio i synteza awaryjna. W `public/audio/arsenal.wav` znajduje się 17 efektów broni i noża, a w `public/audio/mechanics.wav` 84 efekty z połączenia próbek Sound i syntezy. Sześć nowych modeli ma łącznie 30 efektów syntezowanych w grze. Z ElevenLabs pochodzą dźwięk siłownika skrzyni w `public/audio/chest.mp3` oraz cztery kroki do chodu i sprintu w `public/audio/boots.wav`.
+- `src/audio.js` — miks Web Audio i synteza awaryjna. W `public/audio/arsenal.wav` znajduje się 17 efektów broni i noża, a w `public/audio/mechanics.wav` 84 efekty z połączenia próbek Sound i syntezy. Dziesięć modeli ma łącznie 50 efektów syntezowanych w grze. Osobne dźwięki towarzyszą eksplozji granatu, powrotowi tarczy i impulsom grawitacyjnym. Z ElevenLabs pochodzą dźwięk siłownika skrzyni w `public/audio/chest.mp3` oraz cztery kroki do chodu i sprintu w `public/audio/boots.wav`.
 - `public/breach.webp` — tło menu wygenerowane w ImageGen.
 
 ## Publikacja

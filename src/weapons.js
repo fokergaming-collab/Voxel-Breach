@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { WEAPONS, arsenalById } from './arsenal.js'
+import { specialFront, spinDisc } from './specialWeapons.js'
 export { WEAPONS, shotPattern } from './arsenal.js'
 
 const TRIM = [0x807b7b, 0x58dd79, 0x519cff, 0xb265ff, 0xffc442]
@@ -52,12 +53,12 @@ function batch() {
       ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), pitch) : pitch
     extrude(color, x, y, z, d, outline, q)
   }
-  function tube(color, x, y, z, radius, depth, hole = 0, sides = 12) {
+  function tube(color, x, y, z, radius, depth, hole = 0, sides = 12, rotation) {
     const outline = Array.from({ length: sides }, (_, i) => {
       const angle = (i + .5) * 2 * Math.PI / sides
       return [radius * Math.cos(angle), radius * Math.sin(angle)]
     })
-    extrude(color, x, y, z, depth, outline, null, hole / radius)
+    extrude(color, x, y, z, depth, outline, rotation, hole / radius)
   }
   function segment(color, start, end, width, height, bevel = 8) {
     const a = new THREE.Vector3(...start), b = new THREE.Vector3(...end)
@@ -92,7 +93,7 @@ function fitVariant(weapon, front, body, bolt, rotor, hot) {
       tube(DARK, 0, 4, -337, 35, 154, 12)
       tube(STEEL, 0, 4, -401, 38, 29, 13)
       for (let i=0; i<5; i++) tube(i===0 ? paint : BLACK, 0, 4, -281-i*17, 37, 10, 13)
-      for (const s of both) bolt.box(EDGE, s*39, 19, -119, 8, 24, 107, 3)
+      for (const s of both) bolt.box(EDGE, s*39, 19, -119, 8, 24, 111, 3)
       return -416
     case 'hydra':
       box(DARK, 0, -6, -307, 116, 117, 120, 26)
@@ -112,7 +113,7 @@ function fitVariant(weapon, front, body, bolt, rotor, hot) {
         tube(EDGE, 25*s, 2, -404, 23, 86, 13, 8)
         tube(BLACK, 25*s, 2, -420, 26, 31, 14, 8)
         for(let i=0;i<3;i++) box(paint, 50*s, 4, -332-i*17, 5, 48, 9, 1, .32)
-        box(paint, 33*s, -31, 170, 11, 72, 96, 4)
+        box(paint, 33*s, -31, 170, 19, 72, 96, 4)
       }
       return -447
     case 'razor':
@@ -135,7 +136,7 @@ function fitVariant(weapon, front, body, bolt, rotor, hot) {
     case 'lynx':
       tube(DARK, 0, 0, -571, 23, 125, 12)
       for(let i=0;i<4;i++) tube(i===2 ? paint : EDGE, 0, 0, -620+i*19, 31, 11, 13, 8)
-      box(paint, 0, 8, 219, 80, 36, 143, 9)
+      box(paint, 0, 8, 219, 84, 36, 143, 9)
       for (const s of both) {
         segment(STEEL, [s*33,-32,-389], [s*56,-63,-553], 17, 19, 4)
         box(DARK, s*56, -63, -553, 29, 31, 45, 5)
@@ -167,8 +168,8 @@ function fitVariant(weapon, front, body, bolt, rotor, hot) {
       hot.tube(paint,0,31,-631,13,44,0,6)
       return -653
     case 'orion':
-      box(0x995137, 0,-16,220,76,71,169,12)
-      box(0x995137, 0,-12,-297,92,76,233,13)
+      box(0x995137, 0,-16,220,86,71,169,12)
+      box(0x995137, 0,-12,-297,96,76,233,13)
       for (const s of both) {
         tube(STEEL, 26*s, 1,-518,26,250,13,10)
         tube(BRASS, 26*s, 1,-624,28,12,14,10)
@@ -184,6 +185,9 @@ function fitVariant(weapon, front, body, bolt, rotor, hot) {
       }
       return -501
     case 'cyclone':
+      rotor.tube(DARK,0,0,-283,91,97,0,10)
+      rotor.tube(paint,0,0,-265,95,16,0,10)
+      rotor.tube(STEEL,0,0,-475,81,27,0,10)
       for(let i=0;i<3;i++) {
         const a=i*2*Math.PI/3
         const x=Math.sin(a),y=Math.cos(a)
@@ -227,7 +231,7 @@ function fitVariant(weapon, front, body, bolt, rotor, hot) {
       tube(STEEL,0,0,-484,77,185,44,10)
       for(let i=0;i<4;i++){
         tube(DARK,0,0,-423-i*44,81,18,43,10)
-        hot.tube(paint,0,0,-437-i*44,80,10,43,10)
+        hot.tube(paint,0,0,-437-i*44,80,8,43,10)
       }
       tube(DARK,0,0,-608,58,79,31,10)
       return -648
@@ -259,7 +263,7 @@ function fitVariant(weapon, front, body, bolt, rotor, hot) {
         segment(paint,[s*38,-44,124],[s*38,-9,227],8,10,3)
         for(const x of [18,55]) {
           tube(STEEL,s*x,0,-446,18,98,9,8)
-          tube(BLACK,s*x,0,-487,18,23,10,8)
+          tube(BLACK,s*x,0,-487,19,23,10,8)
           tube(paint,s*x,0,-464,19,12,10,8)
         }
       }
@@ -289,7 +293,7 @@ function fitVariant(weapon, front, body, bolt, rotor, hot) {
       for(let i=-2;i<=2;i++) {
         const depth=102-19*Math.abs(i)
         tube(SILVER,i*33,0,-587-depth/2,17,depth,10,6)
-        tube(paint,i*33,0,-575-depth,18,12,10,6)
+        tube(paint,i*33,0,-575-depth,18,12,11,6)
       }
       for(const s of both) {
         for(const y of [-29,29])tube(EDGE,s*50,y,-613,16,84,10,6)
@@ -311,9 +315,9 @@ function fitVariant(weapon, front, body, bolt, rotor, hot) {
         const q=new THREE.Quaternion().setFromAxisAngle(Z,i*Math.PI/2)
         rotor.extrude(0x9a2c54,0,0,-504,32,[[-28,44],[29,44],[13,90],[-46,109]],q)
         rotor.extrude(paint,0,0,-504,34,[[-13,63],[19,53],[6,84],[-40,105]],q)
-        rotor.extrude(SILVER,0,0,-504,35,[[25,49],[13,90],[-46,109],[6,84]],q)
+        rotor.extrude(SILVER,0,0,-504,37,[[25,49],[15,92],[-47,112],[6,84]],q)
       }
-      hot.tube(paint,0,0,-537,38,16,24,8)
+      hot.tube(paint,0,0,-537,40,16,24,8)
       for(const s of both) {
         box(0x8e2853,s*56,3,-162,22,54,93,9)
         tube(BRASS,s*57,3,-116,21,13,13,8)
@@ -352,6 +356,80 @@ function fitVariant(weapon, front, body, bolt, rotor, hot) {
   }
 }
 
+// A twin barrel needs two brakes; a blade needs open guide rails.
+// Positions follow the exit planes of the respective receivers.
+function fitBarrel(part,weapon,front,rank) {
+  const {box,tube}=part
+  const accent=weapon.color, len=75+rank*30
+  function bore(x,y,r,z=front) {
+    tube(STEEL,x,y,z-len/2+7,r,len+8,r*.61,8)
+    tube(DARK,x,y,z-len+9,r+2,18,r*.65,8)
+    for(let i=0;i<rank;i++)tube(accent,x,y,z-23-i*24,r+3,12,r*.7,8)
+  }
+  switch(weapon.id) {
+    case 'saw':
+    case 'harpoon':
+    case 'railgun': {
+      const saw=weapon.id==='saw'
+      const x=saw?155:44, h=saw?56:75, start=saw?-536:front+26
+      for(const s of [-1,1]) {
+        box(STEEL,x*s,0,(start+front-len+4)/2,32,h,start-front+len-4,7)
+        box(DARK,x*s,0,front-len+13,37,h+5,26,8)
+        for(let i=0;i<rank;i++)box(accent,x*s,0,front-23-i*24,39,h+7,12,8)
+      }
+      break
+    }
+    case 'hydra':
+      bore(0,26,23)
+      for(const s of [-1,1])bore(s*30,-26,23)
+      break
+    case 'samum':
+      for(const y of [-44,12])bore(0,y,26)
+      break
+    case 'wasp': case 'orion':
+      for(const s of [-1,1])bore(s*25,1,22)
+      break
+    case 'shotgun': case 'thunder':
+      for(const s of [-1,1])bore(s*31,3,31)
+      break
+    case 'razor':
+      for(let i=-3;i<=3;i++)bore(23*i,1,9)
+      break
+    case 'mantis':
+      for(const x of [-55,-18,18,55])bore(x,0,16)
+      break
+    case 'prism':
+      for(const x of [-43,0,43])bore(x,1,20)
+      break
+    case 'frost':
+      for(let i=-2;i<=2;i++)bore(33*i,0,15,front+19*Math.abs(i))
+      for(const x of [-50,50])for(const y of [-29,29])bore(x,y,13,-655)
+      break
+    case 'minigun': case 'cyclone': {
+      const count=weapon.id==='minigun'?6:3, spread=count===6?51:64
+      for(let i=0;i<count;i++){
+        const a=i*2*Math.PI/count
+        bore(Math.sin(a)*spread,Math.cos(a)*spread,count===6?24:35)
+      }
+      break
+    }
+    case 'vortex':
+      // Bridge the fork tips before installing the focusing rings.
+      tube(BRASS,0,0,front,52,39,23,10)
+      bore(0,0,48)
+      break
+    case 'nova':
+      tube(EDGE,0,-8,front+12,68,31,42,12)
+      bore(0,0,64)
+      break
+    default: {
+      const radius={mortar:89,tesla:43,plasma:55,ember:44,pulsar:58,anvil:46}
+      bore(0,0,radius[weapon.id] || 38)
+    }
+  }
+  return front-len
+}
+
 function buildGun(id, rarity, mods = {}) {
   const weapon = arsenalById.get(id) || WEAPONS[0]
   id = weapon.frame || weapon.id
@@ -378,7 +456,7 @@ function buildGun(id, rarity, mods = {}) {
     const end = id === 'smg' ? 184 : id === 'minigun' ? 220 : 302
     box(DARK, 0, -13, -82, 86, 105, 302, 10)
     box(STEEL, 0, -7, -86, 92, 83, 295, 9)
-    box(BLACK, 0, -14, 86, 76, 80, 57, 9)
+    box(BLACK, 0, -14, 86, 76, 84, 57, 9)
     if (id === 'smg' || id === 'minigun') {
       for (const y of [5, -55]) box(STEEL, 0, y, 83 + end/2, 52, 23, end, 6)
     } else {
@@ -397,7 +475,12 @@ function buildGun(id, rarity, mods = {}) {
     for (let n = 0; n < 6; n++) box(DARK, 0, 44, -30 - n*29, 47, 12, 18, 3)
   }
 
-  switch (id) {
+  const special=specialFront(weapon,body,bolt,rotor,hot)
+  if(special) {
+    front=special.front
+    hold=special.hold
+    railHeight=special.railHeight
+  } else switch (id) {
     case 'pistol':
       front = -266; hold = -141; kick = .175; railHeight = 48
       box(DARK, 0, -32, -171, 71, 51, 148, 6)
@@ -405,7 +488,6 @@ function buildGun(id, rarity, mods = {}) {
       bolt.box(DARK, 0, 12, -84, 55, 70, 303, 6)
       bolt.box(accent, 0, 9, 31, 86, 77, 30, 11)
       bolt.box(DARK, 0, 8, 69, 53, 47, 7, 7)
-      bolt.box(trim, 0, 11, 73, 29, 6, 3)
       for (const sign of [-1, 1]) {
         for (let n = 0; n < 3; n++) bolt.box(DARK, sign*41, 5, -12 - n*20, 5, 40, 10, 1, -.21)
         bolt.box(accent, sign*41, 8, -197, 6, 16, 78)
@@ -424,6 +506,7 @@ function buildGun(id, rarity, mods = {}) {
       box(DARK, 0, 34, 60, 25, 45, 23, 3, -.32)
       rotor.tube(DARK, 0, 0, -79, 60, 123)
       rotor.tube(accent, 0, 0, -36, 61, 15)
+      for (let i=0;i<mag;i++)rotor.tube(accent,0,0,-59-i*25,67,11,54)
       for (let i = 0; i < 6; i++) {
         const x = Math.sin(i*Math.PI/3), y = Math.cos(i*Math.PI/3)
         rotor.tube(STEEL, 44*x, 44*y, -84, 19, 76, 0, 8)
@@ -436,7 +519,7 @@ function buildGun(id, rarity, mods = {}) {
       box(accent, 0, -14, -295, 90, 87, 38, 9)
       tube(DARK, 0, 0, -331, 31, 62, 15, 8)
       for (const sign of [-1, 1]) {
-        for (let i = 0; i < 3; i++) box(BLACK, sign*44, 13, -200-i*28, 4, 24, 15, 1, .23)
+        for (let i = 0; i < 3; i++) box(BLACK, sign*44, 13, -200-i*28, 7, 24, 15, 1, .23)
       }
       break
     case 'shotgun':
@@ -448,7 +531,7 @@ function buildGun(id, rarity, mods = {}) {
       }
       box(accent, 0, 0, -486, 133, 74, 20, 16)
       bolt.box(STEEL, 0, -43, -332, 109, 57, 173, 12)
-      for (let i = 0; i < 5; i++) bolt.box(DARK, 0, -44, -270-i*30, 114, 55, 14, 10)
+      for (let i = 0; i < 5; i++) bolt.box(DARK, 0, -44, -270-i*30, 114, 62, 14, 10)
       break
     case 'marksman':
       front = -636; hold = -314; kick = .162
@@ -467,10 +550,12 @@ function buildGun(id, rarity, mods = {}) {
       tube(STEEL, 0, 0, -168, 92, 160)
       tube(DARK, 0, 0, -206, 99, 48)
       tube(accent, 0, 0, -223, 101, 12)
-      for (let i = 0; i < 6; i++) rotor.tube(DARK, 51*Math.sin(i*Math.PI/3), 51*Math.cos(i*Math.PI/3), -403, 25, 350, 16, 8)
-      for (const z of [-321, -520]) {
-        rotor.tube(STEEL, 0, 0, z, 82, 43)
-        rotor.tube(accent, 0, 0, z-11, 83, 15)
+      if(weapon.id!=='cyclone'){
+        for (let i = 0; i < 6; i++) rotor.tube(DARK, 51*Math.sin(i*Math.PI/3), 51*Math.cos(i*Math.PI/3), -403, 25, 350, 16, 8)
+        for (const z of [-321, -520]) {
+          rotor.tube(STEEL, 0, 0, z, 82, 43)
+          rotor.tube(accent, 0, 0, z-11, 83, 15)
+        }
       }
       box(DARK, 0, -88, -259, 81, 49, 105, 7)
       break
@@ -483,7 +568,7 @@ function buildGun(id, rarity, mods = {}) {
         box(EDGE, 0, -3, z, 126, 110, 32, 16)
         hot.box(accent, 0, -3, z-20, 114, 103, 9, 17)
       }
-      hot.tube(accent, 0, -6, -425, 60, 12, 33, 8)
+      hot.tube(accent, 0, -6, -425, 61, 12, 35, 8)
       break
     case 'railgun':
       front = -610; hold = -306; kick = .224; railHeight = 65
@@ -524,7 +609,7 @@ function buildGun(id, rarity, mods = {}) {
     bolt.tube(trim, 0, 9, 78, 8, 4, 0, 8)
     bolt.box(BLACK, 0, 9, 80, 9, 2, 2)
     for (const s of [-1, 1]) {
-      bolt.box(EDGE, s*27, 44, -100, 8, 4, 248)
+      bolt.box(EDGE, s*27, 46, -100, 8, 4, 244)
       bolt.box(accent, s*21, 22, 75, 5, 12, 5)
       bolt.box(BLACK, s*41, 10, -101, 5, 37, 71, 2)
       bolt.box(EDGE, s*43, 4, -101, 5, 10, 58, 2)
@@ -549,14 +634,14 @@ function buildGun(id, rarity, mods = {}) {
     box(EDGE, 0, 26, 114, 55, 10, 64, 3)
     for(const s of [-1,1]){
       box(EDGE, 35*s, 32, -98, 9, 7, 191, 3)
-      box(BLACK, 48*s, 9, -111, 6, 27, 97, 3)
+      box(BLACK, 48*s, 9, -111, 8, 27, 97, 5)
       bolt.box(EDGE, 51*s, 8, -127, 5, 20, 59, 2)
       bolt.box(energy?accent:BRASS, 53*s, 9, -96, 4, 14, 10, 2)
       box(DARK, 44*s, 2, 4, 13, 61, 20, 4)
       box(trim, 51*s, 12, 4, 4, 16, 13, 1)
       for(const z of [-182,26]){
         box(EDGE, s*47,-30,z,8,13,13,2)
-        box(BLACK,s*51,-30,z,4,5,5)
+        box(BLACK,s*51,-30,z,4,5,8)
       }
       tube(EDGE, s*26, 12, 166, 7, 6, 3, 8)
       for(let i=0;i<4;i++)box(BLACK,s*46,-27,-81-i*20,7,18,11,0,.33)
@@ -588,47 +673,47 @@ function buildGun(id, rarity, mods = {}) {
     for (const sign of [-1, 1]) clip.box(mag ? accent : EDGE, sign * 33, -50-h/2, -154, 4, h*.65, 16, 0, .11)
     if (weapon.drum || id === 'minigun' || mag >= 2) {
       clip.tube(DARK, 0, -163, -166, 112, 121)
-      clip.tube(STEEL, 0, -163, -165, 92, 130)
+      clip.tube(STEEL, 0, -163, -165, 92, 138)
       clip.tube(accent, 0, -163, -162, 113, 15)
     }
   }
   if (mag) {
     // The magazine itself is below the screen edge. Its feed gauge sits on the receiver.
     const z = small ? 10 : 4
-    box(DARK, -52, -3, z, 41, 46, 57, 7)
+    box(DARK, -52, -3, z, 41, 48, 61, 7)
     box(EDGE, -54, -3, z+27, 39, 43, 10, 6)
     for (let i = 0; i < 3; i++) {
       const strip = i < mag ? hot : body
       strip.box(i < mag ? accent : BLACK, -55, -14+i*11, z+33, 23, 6, 3)
     }
   }
+  const handle=batch(), barrelKit=batch(), optic=batch()
   if (grip) {
-    const y = id === 'minigun' ? -92 : -54
-    box(DARK, 0, y, hold, 90, 43, 109, 6)
+    const {box}=handle
+    const y = id === 'minigun'||weapon.id==='mortar' ? -92 : -54
+    const side=weapon.id==='tesla'?109:weapon.id==='mortar'?99:id==='railgun'||id==='plasma'||weapon.id==='saw'?74:59
+    box(DARK, 0, y, hold, 94, 43, 109, 6)
     box(EDGE, 0, y-65, hold, 65, 147, 63, 7, .16)
     box(BLACK, 0, y-130, hold-10, 78, 35, 83, 7)
-    box(STEEL, -41, y+17, hold, 37, 43, 108, 6)
+    for(const s of [-1,1]) {
+      box(STEEL,s*(side+34)/2,y+17,hold,side-30,43,108,6)
+      box(BLACK,s*side,y+25,hold,12,41,97,5)
+      for(let i=0;i<grip;i++)box(accent,s*(side+7),y+28,hold+32-i*32,7,28,17,2)
+    }
     for (let i = 0; i < grip; i++) {
       box(accent, 0, y-118-i*13, hold-10, 80, 8, 86, 5)
-      box(accent, -61, y+21, hold+32-i*32, 7, 28, 17)
     }
-  }
-  if (barrel) {
-    const r = id === 'minigun' || id === 'railgun' ? 82 : id === 'shotgun' ? 62 : 38
-    const len = 75 + barrel * 30
-    tube(STEEL, 0, 0, front-len/2+5, r, len+10, r*.52, 8)
-    tube(DARK, 0, 0, front-len+8, r+4, 17, r*.53, 8)
-    for (let i = 0; i < barrel; i++) tube(accent, 0, 0, front-20-i*23, r+6, 11, r*.54, 8)
-    front -= len
   }
   const builtIn = weapon.optic || id === 'marksman' || id === 'railgun'
   const optical = builtIn ? Math.min(3, scope+1) : scope
   const eye = railHeight + (optical ? 61 : 36)
-  const sightZ = front + (barrel ? 44 : small ? 68 : 127)
+  const sightZ = special ? (weapon.id==='mortar'?-309:-266) : front + (small ? 68 : 127)
+  if(barrel)front=fitBarrel(barrelKit,weapon,front,barrel)
   if (optical) {
+    const {box,tube}=optic
     const z = small ? -80 : -111
     const depth = builtIn ? 100 + scope*37 : [0, 38, 118, 180][optical]
-    box(DARK, 0, (railHeight+59)/2, z, 63, railHeight-16, 108, 6)
+    box(DARK, 0, (railHeight+57)/2, z, 63, railHeight-14, 108, 6)
     box(accent, 0, railHeight+9, z, 67, 10, 112, 3)
     tube(STEEL, 0, eye, z, 51, depth, 38, 8)
     tube(DARK, 0, eye, z+depth/2, 55, 17, 39, 8)
@@ -636,8 +721,8 @@ function buildGun(id, rarity, mods = {}) {
     tube(EDGE, 0, eye, z+depth/2+12, 51, 4, 46, 8)
     // Short registration ticks around the lens, outside the sight picture.
     for (const s of [-1, 1]) {
-      hot.box(accent, s*43, eye, z+depth/2+15, 9, 4, 4)
-      hot.box(accent, 0, eye+s*43, z+depth/2+15, 4, 9, 4)
+      box(accent, s*43, eye, z+depth/2+15, 9, 4, 4)
+      box(accent, 0, eye+s*43, z+depth/2+15, 4, 9, 4)
       box(EDGE, s*27, railHeight+16, z, 17, 12, 67, 3)
       tube(SILVER, s*25, railHeight+7, z+56, 5, 5, 2, 8)
     }
@@ -665,11 +750,14 @@ function buildGun(id, rarity, mods = {}) {
   const parts = {
     receiver: body.mesh(group, 'Korpus'),
     slide: bolt.mesh(group, 'Zamek'),
-    cylinder: rotor.mesh(group, 'Bęben'),
+    cylinder: rotor.mesh(group, weapon.id==='saw'?'Tarcza':'Bęben'),
     magazine: clip.mesh(group, 'Magazynek'),
     lights: hot.mesh(group, 'Ogniwa', true),
+    gripKit: handle.mesh(group, 'Chwyt taktyczny'),
+    scopeKit: optic.mesh(group, 'Celownik'),
+    barrelKit: barrelKit.mesh(group, 'Lufa wzmacniana'),
   }
-  return { group, ...parts, id, weapon, small, energy, eye, front, hold, kick, grip, accent, optical, sightZ }
+  return { group, ...parts, id, weapon, small, energy, eye, front, hold, kick, grip, accent, optical, sightZ, mods:{mag,grip,barrel,scope} }
 }
 
 export function createWeaponModel(id, rarity = 0, mods = {}) {
@@ -695,7 +783,7 @@ function addArms(rig) {
   right.segment(SKIN, [43,-78,-66], [3,-74,-61], 24,24)
   for (let i=0;i<3;i++) {
     const y=-111-i*25,z=-44+i*4
-    right.box(HIDE, 4,y,z, 90,24,36,7)
+    right.box(HIDE, 4,y,z, 90,23,36,7)
     right.segment(LEATHER, [-29,y,z],[-41,y,z+22],24,24,6)
   }
   right.mesh(group, 'Prawa dłoń')
@@ -703,8 +791,9 @@ function addArms(rig) {
   // Bare sidearms are held in a two-handed clasp below the moving slide.
   // Long guns have a palm under the handguard and a thumb along its side.
   const clasp = small && !grip
-  const wide = id==='minigun'||id==='railgun'
-  const base = id==='minigun' ? -107 : id==='shotgun'||id==='plasma' ? -72 : -57
+  const mortar=rig.weapon.id==='mortar'
+  const wide = id==='minigun'||id==='railgun'||mortar
+  const base = id==='minigun'||mortar ? -107 : id==='shotgun'||id==='plasma' ? -72 : -57
   const x = clasp ? -60 : grip ? -55 : wide ? -89 : base===-72 ? -77 : -61
   const y = clasp ? -108 : base-(grip ? 43 : 0)
   const z = clasp ? -32 : hold
@@ -726,7 +815,7 @@ function addArms(rig) {
     }else{
       const col=z-38+i*24
       left.box(LEATHER,x*.27,y-21,col,Math.abs(x)+64,34,23,5)
-      left.segment(i?HIDE:SKIN,[37,y-19,col],[46,y+23,col],22,24,5)
+      left.segment(i?HIDE:SKIN,[37,y-19,col],[46,y+23,col],22,22,5)
     }
   }
   for(let i=0;i<3;i++)left.box(SEAM,x-47,y+5,z-17+i*20,13,39,13,3,.04)
@@ -760,11 +849,27 @@ function addArms(rig) {
 
 function addFlash(rig) {
   const fx = batch(), tint = rig.energy ? rig.accent : 0xff9b35
-  fx.box(0xfff9d1, 0, 0, -68, 61, 58, 135, 14)
-  fx.tube(tint, 0, 0, -53, 53, 76, 25, 8)
-  for (let n = 0; n < 6; n++) {
-    const a = n*Math.PI/3
-    fx.segment(tint, [0, 0, -32], [90*Math.sin(a), 90*Math.cos(a), n%2 ? -100 : -158], 19, 15, 3)
+  const {id}=rig.weapon
+  if(id==='tesla') {
+    for(let i=0;i<5;i++){
+      const a=i*2*Math.PI/5,x=Math.sin(a),y=Math.cos(a)
+      fx.segment(0xe5ffff,[0,0,0],[83*x,83*y,-87],12,14,2)
+      fx.segment(tint,[83*x,83*y,-87],[39*x,39*y,-112],15,13,2)
+      fx.segment(tint,[39*x,39*y,-112],[121*x,121*y,-219],9,9,2)
+    }
+  } else if(id==='vortex') {
+    for(let i=0;i<3;i++)fx.tube(i===1?0xf9ddff:tint,0,0,-27-70*i,71+23*i,18,55+23*i,14)
+  } else if(id==='saw') {
+    for(const s of [-1,1])for(let i=0;i<3;i++)
+      fx.segment(i===1?0xffffff:rig.accent,[126*s,0,0],[s*(170+i*31),28-i*29,-135+i*31],12,8,2)
+  } else {
+    fx.box(0xfff9d1, 0, 0, -68, 61, 58, 135, 14)
+    fx.tube(tint, 0, 0, -53, 53, 76, 25, 8)
+    for (let n = 0; n < 6; n++) {
+      const a = n*Math.PI/3
+      fx.segment(tint, [0, 0, -32], [90*Math.sin(a), 90*Math.cos(a), n%2 ? -100 : -158], 19, 15, 3)
+    }
+    if(id==='mortar')fx.tube(0xff6932,0,0,-88,141,42,99,10)
   }
   rig.flash = fx.mesh(rig.group, 'Rozbłysk', true)
   rig.flash.material.transparent = true
@@ -777,11 +882,12 @@ function addFlash(rig) {
 // One pooled draw for all casings. The delay follows the bolt, so a pump
 // shotgun ejects later than a self-loading rifle. No geometry per shot.
 function makeEjector(rig) {
-  if(rig.energy||rig.id==='revolver')return null
+  if(rig.energy||rig.id==='revolver'||rig.weapon.id==='saw')return null
   const shell=rig.id==='shotgun'
-  const r=shell?10:6,d=shell?44:rig.small?21:32
+  const grenade=rig.weapon.id==='mortar'
+  const r=grenade?24:shell?10:6,d=grenade?66:shell?44:rig.small?21:32
   const metal=batch()
-  metal.tube(shell?0xdd4337:BRASS,0,0,0,r,d,r*.75,8)
+  metal.tube(grenade?0x405b50:shell?0xdd4337:BRASS,0,0,0,r,d,r*.75,8)
   metal.tube(0xffda76,0,0,d*.5,r+1,shell?10:4,0,8)
   metal.tube(STEEL,0,0,d*.5+(shell?5:2),r*.42,2,0,8)
   const pool=Array.from({length:8},()=>({age:1}))
@@ -824,15 +930,20 @@ function handleWeapon(rig, reload, shot, recoil) {
   const drop=smooth(reload,.235,.425)-smooth(reload,.545,.72)
   const rack=smooth(reload,.73,.81)-smooth(reload,.82,.89)
   const swing=Math.sin(reach*Math.PI)
-  const drum=weapon.drum||id==='minigun'
-  const pump=id==='shotgun'&&weapon.id!=='thunder'
+  const drum=weapon.drum||id==='minigun'||(!rig.small&&rig.mods.mag>=2)
+  const pump=id==='shotgun'&&weapon.id!=='thunder'&&weapon.id!=='mortar'
   const cycle=Math.sin(Math.PI*THREE.MathUtils.clamp((shot-.105)/.386,0,1))
   const stroke=pump?cycle*76:0
   if (slide) {
-    const bolt=weapon.id==='harpoon'?-74*recoil:recoil*(rig.small?34:49)
+    const bolt=weapon.id==='harpoon'?-74*recoil:weapon.id==='mortar'?91*recoil:recoil*(rig.small?34:49)
     slide.position.z=(pump?stroke:bolt)+rack*(pump?72:31)
+    if(weapon.id==='mortar'){
+      if(rig.barrelKit)rig.barrelKit.position.z=slide.position.z
+      rig.flash.position.z=rig.front+slide.position.z
+    }
   }
   if (id==='revolver') {
+    magazine.position.y=0
     cylinder.position.x=-reach*105
     support.position.set((-139-palm.x)*reach-63*drop-40*swing,
       (8-palm.y)*reach-81*drop,(-77-palm.z)*reach+75*drop)
@@ -860,7 +971,9 @@ function handleWeapon(rig, reload, shot, recoil) {
   arm.scale.z=armAxis.length()/500
   arm.quaternion.setFromUnitVectors(Z,armAxis.normalize())
   if(lights&&rig.energy) {
-    const charge=1-.76*drop+1.6*recoil
+    const recuperate=weapon.id==='vortex'?.72:weapon.id==='tesla'?.28:0
+    const fade=recuperate?.73*(1-smooth(shot,.06,recuperate)):0
+    const charge=1-.76*drop+2.6*recoil-fade*(1-drop)
     lights.material.color.setRGB(charge,charge,charge)
   }
 }
@@ -979,8 +1092,13 @@ export function createViewmodel(scene) {
     rig = null
   }
   function equip(id, rarity = 0, mods = {}) {
+    const previous=rig?.weapon.id===id?rig.mods:null
     dispose()
     rig = buildGun(id, rarity, mods)
+    if(previous) {
+      const added=Object.keys(rig.mods).filter(key=>rig.mods[key]>previous[key])
+      if(added.length)rig.install={keys:new Set(added),age:0}
+    }
     addArms(rig)
     addFlash(rig)
     rig.ejector=makeEjector(rig)
@@ -993,7 +1111,7 @@ export function createViewmodel(scene) {
   function fire() {
     if (!rig) return
     shot = 0
-    rig.flash.rotation.z = Math.random() * Math.PI
+    rig.flash.rotation.z = rig.weapon.id==='saw'?0:Math.random()*Math.PI
     rig.flash.visible = true
     rig.flash.material.opacity = 1
     rig.ejector?.eject()
@@ -1057,12 +1175,36 @@ export function createViewmodel(scene) {
     group.position.y-=tuck*.5
     group.rotation.x-=tuck*.7
     handleWeapon(rig,reload,shot,recoil)
+    // Seat all upgrades picked in this reward screen together. Aiming or
+    // firing immediately finishes the cosmetic motion without blocking input.
+    if(rig.install){
+      const install=rig.install
+      install.age+=dt
+      const gap=aim||reload||shot<1?0:1-smooth(install.age,.10,.41)
+      if(install.keys.has('scope'))rig.scopeKit.position.y=gap*119
+      if(install.keys.has('grip'))rig.gripKit.position.y=-gap*137
+      if(install.keys.has('mag'))rig.magazine.position.y-=gap*116
+      if(install.keys.has('barrel'))rig.barrelKit.position.z=(weapon.id==='mortar'?rig.slide.position.z:0)-gap*144
+      if(!gap)rig.install=null
+    }
     rig.ejector?.update(dt)
     if (id === 'minigun') {
       spin = THREE.MathUtils.damp(spin, shot < .11 ? 27 : 0, 8, dt)
       cylinder.rotation.z += spin * dt
+      if(rig.barrelKit)rig.barrelKit.rotation.z=cylinder.rotation.z
     } else if (weapon.id === 'shuriken') {
       cylinder.rotation.z = spin - (1 - smooth(shot,0,.13)) * Math.PI/8
+    } else if (weapon.id === 'tesla') {
+      cylinder.rotation.z+=dt*(2+29*(1-smooth(shot,0,.28)))
+    } else if (weapon.id === 'vortex') {
+      cylinder.rotation.z-=dt*(1.15+13*(1-smooth(shot,.12,.76)))
+      const aperture=1-.24*Math.sin(Math.PI*smooth(shot,0,.76))
+      cylinder.scale.set(aperture,aperture,1)
+    } else if (weapon.id === 'saw') {
+      spin+=dt*(4+38*(1-smooth(shot,.09,.48)))
+      const feed=smooth(shot,.17,.48)
+      spinDisc(cylinder,spin,116*(1-feed))
+      cylinder.visible=shot>.17
     }
     flash.visible = shot < .059
     if (flash.visible) {

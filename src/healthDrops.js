@@ -34,8 +34,8 @@ export function healthDrops(world,bounds,walls,run,onPickup){
     const d=a.distanceToSquared(b)
     return !walls.some(box=>ray.intersectBox(box,hit)&&hit.distanceToSquared(a)<d)
   }
-  function spawn(enemy,roll=Math.random()){
-    if(roll>=healthChance(run,enemy))return
+  function spawn(enemy,roll=Math.random(),killer=run){
+    if(roll>=healthChance(killer,enemy))return
     const from=enemy.position.clone()
     from.y+=Math.min(enemy.aimHeight,1.6)
     const to=from.clone(),phase=Math.random()*tau

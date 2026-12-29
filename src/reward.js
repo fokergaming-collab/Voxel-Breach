@@ -17,6 +17,7 @@ export function lootPage(w,item,currentGun){
     <div class="drop-medal">${stars}<b>${rarities[item.rarity]}</b>${stars}</div>
     <h2>${w.name}</h2>
     <div class="drop-type">${w.type}</div>
+    ${w.effect?`<div class="weapon-note">${w.effect}</div>`:''}
     <div class="drop-view"><div aria-hidden="true">${sparks}</div><canvas id="preview"></canvas></div>
     ${currentGun?`<p>Porównanie z bronią <strong>${currentGun.name}</strong></p>`:''}
     <dl>

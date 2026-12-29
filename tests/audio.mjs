@@ -61,6 +61,7 @@ try{
         audio.sfx('summon',chapter)
         audio.sfx('reveal',chapter)
       }
+      for(const gun of ['mortar','saw','vortex'])audio.sfx('impact',gun,8)
       const buffers=sources.map(s=>s.buffer)
       const boots=['walk','walk','sprint','sprint'].map((gait,i)=>{
         Object.defineProperty(context,'currentTime',{configurable:true,value:.34*(i+1)})
@@ -85,11 +86,11 @@ try{
     assert.ok(result.valid)
     assert.deepEqual(result.boots,Array(4).fill(offline?174:240))
     assert.equal(result.feet,offline?1:4)
-    assert.equal(result.total,157)
-    assert.equal(result.count,114)
-    assert.equal(result.synthesized,30)
+    assert.equal(result.total,180)
+    assert.equal(result.count,134)
+    assert.equal(result.synthesized,50)
     if(!offline){
-      assert.equal(result.unique,114)
+      assert.equal(result.unique,134)
       assert.equal(result.samples,27368)
     }
     assert.equal(result.sizes.length,23)

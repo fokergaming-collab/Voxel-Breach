@@ -1,7 +1,7 @@
 // The only server is the host. PeerServer brokers the initial WebRTC
 // handshake. The ordered data channels carry both control and game packets.
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const prefix='vbreach-2-'
+const prefix='vbreach-3-'
 export function roomCode(){
   return Array.from(crypto.getRandomValues(new Uint8Array(7)),v=>alphabet[v%32]).join('')
 }

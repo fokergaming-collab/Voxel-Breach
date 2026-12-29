@@ -22,7 +22,7 @@ export function snapshotGame(g){
     position:(g.transition?.from??g.pos).toArray(),motion:{...g.motion},
     ...Object.fromEntries(fields.map(k=>[k,g[k]??0])),
     clear:g.clear,drop:g.drop?{...g.drop}:null,startView:g.opening?{...g.startView}:null,
-    enemies:g.enemies.snapshot(),health:g.health.snapshot()
+    enemies:g.enemies.snapshot(),ordnance:g.ordnance?.snapshot(),health:g.health.snapshot()
   }
 }
 
@@ -57,6 +57,7 @@ export function restoreGame(g,data,discovered=[]){
   g.run=structuredClone(data.run)
   g.load(true)
   g.enemies.restore(data.enemies)
+  g.ordnance?.restore(data.ordnance)
   g.boss=g.enemies.list.find(e=>e.boss||e.elite)
   g.health.restore(data.health)
   for(const field of fields)g[field]=data[field]

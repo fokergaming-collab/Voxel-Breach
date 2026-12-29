@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {createArena} from './arena.js'
 import {createEnemies} from './enemies.js'
+import {createOrdnance} from './ordnance.js'
 import {createBallistics} from './ballistics.js'
 import {healthDrops} from './healthDrops.js'
 import {createViewmodel,shotPattern,SLASH_HIT,SLASH_DURATION} from './weapons.js'
@@ -11,7 +12,7 @@ import {beginTransition,updateTransition,endTransition} from './transition.js'
 import {movement,movePlayer} from './motion.js'
 import {fireCone} from './accuracy.js'
 import {sfx,melee as knifeSound,stage as stageSound,playScore,stopScore} from './audio.js'
-import {display,message,pulse,stageIntro,damageText,gainXP,gainHealth} from './hud.js'
+import {display,message,pulse,prepareStage,stageIntro,damageText,gainXP,gainHealth} from './hud.js'
 
 const {clamp,damp}=T.MathUtils
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -52,7 +53,7 @@ export class Game {
     this.objects?.dispose()
     this.arena?.dispose()
     this.vm.dispose()
-    this.enemies=this.arena=this.objects=this.traces=this.health=null
+    this.ordnance=this.enemies=this.arena=this.objects=this.traces=this.health=null
   }
   start(discovered=[]){
     this.run=freshRun()
@@ -74,12 +75,12 @@ export class Game {
       sfx('heal')
     })
     this.enemies=createEnemies(this.world,this.arena,stage,{
-      timed:true,
+      timed:true,coop:!!this.coop,
       onWave:(n,total,priority)=>message('Fala '+n+'/'+total+(priority?' • '+priority+' wzmacnia oddział!':'')),
-      onKill:e=>{
+      onKill:(e,attacker)=>{
         const before=this.run.pending
         earn(this.run,e)
-        this.health.spawn(e)
+        this.health.spawn(e,undefined,attacker)
         if(this.run.pending>before)message('Awans! Wybór po walce')
         gainXP(e.xp)
         this.events.kill(e)
@@ -87,7 +88,7 @@ export class Game {
       onDamage:(amount,from,victim)=>{
         if(this.clear)return
         const stats=victim?.run??this.run
-        stats.hp=Math.max(0,stats.hp-Math.max(1,Math.round(amount*(1-this.run.resistance))))
+        stats.hp=Math.max(0,stats.hp-Math.max(1,Math.round(amount*(1-stats.resistance))))
         if(victim){
           victim.direction=Math.atan2(from.x-victim.pos.x,victim.pos.z-from.z)
           return
@@ -101,6 +102,7 @@ export class Game {
         this.coop?.sounds.add(name)
       }
     })
+    this.ordnance=createOrdnance(this)
     this.boss=this.enemies.list.find(e=>e.boss||e.elite)
     this.pos.set(this.arena.spawn.x,1.65,this.arena.spawn.z)
     this.yaw=this.pitch=this.aim=this.injury=this.kick=this.time=this.sceneryTime=0
@@ -117,12 +119,17 @@ export class Game {
     this.clearTime=0
     this.drop=null
     this.equip(this.run.active)
-    stageIntro(this)
-    if(restoring)return
-    if(this.coop){
-      this.events.stage()
+    prepareStage(this)
+    if(restoring){
+      if(!this.coop)stageIntro(this)
       return
     }
+    if(!this.coop)this.present()
+    this.events.stage()
+  }
+  present(){
+    const {stage}=this.run
+    stageIntro(this)
     if(startsChapter(stage)){
       beginTransition(this)
       stageSound()
@@ -134,7 +141,6 @@ export class Game {
         offset:((stage%10)*3%8)*.5,duration:this.boss?2.36:1.43}
       playScore(this.stinger)
     }
-    this.events.stage()
   }
   get item(){return this.run.inventory[this.run.active]}
   get choosingSoon(){return this.clear&&this.run.pending>0}
@@ -196,42 +202,41 @@ export class Game {
     this.vm.fire()
     this.vm.muzzle(this.muzzle,this.camera,this.handsCam)
     sfx('fire',w.id)
-    let hit=false,kill=false,crit=false,wall
-    const impacts=new Map()
-    const rays=this.coop?.guest?[]:null
+    const hits=[],rays=this.coop?.guest?[]:null
     if(this.coop)this.coop.shot++
     const cone=fireCone(this)
+    let wall
     for(let i=0;i<w.pellets;i++){
-      this.ray.origin.copy(this.pos)
-      shotPattern(this.ray.direction,w,i,this.aim,w.mag-this.item.ammo-1,cone).applyQuaternion(this.camera.quaternion)
-      let limit=125
-      for(const box of this.walls){
-        if(this.ray.intersectBox(box,this.point))limit=Math.min(limit,this.pos.distanceTo(this.point))
-      }
-      const lucky=Math.random()<this.run.crit
-      rays?.push(this.ray.direction.toArray())
-      const result=this.enemies.shoot(this.pos,this.ray.direction,limit,w.damage*(lucky?2:1),this.run.weakBonus,!!rays)
-      this.ray.at(result?.distance??limit,this.point)
-      const contact=this.traces.shot(this.muzzle,this.point,w.id,!!result,this.pos)
-      if(this.coop&&!rays)this.coop.trace(0,this.muzzle,this.point,w.id,!!result)
+      const dir=shotPattern(this.ray.direction,w,i,this.aim,w.mag-this.item.ammo-1,cone).applyQuaternion(this.camera.quaternion)
+      if(rays)rays.push(dir.toArray())
+      const contact=this.ordnance.fire(this,w,dir,this.muzzle,hits)
       if(contact&&(!wall||contact.distance<wall.distance))wall=contact
-      if(result&&!result.preview){
-        const total=impacts.get(result.enemy) || {amount:0,critical:false}
-        total.amount+=result.damage
-        total.critical ||= lucky||result.headshot
-        impacts.set(result.enemy,total)
-        hit=true
-        kill ||= result.killed
-        crit ||= lucky||result.headshot
-      }
     }
     if(rays)this.coop.attack(rays)
     this.kick=Math.min(.036,this.kick+.009*(w.pellets>1?2:1))
-    if(hit){
-      for(const [enemy,total] of impacts)damageText(enemy,total)
-      pulse(kill,crit)
-      sfx(crit?'crit':'hit')
-    }else if(wall)sfx(wall.cue,undefined,wall.distance)
+    if(hits.length)this.reportHits(0,hits)
+    else if(wall)sfx(wall.cue,undefined,wall.distance)
+  }
+  impactSound(id,p){
+    if(['mortar','saw','vortex'].includes(id))sfx('impact',id,p.distanceTo(this.pos))
+  }
+  reportHits(owner,hits){
+    const impacts=new Map()
+    for(const h of hits){
+      const total=impacts.get(h.enemy)??{amount:0,critical:false,killed:false}
+      total.amount+=h.damage
+      total.critical ||= h.headshot
+      total.killed ||= h.killed
+      impacts.set(h.enemy,total)
+    }
+    if(owner){
+      this.coop.room.send({type:'hit',stage:this.run.stage,hits:[...impacts].map(([e,t])=>[e.id,t.amount,t.killed,!!t.critical])},owner)
+      return
+    }
+    for(const [enemy,total] of impacts)damageText(enemy,total)
+    const crit=hits.some(h=>h.headshot)
+    pulse(hits.some(h=>h.killed),crit)
+    sfx(crit?'crit':'hit')
   }
   get nearExit(){return this.clear&&distance(this.pos,this.arena.exit)<3.15}
   get target(){return this.drop&&!this.nearExit?this.arena.chest:this.arena.exit}
@@ -255,7 +260,7 @@ export class Game {
     this.walls.push(new T.Box3(new T.Vector3(x-1.03,0,z-1.39),new T.Vector3(x+1.03,1.79,z-.52)))
   }
   interact(){
-    if(this.coop?.guest||this.run.hp<=0)return
+    if(this.coop?.waiting||this.run.hp<=0)return
     if(!this.nearby||this.opening||this.transition||this.slash)return
     if(this.drop&&!this.nearExit){
       this.events.cancelFire?.()
@@ -266,16 +271,39 @@ export class Game {
       this.moving=this.sprinting=false
       this.startView={yaw:this.yaw,pitch:this.pitch,x:this.pos.x,y:this.pos.y,z:this.pos.z}
       sfx('open')
-    }else if(isBossLevel(this.run.stage)&&!this.coop){
-      beginTransition(this,true)
-      sfx('warp')
+    }else if(this.coop?.guest){
+      if(this.drop){
+        this.coop.resolveChest(false)
+        if(this.chestLanding>0)this.landChest()
+        this.chestLanding=0
+        this.claimChest()
+        this.drop=null
+      }
+    }else if(this.coop?.choosing){
+      message('Wybór nagród • '+this.coop.choosing)
+    }else if(isBossLevel(this.run.stage)){
+      this.coop?.room.send({type:'depart',stage:this.run.stage})
+      this.depart()
     }else this.advance()
+  }
+  depart(){
+    beginTransition(this,true)
+    sfx('warp')
+  }
+  clearArena(drop){
+    this.clear=true
+    if(this.run.pending)this.events.cancelFire()
+    this.drop=drop
+    this.objects.clear(drop,this.run.mods)
+    message(drop?'Skrzynia z bronią!':'Portal otwarty!')
+    if(drop)this.chestLanding=.58
+    else sfx('warp')
   }
   advance(){
     if(nextArena(this.run))this.load()
     else this.events.won()
   }
-  update(dt,input){
+  update(dt,input,menu=false){
     const r=this.run
     if(this.coop?.waiting){
       input.tap=input.fire=input.slide=input.jump=false
@@ -290,8 +318,13 @@ export class Game {
       const leaving=this.transition.leaving
       input.fire=input.tap=input.aim=input.jump=input.slide=false
       if(updateTransition(this,dt)){
-        if(leaving)this.advance()
-        else display(this,input)
+        if(leaving){
+          if(this.coop?.guest)this.coop.waiting='Oczekiwanie na drużynę…'
+          else this.advance()
+        }else{
+          this.coop?.endIntro()
+          display(this,input)
+        }
       }
       return
     }
@@ -315,7 +348,7 @@ export class Game {
     this.aiming=aiming
     this.aim=damp(this.aim,aiming?1:0,16,dt)
     if(this.opening){
-      this.opening+=dt
+      this.opening=Math.min(2.45,this.opening+dt)
       const a=T.MathUtils.smoothstep(this.opening,0,.4)
       const b=this.startView
       this.pos.x=T.MathUtils.lerp(b.x,this.arena.chest.x,a)
@@ -324,7 +357,7 @@ export class Game {
       this.pos.z=T.MathUtils.lerp(b.z,this.arena.chest.z+offset,a)
       this.yaw=b.yaw-a*Math.atan2(Math.sin(b.yaw),Math.cos(b.yaw))
       this.pitch=T.MathUtils.lerp(b.pitch,-.09,a)
-      if(this.opening>=2.45){this.events.loot();return}
+      if(this.opening>=2.45&&!menu){this.events.loot();return}
     }else movePlayer(this,dt,input,sfx)
     const shake=this.prefs.shake?(this.kick+Math.sin(this.time*46)*this.injury*.010):0
     this.camera.rotation.set(this.pitch+shake,this.yaw,0,'YXZ')
@@ -350,14 +383,10 @@ export class Game {
           this.shoot()
         }
       }
+      this.ordnance.update(dt)
       if(!this.coop?.guest&&!this.clear&&!this.enemies.remaining){
-        this.clear=true
-        if(r.pending)this.events.cancelFire()
-        this.drop=loot(r,this.discovered)
-        this.objects.clear(this.drop,r.mods)
-        message(this.drop?'Skrzynia z bronią!':'Portal otwarty!')
-        if(this.drop)this.chestLanding=.58
-        else sfx('warp')
+        this.clearArena(loot(r,this.discovered))
+        this.coop?.rewards()
       }
       if(this.clear)this.clearTime+=dt
       if(this.chestLanding>0){
@@ -369,22 +398,27 @@ export class Game {
       }
       if(!this.coop?.guest){
         this.enemies.update(dt,this.pos,this.motion.feet,this.coop?.others,r.hp>0)
-        this.health.update(dt,this.pos,this.motion.feet,this.coop?.others)
-      }else this.health.update(dt,this.pos,999)
+      }
+    }
+    if(this.coop?.guest)this.health.update(dt,this.pos,999)
+    else if(!this.opening||this.coop){
+      // A chest moves the camera, so it must not collect health along its path.
+      this.health.update(dt,this.pos,this.opening?999:this.motion.feet,this.coop?.others)
     }
     this.coop?.tick(dt)
-    this.objects.update(dt,this.time,!!this.opening||!!this.coop?.caseOpening)
+    this.objects.update(dt,this.time,!!this.opening)
     this.traces.update(dt)
     this.sceneryTime+=dt
     this.arena.update(dt,this.sceneryTime)
     this.vm.update(dt,{slash:this.slash,slide:this.motion.tilt,crouch:this.motion.crouch,vertical:this.motion.vy,moving:this.moving,sprinting:this.sprinting,aim:this.aim,aspect:this.camera.aspect,reload:this.reloading?1-this.reloading/this.gun.reload:0})
-    display(this,input)
-    this.draw()
-    if(this.coop?.guest)return
-    if(r.hp<=0&&!this.coop?.survivors)this.events.dead()
+    if(!menu){
+      display(this,input)
+      this.draw()
+    }
+    if(!this.coop?.guest&&r.hp<=0&&!this.coop?.survivors)this.events.dead()
     // Let the last hit land before unlocking the cursor. An arena can bank
     // several upgrades, but it can never display a choice during a fight.
-    else if(r.hp>0&&this.choosingSoon&&this.clearTime>=.48&&!this.slash)this.events.level()
+    else if(!menu&&r.hp>0&&this.choosingSoon&&this.clearTime>=.48&&!this.slash)this.events.level()
   }
   draw(){
     const renderer=this.render

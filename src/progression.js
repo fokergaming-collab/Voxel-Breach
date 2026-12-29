@@ -3,7 +3,7 @@ import {isBossLevel,LAST_LEVEL} from './campaign.js'
 
 export const rarities = ['Zwykła','Niepospolita','Rzadka','Epicka','Legendarna']
 export const colors = ['#d4ddeb','#73ec98','#57baff','#c292ff','#ffb737']
-const pick = arr => arr[Math.floor(Math.random()*arr.length)]
+const pick = (arr,random=Math.random) => arr[Math.floor(random()*arr.length)]
 export const stageHasChest = isBossLevel
 
 export function freshRun(){
@@ -47,12 +47,17 @@ function roll(floor=0){
   return Math.max(floor,n<.31?0:n<.66?1:n<.86?2:n<.97?3:4)
 }
 // Prefer unseen models, then higher rarities, then new legendary editions.
-export function loot(r,discovered){
+export function loot(r,discovered,offered){
   if(!stageHasChest(r.stage))return null
   const remaining=WEAPONS.filter(w=>!r.inventory.some(i=>i.id===w.id))
   if(remaining.length){
-    const unseen=remaining.filter(w=>!discovered?.has(w.id))
-    return {id:pick(unseen.length?unseen:remaining).id,rarity:roll(2)}
+    const distinct=remaining.filter(w=>!offered?.has(w.id))
+    const pool=distinct.length?distinct:remaining
+    const unseen=pool.filter(w=>!discovered?.has(w.id))
+    // Introduce one new firing mechanic after the first boss. Once the four
+    // are discovered, the entire remaining pool has equal priority again.
+    const showcase=r.stage===10?unseen.filter(w=>['tesla','mortar','saw','vortex'].includes(w.id)):[]
+    return {id:pick(showcase.length?showcase:unseen.length?unseen:pool).id,rarity:roll(2)}
   }
   const eligible=r.inventory.filter(i=>i.rarity<4)
   if(!eligible.length){
@@ -87,18 +92,18 @@ const upgrades=[
   ['armor','Pancerz','ShieldPlus',3,24,'Redukcja obrażeń',(r,n)=>r.resistance=n/100,' p.p.'],
   ['power','Siła ognia','Target',4,14,'Obrażenia broni',(r,n)=>r.damage=1+(n+(r.bonuses.barrel||0))/100],
 ]
-export function deal(r){
+export function deal(r,random=Math.random){
   const allowed=upgrades.filter(([k,,,,cap])=>!(r.mods[k]>=3 || r.bonuses[k]>=cap))
   const mods=allowed.filter(([k])=>k in r.mods)
   const cards=[]
   for(let i=0;i<3&&allowed.length;i++){
     const choices=i===0&&mods.length?mods:
       i===1&&r.level===2?allowed.filter(([k])=>k==='speed'):allowed
-    const opt=pick(choices)
+    const opt=pick(choices,random)
     allowed.splice(allowed.indexOf(opt),1)
     const [key,name,icon,base,cap,label,apply,suffix='%']=opt
     const weights=[48,31,15,5,1].map((w,n)=>cards.some(c=>c.rarity===n)?0:w)
-    let ticket=Math.random()*weights.reduce((a,b)=>a+b,0)
+    let ticket=random()*weights.reduce((a,b)=>a+b,0)
     const rarity=weights.findIndex(w=>(ticket-=w)<0)
     const current=r.bonuses[key]||0
     const amount=Math.min(cap-current,Math.round(base*[1,1.12,1.25,1.4,1.6][rarity]))

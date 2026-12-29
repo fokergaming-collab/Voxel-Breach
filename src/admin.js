@@ -120,7 +120,7 @@ function studio(mods){
       camera.rotation.set(0,0,0)
       vm.update(dt,{...anim,slash:anim.slash*SLASH_DURATION,vertical:anim.vy})
     }else{
-      mate.update(dt,anim)
+      mate.update(dt,{...anim,mods})
       const lift=clip==='jump'?.69:0
       camera.position.set(0,1.53+lift,Math.max(4.4+lift*3,4.33/anim.aspect))
       camera.lookAt(0,1.02+lift,0)

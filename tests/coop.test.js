@@ -23,7 +23,7 @@ test('co-op scales regular, elite and boss health while retaining previous damag
     for(const count of [2,3,4,5,2,1]){
       fight.setPlayers(count)
       for(const enemy of fight.list){
-        assert.equal(enemy.maxHp,enemy.baseHp*Math.min(count,4))
+        assert.equal(enemy.maxHp,Math.round(enemy.baseHp*[0,1,1.7,2.4,3.1][Math.min(count,4)]))
         assert.equal(enemy.hp,enemy.maxHp*.75)
       }
     }
@@ -45,7 +45,7 @@ test('co-op scales regular, elite and boss health while retaining previous damag
     }
     for(let i=0;i<190;i++)fight.update(.04,new Vector3(0,1.65,30))
     assert.ok(fight.list.some(e=>e.id>=serial))
-    for(const e of fight.list)assert.equal(e.maxHp,3*e.baseHp)
+    for(const e of fight.list)assert.equal(e.maxHp,Math.round(2.4*e.baseHp))
     fight.dispose()
   }
 })
@@ -61,4 +61,23 @@ test('when the host is down, enemies fight the surviving teammate',()=>{
   assert.ok(victims.length)
   assert.ok(victims.every(v=>v===guest))
   fight.dispose()
+})
+
+test('shorter co-op reserves survive saves and replication without changing enemy IDs',()=>{
+  for(const stage of [1,2,10,42,99,100]){
+    MathUtils.seededRandom(221)
+    const arena=arenaLayout(()=>MathUtils.seededRandom(),stage)
+    const fight=coop=>createEnemies(new Scene(),arena,stage,{timed:true,coop})
+    const solo=fight(false),host=fight(true),guest=fight(false)
+    assert.equal(host.remaining,solo.remaining-Math.round(solo.remaining*.1))
+    guest.applyFrame(host.frame())
+    assert.equal(guest.remaining,host.remaining)
+    const old=solo.snapshot()
+    delete old.total
+    solo.restore(host.snapshot())
+    assert.equal(solo.remaining,host.remaining)
+    host.restore(old)
+    assert.ok(host.remaining>solo.remaining)
+    for(const f of [solo,host,guest])f.dispose()
+  }
 })

@@ -103,6 +103,14 @@ test('new runs favor undiscovered guns without duplicating equipped ones',()=>{
   assert.ok(!r.inventory.some(w=>w.id===next.id))
 })
 
+test('the first four-player chest can showcase all new attacks without duplicates',()=>{
+  const r=freshRun(), offered=new Set()
+  r.stage=10
+  for(let i=0;i<4;i++)offered.add(loot(r,null,offered).id)
+  assert.deepEqual(offered,new Set(['tesla','mortar','saw','vortex']))
+  assert.ok(!offered.has(loot(r,offered).id))
+})
+
 test('every weapon gets a physical modification for each mod slot',()=>{
   const shape=(id,mods)=>{
     const gun=createWeaponModel(id,0,mods), sizes=[]

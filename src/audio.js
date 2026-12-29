@@ -168,6 +168,10 @@ const weapons={
   frost:    [.92, 1.38, .68, 0],
   shuriken: [1.28, .81, .49, 1],
   eclipse:  [.73, 1.43, .67, 1],
+  tesla:    [1.32, .88, .53, 1],
+  mortar:   [.67, 1.42, .73, 0],
+  saw:      [1.04, 1.28, .53, 0],
+  vortex:   [.64, 1.72, .62, 1],
 }
 const levels={
   hover:.09, click:.26, reload:.3, ready:.34, hit:.49, crit:.55,
@@ -197,6 +201,25 @@ function bake(name,gun){
   }
   let level=levels[name]
   switch(name){
+    case 'impact':
+      if(gun==='mortar'){
+        level=.81
+        noise(0,104,.83,450,6400)
+        noise(3,680,1.44,42,970)
+        tone(0,540,.81,172,33,3)
+        for(let i=0;i<8;i++)noise(76+i*31,83,.31,320+i*70,4300)
+      }else if(gun==='saw'){
+        level=.42
+        tone(0,412,.3,390,1320,68)
+        noise(0,364,.64,310,4720,63)
+        for(let i=0;i<9;i++)noise(i*23,32,.5,1600,6220)
+      }else{
+        level=.52
+        tone(0,290,.57,164,43)
+        tone(4,280,.27,319,69)
+        noise(15,240,.38,96,990,107)
+      }
+      break
     case 'ricochet':
     case 'masonry':
       noise(0,68,.98,820,5700)
@@ -226,6 +249,40 @@ function bake(name,gun){
     case 'fire':{
       const [p,d,peak,energy]=weapons[gun]||weapons.pistol
       level=peak
+      // Non-ballistic mechanisms replace the usual muzzle crack.
+      if(gun==='tesla'){
+        tone(0,184,.48,1680,90)
+        tone(0,223,.39,196,49)
+        for(let i=0;i<11;i++){
+          noise(i*12,32,.96-i*.052,i%2?1750:390,8100)
+          tone(i*12,48,.24,2120-i*96,142+i*43)
+        }
+        break
+      }
+      if(gun==='mortar'){
+        tone(0,314,.95,197,47)
+        tone(12,245,.49,415,91)
+        noise(0,327,1.18,62,915)
+        noise(9,343,.57,460,3100,64)
+        latch(216,.56)
+        break
+      }
+      if(gun==='saw'){
+        latch(0,.82)
+        tone(0,531,.38,173,610,72)
+        tone(5,513,.18,352,1220,74)
+        noise(8,428,.64,312,3910,69)
+        for(let i=0;i<21;i++)noise(i*(20-i*.34),28,.52,860,5100)
+        break
+      }
+      if(gun==='vortex'){
+        noise(0,512,.69,126,1804,112)
+        tone(0,730,.64,139,32)
+        tone(3,580,.25,393,77,22)
+        tone(16,525,.32,84,986,142)
+        tone(35,671,.15,91,985,128)
+        break
+      }
       // Pressure wave, bright muzzle crack, then the short body and bolt.
       tone(0,146*d,.55,184*p,46*p)
       tone(3,207*d,.26,114*p,56*p,3)
@@ -463,7 +520,7 @@ function bake(name,gun){
       break
     default: return
   }
-  // The six new mechanisms have their own cached cues, including the
+  // The custom mechanisms have their own cached cues, including the
   // cylinder snap, four-way bearing and the furnace's pressure release.
   if(arsenalById.get(gun)?.frame && weapons[gun]){
     const [p,,,energy]=weapons[gun]
@@ -582,7 +639,7 @@ export function sfx(name,gun,distance=0){
   const variance=name==='open'||name==='stage'||name==='flyby'?0:name==='step'?.045:name==='fire'?.055:.027
   const pitch=custom?1:handling||name==='aim'?(weapons[sample]?.[0]??1)*(model?.pitch??1):name==='fire'?(model?.pitch??1):1
   source.playbackRate.value=pitch*(1+(Math.random()*2-1)*variance)
-  const impact=name==='masonry'||name==='ricochet'
+  const impact=name==='masonry'||name==='ricochet'||name==='impact'
   if(name==='fire'&&distance>0){
     const level=ctx.createGain()
     level.gain.value=.42/(1+distance*.09)

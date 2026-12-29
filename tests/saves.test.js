@@ -148,8 +148,8 @@ test('boss projectiles and hazard warnings survive a save and stream to a guest 
     assert.equal(guest.enemies.remaining,host.enemies.remaining)
     if(!projectiles&&data.rounds.length||!warnings&&data.zones.length){
       restoreGame(copy,json(snapshotGame(host)))
-      assert.equal(copy.boss.maxHp*3,boss.maxHp)
-      assert.equal(copy.boss.hp*3,boss.hp)
+      assert.equal(Math.round(copy.boss.maxHp*2.4),boss.maxHp)
+      assert.equal(copy.boss.hp/copy.boss.maxHp,boss.hp/boss.maxHp)
       assert.deepEqual(copy.enemies.frame().rounds,data.rounds)
       assert.deepEqual(copy.enemies.frame().zones,data.zones)
       if(data.rounds.length)projectiles=true

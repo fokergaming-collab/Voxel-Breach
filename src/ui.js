@@ -4,7 +4,7 @@ import {TEAM_COLORS} from './teammate.js'
 import {WEAPONS} from './weapons.js'
 import {colors,rarities} from './progression.js'
 import {perkIcon} from './perkArt.js'
-import {chapterIndex} from './campaign.js'
+import {chapterIndex,enemyHealthScale} from './campaign.js'
 import {heart,star,skull,flag,rounds,weaponIcon} from './sprites.js'
 import {Volume2,VolumeX,Maximize,Minimize,Keyboard,Settings,ChartNoAxesColumn,ChevronsRight,ChevronLeft,ChevronRight,Mouse,Heart,Pause,Plus,X,PackageOpen,Target,Skull,ArrowLeft,ShieldPlus,Flame,Crosshair,Footprints,Droplet,Focus,Cross,BatteryCharging,Scan,Zap,RotateCw,ChevronsUp,Trophy,MoveRight,DoorOpen} from 'lucide'
 
@@ -24,6 +24,11 @@ export const square=(action,img,name)=>`<button class="square" title="${name}" a
 export function tools(muted){
   $('tools').innerHTML=square('sound',muted?'VolumeX':'Volume2',muted?'Włącz dźwięk':'Wycisz')+square('fullscreen',document.fullscreenElement?'Minimize':'Maximize',document.fullscreenElement?'Zamknij pełny ekran':'Pełny ekran')
 }
+function mapKey(paused=false){
+  const entries=[['terrain','Teren'],['chest','Skrzynia'],['portal','Portal'],['pickup',paused?'Apteczka':'Apteczki <b id="medCount">0</b>']]
+  return `<div class="map-key" id="${paused?'pauseKey':'radarKey'}">${entries.map(([key,label])=>
+    `<span class="key-${key}"><canvas aria-hidden="true" width="36" height="36" data-symbol="${key}"></canvas>${label}</span>`).join('')}</div>`
+}
 export function initUI(muted){
   $('menu').innerHTML=`<div id="front">${logo}<nav>
     ${btn('play','Graj solo','Play','primary')}
@@ -33,14 +38,14 @@ export function initUI(muted){
     ${btn('settings','Ustawienia','Settings')}
   </nav></div>
   <div id="tools"></div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.0.0</small></footer>`
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.1.0</small></footer>`
   tools(muted)
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`
     <div id="shade"></div><div id="danger"></div><div id="damageDir"></div>
     <div id="team" class="outlined"></div><div id="teamNotice"></div>
     <div id="pauseHint"><kbd>Esc</kbd> Pauza</div>
-    <div id="radar"><canvas width="352" height="384" id="map" aria-label="Minimapa areny"></canvas></div>
+    <div id="radar"><canvas width="352" height="384" id="map" aria-label="Minimapa areny"></canvas>${mapKey()}</div>
     <div id="stageBox" class="outlined">
       <div id="stageLine">${flag}<span class="stage-label">Poziom</span><span id="stage"></span></div>
       <div id="threats">${skull}<span id="objective"></span></div>
@@ -72,6 +77,7 @@ export function panel(title,content,subtitle='',cls='',close=true){
 export function controlsPage(){
   const controls=[['W A S D','Ruch'],['Shift','Sprint'],['Spacja','Skok / pomiń film'],['C','Wślizg'],['X','Kucanie (przytrzymaj)'],['LPM','Strzał'],['PPM','Celowanie'],['V','Cios nożem'],['R','Przeładowanie'],['1–0 / Rolka','Zmiana broni'],['E','Skrzynia / portal'],['Q','Zostaw broń'],['Esc / P','Pauza']]
   return panel('Sterowanie',`<div class="keys">${controls.map(([key,desc])=>'<div><span>'+desc+'</span><kbd>'+key+'</kbd></div>').join('')}</div>
+    <p>Drzewa i budynki na minimapie to stałe elementy terenu. Zielony plus oznacza apteczkę. Podejdź do niej, żeby odzyskać do 5 PZ. Liczba pod mapą pokazuje, ile apteczek zostało.</p>
     <p>W połowie każdego etapu czeka elita, a na końcu boss i skrzynia z bronią. Gdy zdobędziesz awans, pokonaj pozostałych wrogów i wybierz kartę (1–3). Potem przejdź przez portal.</p>
     <p>Kucnij i celuj, żeby zmniejszyć rozrzut. W ruchu i podczas skoku broń jest mniej celna. Krótkie przerwy między seriami poprawiają celność.</p>
     <p class="mobileInfo">Na ekranie dotykowym poruszaj się lewym kciukiem. Przeciągaj po prawej stronie, aby celować. Przytrzymaj celownik, aby strzelać. Dotknij strzałek w dół, żeby kucnąć lub wstać.</p>`)
@@ -79,11 +85,14 @@ export function controlsPage(){
 export function scorePage(stats){
   return panel('Statystyki',`<div class="records">${[['Trophy','Najwyższy poziom gry',stats.best],['ChevronsUp','Najwyższy poziom postaci',stats.lvl],['Skull','Eliminacje',stats.kills],['Target','Pokonani bossowie',stats.bosses],['Play','Rozgrywki',stats.runs],['Rifle','Odkryte bronie',stats.unlocked.length+' / '+WEAPONS.length]].map(([i,k,v])=>'<div>'+icon(i)+k+'<b>'+v+'</b></div>').join('')}</div><p>Wyniki zapisane w tej przeglądarce.</p>`)
 }
-export function armoryPage(index,stats){
+export function armoryPage(index,stats,mods={}){
   const w=WEAPONS[index]
   return panel('Arsenał',`<div class="spin">${square('prev','ChevronLeft','Poprzednia broń')}<canvas id="preview"></canvas>${square('next','ChevronRight','Następna broń')}</div>
     <small>${w.type} &nbsp; / &nbsp; ${stats.unlocked.includes(w.id)?'Odkryto':'Do odkrycia'}</small><h3>${w.name}</h3>
-    <div class="numbers"><div>Obrażenia<b>${w.damage}${w.pellets>1?' × '+w.pellets:''}</b></div><div>Strzały / s<b>${(1/w.interval).toFixed(1)}</b></div><div>Magazynek<b>${w.mag}</b></div></div>
+    <div class="weapon-note">${w.effect||(w.auto?'Ogień ciągły':'Ogień pojedynczy')}</div>
+    <div class="fittings" role="group" aria-label="Podgląd dodatków od 0 do 3">${[['scope','Celownik'],['barrel','Lufa'],['grip','Chwyt'],['mag','Magazynek']].map(([key,title])=>
+      `<button data-action="fit-${key}" title="Podgląd wyglądu dodatku (0–3)">${title} <b>${mods[key]||0}</b></button>`).join('')}</div>
+    <div class="numbers" aria-label="Statystyki podstawowe"><div>Obrażenia<b>${w.damage}${w.pellets>1?' × '+w.pellets:''}</b></div><div>Strzały / s<b>${(1/w.interval).toFixed(1)}</b></div><div>Magazynek<b>${w.mag}</b></div></div>
     <div class="audition">${[['fire','Strzał'],['reload','Przeładuj'],['aim','Celuj']].map(([key,title])=>`<button data-action="listen-${key}">${icon('Volume2')}${title}</button>`).join('')}</div>
     <div class="catalog">${WEAPONS.map((g,i)=>`<button aria-label="${g.name}" title="${g.name}" aria-pressed="${i===index}" style="--paint:#${g.color.toString(16).padStart(6,'0')}" data-action="view${i}">${weaponIcon(g.id)}</button>`).join('')}</div>`,'','wide centered armory')
 }
@@ -109,16 +118,17 @@ export function pausePage(game,slot){
   const {run:r,arena,coop}=game, t=Math.floor(r.elapsed),two=n=>String(n).padStart(2,'0')
   const guest=coop?.guest
   const mode=coop?'Drużyna ×'+coop.room.members.length:r.sandbox?'Trening':'Solo'
-  return `<section class="panel pauseBoard" aria-label="Pauza">
-    <header><h2><i></i>${guest?'Menu':'Pauza'}</h2><div>${icon('Clock3')}${two(Math.floor(t/60))}:${two(t%60)}</div></header>
+  return `<section class="panel pauseBoard" aria-label="${coop?'Menu':'Pauza'}">
+    <header><h2><i></i>${coop?'Menu':'Pauza'}</h2><div>${icon('Clock3')}${two(Math.floor(t/60))}:${two(t%60)}</div></header>
     <div class="mission">
       <small>Etap ${two(chapterIndex(r.stage)+1)} · Arena ${two(r.stage)}</small>
       <h3>${arena.name}</h3>
       <canvas id="pauseMap" width="352" height="384" aria-label="Mapa areny"></canvas>
+      ${mapKey(true)}
       <div class="vitals"><span>${heart}${r.hp}/${r.maxHp}</span><span>${star}Poz. ${r.level}</span><span>${skull}${r.kills}</span></div>
     </div>
     <nav>
-      <div class="modeTag">${mode} <span>${guest?'Gra trwa':'Zapis 0'+slot}</span></div>
+      <div class="modeTag">${mode} <span>${coop?'Gra trwa':'Zapis 0'+slot}</span></div>
       ${btn('resume','Wznów','Play','primary')}
       ${guest?'':btn('save','Zapisz grę','Save')}
       ${btn('settings','Ustawienia','Settings')}
@@ -133,7 +143,7 @@ export function coopPage(slot,run){
     ${run?.sandbox?btn('slots','Wybierz zapis','Save'):btn('create','Utwórz pokój','Plus','primary')}
     <div class="divider">lub dołącz kodem</div>
     <div class="joinRow"><input id="roomCode" maxlength="9" placeholder="KOD GRY" aria-label="Kod pokoju" autocomplete="off" spellcheck="false">${btn('join','Dołącz','Users')}</div>
-    <p>Gospodarz wybiera ulepszenia, otwiera portal i zapisuje grę. Dołączenie do drużyny nie zmieni Twojego zapisu.</p>
+    <p>Zdobywacie XP razem. Każdy wybiera swoje ulepszenia i otwiera tę samą skrzynię po własną broń. Gospodarz otwiera portal i zapisuje grę.</p>
     <p>Graj z zaufanymi osobami. Połączenie WebRTC może ujawnić im Twój adres IP.</p>`,
     '2–4 graczy · online','roomPanel')
 }
@@ -144,7 +154,7 @@ export function lobbyPage(room){
       const active=room.members.includes(id)
       return `<div style="--unit:${active?TEAM_COLORS[id]:'#8694af'}">${icon(active?'Radio':'Plus')} ${active?(id?'Gracz '+(id+1):'Gospodarz'):'Wolne'}${id===room.id?'<b>Ty</b>':''}</div>`
     }).join('')}</div>
-    <p>Przeciwnicy mają ${n}× PZ. ${room.host?'Zaproś znajomych kodem przed startem.':'Czekaj na start gry u gospodarza.'}</p>
+    <p>Przeciwnicy mają ${enemyHealthScale(n).toLocaleString("pl-PL")}× PZ. ${room.host?'Zaproś znajomych kodem przed startem.':'Czekaj na start gry u gospodarza.'}</p>
     ${room.host&&n>1?btn('launch','Rozpocznij','Play','primary'):''}`,
     'Połączono · '+n+'/4','roomPanel')
 }

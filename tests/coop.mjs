@@ -14,6 +14,14 @@ const shot=(p,name)=>p.screenshot({path:'test-results/'+name+'.jpg',quality:90,a
 async function open(){
   const p=await browser.newPage({viewport:{width:960,height:540}})
   pages.push(p)
+  await p.addInitScript(()=>{
+    window.tracks=[]
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){
+      if(this.buffer.duration>4.8)tracks.push(args[2])
+      return start.apply(this,args)
+    }
+  })
   p.on('pageerror',e=>{errors.push(e.message);console.error(e)})
   p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
   if(probe)await p.route('**/src/main.js*',async route=>{
@@ -54,32 +62,42 @@ try{
   await shot(host,'lobby')
   await click(host,'launch')
   const guest=pages[1]
+  const guestShot=()=>guest.evaluate(()=>{
+    const g=readGame(),e=g.enemies.list[0],v=e.rig.weak.getWorldPosition(g.point)
+    g.pos.set(v.x,1.65,v.z+1.6)
+    g.camera.lookAt(v)
+    g.camera.updateMatrixWorld()
+    g.shoot()
+  })
+  if(probe){
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>window.readGame()?.transition&&tracks.length)))
+    await guest.keyboard.press('Space')
+    assert.ok(await guest.evaluate(()=>!readGame().transition?.skipped))
+    await host.keyboard.press('Space')
+  }
   await Promise.all(pages.map(p=>p.waitForFunction(n=>document.querySelector('#team b')?.textContent.includes('×'+n)&&document.querySelector('#hp').textContent,count)))
   console.log('Started all players')
   if(probe){
     const seeds=await Promise.all(pages.map(p=>p.evaluate(()=>readGame().seed)))
     assert.equal(new Set(seeds).size,1)
-    await host.waitForFunction(n=>readGame().enemies.list.every(e=>e.maxHp===e.baseHp*n),count)
-    await guest.waitForFunction(n=>readGame().enemies.list.every(e=>e.maxHp===e.baseHp*n),count)
+    await host.waitForFunction(n=>readGame().enemies.list.every(e=>e.maxHp===Math.round(e.baseHp*[0,1,1.7,2.4,3.1][n])),count)
+    await guest.waitForFunction(n=>readGame().enemies.list.every(e=>e.maxHp===Math.round(e.baseHp*[0,1,1.7,2.4,3.1][n])),count)
     await guest.evaluate(()=>{readGame().yaw=Math.PI*.5})
     await host.waitForFunction(()=>Math.abs(readGame().coop.others[0].pose.yaw-Math.PI/2)<.01)
     await shot(guest,'coop-model')
-    await guest.evaluate(()=>{
-      const g=readGame(),e=g.enemies.list[0],v=e.rig.weak.getWorldPosition(g.point)
-      g.pos.set(v.x,1.65,v.z+1.6)
-      g.camera.lookAt(v)
-      g.camera.updateMatrixWorld()
-      g.shoot()
-    })
+    await guestShot()
     await host.waitForFunction(()=>readGame().enemies.list.some(e=>e.hp<e.maxHp)||readGame().run.kills>0)
     await guest.waitForFunction(()=>readGame().enemies.list.some(e=>e.hp<e.maxHp)||readGame().run.kills>0)
     console.log('Guest shot registered on both sides')
   }
   await host.keyboard.press('p')
-  await guest.waitForFunction(()=>document.querySelector('#teamNotice').textContent.includes('Pauza'))
-  await shot(host,'coop-pause')
+  if(probe){
+    const t=await host.evaluate(()=>readGame().run.elapsed)
+    await host.waitForFunction(t=>readGame().run.elapsed>t+.1,t)
+    assert.equal(await guest.evaluate(()=>readGame().coop.waiting),'')
+  }
+  await shot(host,'coop-menu')
   await click(host,'resume')
-  await guest.waitForFunction(()=>!document.querySelector('#teamNotice').textContent)
   if(probe){
     await host.evaluate(()=>{
       const g=readGame()
@@ -102,36 +120,97 @@ try{
       const g=readGame()
       g.run.pending=1
       g.run.level++
+      g.run.goal+=70
+      g.run.xp=43
       g.enemies.restore({...g.enemies.snapshot(),units:[],serial:g.enemies.snapshot().serial+g.enemies.remaining-g.enemies.list.length,zones:[],rounds:[]})
     })
-    await host.waitForSelector('.cards')
-    await guest.waitForFunction(()=>readGame().coop.waiting.includes('ulepszenie'))
+    await Promise.all(pages.map(p=>p.waitForSelector('.cards')))
+    for(const p of pages){
+      assert.deepEqual(await p.evaluate(()=>{const {xp,goal,level}=readGame().run;return [xp,goal,level]}),[43,590,2])
+    }
     await host.waitForTimeout(300)
     await click(host,'card0')
-    await guest.waitForFunction(()=>Object.keys(readGame().run.bonuses).length>0)
-    assert.deepEqual(await guest.evaluate(()=>readGame().run.bonuses),await host.evaluate(()=>readGame().run.bonuses))
-    await host.evaluate(()=>{
+    const portal=()=>host.evaluate(()=>{
       const g=readGame()
       g.pos.set(g.arena.exit.x,1.65,g.arena.exit.z+2)
       g.interact()
     })
-    await guest.waitForFunction(()=>readGame().run.stage===2&&!readGame().coop.waiting)
-    await host.waitForFunction(()=>!readGame().coop.loading)
-    console.log('Revive, healing, team upgrade and portal OK')
+    await portal()
+    assert.equal(await host.evaluate(()=>readGame().run.stage),1)
+    for(const p of pages.slice(1)){
+      assert.equal(await p.evaluate(()=>readGame().run.pending),1)
+      await click(p,'card1')
+    }
+    await host.waitForFunction(()=>!readGame().coop.choosing)
+    const perks=await Promise.all(pages.map(p=>p.evaluate(()=>readGame().run.bonuses)))
+    assert.notDeepEqual(perks[0],perks[1])
+    await portal()
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>readGame().run.stage===2&&!readGame().coop.waiting&&tracks.length>=2)))
+    assert.deepEqual(await Promise.all(pages.map(p=>p.evaluate(()=>readGame().run.bonuses))),perks)
+    console.log('Revive, healing, personal upgrades and portal OK')
+    await host.evaluate(()=>{const g=readGame();g.run.stage=10;g.load()})
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>readGame().transition?.scene&&tracks.length>=3)))
+    await host.keyboard.press('Space')
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>!readGame().transition&&!readGame().coop.waiting)))
+    await host.evaluate(()=>{
+      const g=readGame(),s=g.enemies.snapshot()
+      g.enemies.restore({...s,units:[],serial:s.total,zones:[],rounds:[]})
+    })
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>readGame().chestBox)))
+    const drops=await Promise.all(pages.map(p=>p.evaluate(()=>readGame().drop.id)))
+    assert.equal(new Set(drops).size,count)
+    const openCase=p=>p.evaluate(()=>{
+      const g=readGame()
+      g.pos.set(g.arena.chest.x,1.65,g.arena.chest.z+2)
+      g.interact()
+      if(!g.opening)throw Error('Missing local animation')
+      if(g.coop.room.members.length>2)g.opening=2.4
+    })
+    await openCase(host)
+    await host.waitForSelector('[data-action=take]')
+    assert.equal(await guest.evaluate(()=>readGame().opening),0)
+    const before=await host.evaluate(()=>readGame().run.elapsed)
+    await host.waitForFunction(t=>readGame().run.elapsed>t+.1,before)
+    await Promise.all(pages.slice(1).map(openCase))
+    await Promise.all(pages.slice(1).map(p=>p.waitForSelector('[data-action=take]')))
+    await click(host,'take')
+    await portal()
+    assert.equal(await host.evaluate(()=>!!readGame().transition),false)
+    for(const [i,p] of pages.entries()){
+      if(!i)continue
+      if(i===3){
+        await click(p,'skip')
+        drops[i]='pistol'
+      }else await click(p,'take')
+    }
+    await host.waitForFunction(()=>!readGame().coop.choosing)
+    await portal()
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>readGame().run.stage===11&&readGame().transition)))
+    await host.keyboard.press('Space')
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>!readGame().transition&&!readGame().coop.waiting)))
+    assert.deepEqual(await Promise.all(pages.map(p=>p.evaluate(()=>readGame().item.id))),drops)
+    assert.deepEqual(await Promise.all(pages.map(p=>p.evaluate(()=>readGame().run.bonuses))),perks)
+    const kills=await host.evaluate(()=>readGame().run.kills)
+    await guestShot()
+    await host.waitForFunction(([id,kills])=>{
+      const g=readGame(),p=g.coop.others[0]
+      return p.pose.weapon===id&&p.fireAt>0&&(g.run.kills>kills||g.enemies.list.some(e=>e.hp<e.maxHp))
+    },[drops[1],kills])
+    console.log('Synced boss, personal chests, retained gear and new guest weapon firing',drops)
     assert.equal(await guest.evaluate(()=>localStorage.getItem('vb1.slot1')),null)
   }
   for(let i=pages.length-1;i>=1;i--){
     await pages[i].keyboard.press('p')
     await click(pages[i],'leave')
     await host.waitForFunction(n=>document.querySelector('#team b')?.textContent.includes('×'+n),i)
-    if(probe)assert.ok(await host.evaluate(n=>readGame().enemies.list.every(e=>e.maxHp===e.baseHp*n),i))
+    if(probe)assert.ok(await host.evaluate(n=>readGame().enemies.list.every(e=>e.maxHp===Math.round(e.baseHp*[0,1,1.7,2.4,3.1][n])),i))
   }
   await host.keyboard.press('p')
   await click(host,'leave')
   await host.waitForSelector('#front')
-  assert.ok(await host.evaluate(()=>JSON.parse(localStorage.getItem('vb1.slot1')).run.stage===(window.readGame?2:1)))
+  assert.ok(await host.evaluate(()=>JSON.parse(localStorage.getItem('vb1.slot1')).run.stage===(window.readGame?11:1)))
   assert.deepEqual(errors,[])
-  console.log('OK, WebRTC co-op, squad scaling, pause, disconnect and host save',url)
+  console.log('OK, WebRTC co-op, squad scaling, local menus, disconnect and host save',url)
 }catch(e){
   for(const p of pages)if(!p.isClosed())console.log((await p.locator('body').innerText()).slice(0,420))
   throw e

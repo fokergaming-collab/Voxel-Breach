@@ -11,8 +11,8 @@ import './transition.css'
 const {smoothstep,lerp}=MathUtils
 const two=n=>String(n).padStart(2,'0')
 
-// Both the camera and typography run on the game clock so a pause freezes
-// the whole shot. Only the transition advances, never combat or the run timer.
+// Solo pauses freeze the whole shot. In co-op the scene continues through
+// local menus, while combat and the run timer wait for the host.
 export function beginTransition(g,leaving=false){
   const screen=$('transition'), stage=g.run.stage, chapter=chapterIndex(stage)+1
   const boss=!leaving&&g.boss?.boss?g.boss:null
@@ -20,8 +20,8 @@ export function beginTransition(g,leaving=false){
   // A system preference softens the flyover. Only the in-game switch
   // replaces it with a still, including for settings saved before this option.
   const reduced=leaving?gentle:g.prefs.flyovers===false
-  const duration=leaving?(reduced?.2:.58):reduced?2.8:boss?BOSS_TIME:FLIGHT_TIME
-  g.transition={chapter,leaving,reduced,gentle,duration,elapsed:0,from:g.pos.clone(),yaw:g.yaw,pitch:g.pitch,
+  const duration=leaving?(reduced?.2:.58):reduced&&!g.coop?2.8:boss?BOSS_TIME:FLIGHT_TIME
+  g.transition={chapter,leaving,reduced,gentle,duration,elapsed:0,started:performance.now(),from:g.pos.clone(),yaw:g.yaw,pitch:g.pitch,
     scene:boss?bossScene(g):null}
   g.events.cancelFire()
   $('touch').style.visibility='hidden'
@@ -59,7 +59,7 @@ export function beginTransition(g,leaving=false){
   }
   if(!leaving){
     playScore(g.transition)
-    const note=matchMedia('(pointer:coarse)').matches?'Dotknij, aby pominąć':'<span>Spacja</span> Pomiń'
+    const note=g.coop?.guest?'Gospodarz może pominąć zapowiedź':matchMedia('(pointer:coarse)').matches?'Dotknij, aby pominąć':'<span>Spacja</span> Pomiń'
     screen.insertAdjacentHTML('beforeend',`<div class="skip-flight">${note}</div>`)
   }
   animate(g,0)
@@ -113,7 +113,9 @@ function animate(g,t,dt=0){
 export function updateTransition(g,dt){
   const shot=g.transition
   const before=shot.elapsed
-  shot.elapsed=Math.min(shot.duration,shot.skipped?shot.duration:before+dt)
+  // Match Web Audio even on a peer whose render frames take longer than the simulation cap.
+  const elapsed=g.coop?(performance.now()-shot.started)*.001:before+dt
+  shot.elapsed=Math.min(shot.duration,shot.skipped?shot.duration:elapsed)
   if(!shot.reduced&&!shot.leaving&&!shot.skipped){
     if(shot.scene){
       if(before<REVEAL&&shot.elapsed>=REVEAL)sfx('reveal',chapterIndex(g.run.stage)+1)

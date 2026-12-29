@@ -7,7 +7,7 @@ import {slotsPage,resetPage,readSlot,saveSlot,eraseSlot,restoreGame} from './sav
 import {Coop} from './coop.js'
 import {Room,normalizeCode} from './room.js'
 import {openAdmin} from './admin.js'
-import {radar} from './radar.js'
+import {radar,paintKey} from './radar.js'
 import {MouseLook,movement} from './motion.js'
 import {defaults,configPage,paintSight} from './settings.js'
 import {lootPage} from './reward.js'
@@ -75,13 +75,12 @@ function show(next,html=''){
   reset()
   state=next
   const playing=next==='playing'
-  if(running)game.coop?.pause(playing?'':next==='cards'?'Gospodarz wybiera ulepszenie':next==='loot'?'Gospodarz wybiera broń':'Pauza gospodarza')
   if(next==='home'){
     const r=readSlot(slot)?.run
     document.querySelector('#front [data-action=play] span').textContent=r?'Kontynuuj':'Graj solo'
     document.querySelector('footer [data-action=slots] span').textContent='Zapis 0'+slot
   }
-  if(!playing)stopScore()
+  if(!playing&&!game?.coop)stopScore()
   else playScore(game?.transition||game?.stinger)
   $('menu').hidden=next!=='home'
   $('cover').hidden=next!=='home'&&returnPage!=='home'
@@ -113,6 +112,7 @@ function pause(){
   show('pause',pausePage(game,slot))
   radar(game,game.transition?.from,game.transition?.yaw)
   $('pauseMap').getContext('2d').drawImage($('map'),0,0)
+  paintKey($('pauseKey'),game.arena)
 }
 function back(){
   if(state==='reset'){show('slots',slotsPage(slot));return}
@@ -165,7 +165,7 @@ function connect(code){
       if(!session.playing)show('lobby',lobbyPage(session))
       else{
         game.coop.roster()
-        notice('Gracz opuścił drużynę • Trudność ×'+session.members.length)
+        notice('Gracz opuścił drużynę • Gracze w pokoju ×'+session.members.length)
         if(state==='pause')pause()
       }
     },
@@ -193,7 +193,7 @@ function connect(code){
 }
 function level(){
   const r=game.run
-  cards=deal(r)
+  cards=game.coop?game.coop.cards():deal(r)
   sfx('level')
   show('cards',cardsPage(r,cards))
   cardPress=null
@@ -235,7 +235,7 @@ function start(packet){
     if(packet)game.coop.load(packet)
     else if(saved){
       restoreGame(game,saved,stats.unlocked)
-      game.coop?.begin()
+      game.coop?.begin(true)
     }else{
       game.start(stats.unlocked)
       stats.runs++
@@ -251,10 +251,14 @@ function start(packet){
     notice('Nie udało się uruchomić gry. Sprawdź obsługę WebGL 2 w przeglądarce.')
   }
 }
+const fittings={scope:0,barrel:0,grip:0,mag:0}
 function armory(i){
   index=(i+WEAPONS.length)%WEAPONS.length
-  show('arsenal',armoryPage(index,stats))
-  try{preview.show($('preview'),{id:WEAPONS[index].id,rarity:0})}
+  show('arsenal',armoryPage(index,stats,fittings))
+  previewWeapon()
+}
+function previewWeapon(){
+  try{preview.show($('preview'),{id:WEAPONS[index].id,rarity:0},fittings)}
   catch{notice('Podgląd 3D wymaga WebGL 2.')}
 }
 function cycle(dir){
@@ -264,6 +268,15 @@ function cycle(dir){
 }
 function activate(a){
   unlockSound()
+  if(a.startsWith('fit-')&&state==='arsenal'){
+    const key=a.slice(4)
+    if(!Object.hasOwn(fittings,key))return
+    fittings[key]=(fittings[key]+1)%4
+    document.querySelector('[data-action="'+a+'"] b').textContent=fittings[key]
+    sfx(fittings[key]?'insert':'reload',WEAPONS[index].id)
+    previewWeapon()
+    return
+  }
   if(a.startsWith('listen-')&&state==='arsenal'){
     stopAudition()
     const w=WEAPONS[index], name=a.slice(7)
@@ -291,10 +304,12 @@ function activate(a){
     return
   }
   if(a.startsWith('card')&&state==='cards'){
-    cards[Number(a.slice(4))].select()
+    const choice=Number(a.slice(4))
+    if(!cards[choice])return
+    game.coop?.choose(choice)
+    cards[choice].select()
     if(game.run.pending){level();return}
     game.equip(game.run.active)
-    game.coop?.updateGear()
     checkpoint()
     resume()
     return
@@ -355,7 +370,7 @@ function activate(a){
       game.drop=null
       game.motion=movement()
       game.equip(r.active)
-      game.coop?.updateGear()
+      game.coop?.resolveChest(a==='take')
       checkpoint()
       resume()
       if(a==='take')sfx('ready')
@@ -443,7 +458,7 @@ document.addEventListener('pointerdown',e=>{
   if(state==='cards'){
     cardPress=e.button===0&&performance.now()>=cardsReadyAt?e.target.closest('.cards button'):null
   }
-  if(e.pointerType==='touch'&&state==='playing'&&game.transition&&!game.transition.leaving&&!e.target.closest('#touch')){
+  if(e.pointerType==='touch'&&state==='playing'&&game.transition&&!game.coop?.guest&&!game.transition.leaving&&!e.target.closest('#touch')){
     game.transition.skipped=true
   }
 })
@@ -472,7 +487,7 @@ document.addEventListener('keydown',e=>{
   if(state==='playing'){
     if(code==='Space'&&game.transition){
       e.preventDefault()
-      if(!game.transition.leaving)game.transition.skipped=true
+      if(!game.coop?.guest&&!game.transition.leaving)game.transition.skipped=true
       return
     }
     input.keys.add(code)
@@ -544,8 +559,12 @@ function loop(t){
   frame=t
   if(state==='playing'&&locked)mouse.apply(game,dt)
   if(state==='playing')game.update(dt,input)
-  else if(state==='arsenal'||state==='loot')preview.draw(t*.001)
+  else if(running&&game.coop){
+    // Local menus release the controls while the host keeps simulating.
+    game.update(dt,input,true)
+  }
+  if(state==='arsenal'||state==='loot')preview.draw(t*.001)
   else if(state==='admin')admin?.draw(t*.001)
-  if(state==='playing'&&running&&!game.coop?.guest&&t-lastSave>10000)checkpoint()
+  if(running&&(state==='playing'||room?.host)&&t-lastSave>10000)checkpoint()
 }
 requestAnimationFrame(loop)

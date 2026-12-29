@@ -75,9 +75,9 @@ try{
   await click('[data-admin="give"]')
   await click('[data-admin="confirm"]')
   assert.deepEqual(await page.evaluate(()=>[game.run.sandbox,game.active,game.item.id,game.item.rarity,game.transition.elapsed,game.resumed]),
-    [true,1,'eclipse',4,1.55,true])
+    [true,1,'vortex',4,1.55,true])
   await click('[data-admin="all"]')
-  assert.equal(await page.evaluate(()=>new Set(game.run.inventory.map(item=>item.id)).size),30)
+  assert.equal(await page.evaluate(()=>new Set(game.run.inventory.map(item=>item.id)).size),34)
   await click('[data-admin="warp"]')
   await click('[data-chapter="9"]')
   await click('[data-stage="100"]')

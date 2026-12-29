@@ -4,6 +4,10 @@ import {createImpacts} from './impacts.js'
 
 // Tracer tint, width at the muzzle, exposure time in seconds.
 const loads={
+  tesla:    [0x56deff,.018,.142],
+  mortar:   [0xff9142,.021,.163],
+  saw:      [0xd4ff46,.017,.127],
+  vortex:   [0xb879ff,.024,.185],
   pistol:   [0xffaa49,.007,.112],
   smg:      [0xff8640,.005,.079],
   shotgun:  [0xff9833,.003,.091],
@@ -159,7 +163,7 @@ export function createBallistics(scene,arena) {
   root.visible=false
   scene.add(root)
   const craters=createImpacts(scene),surfaceColor=new T.Color()
-  const blocks=batch(root,false,224), halos=batch(root,true,24)
+  const blocks=batch(root,false,440), halos=batch(root,true,48)
   const obj=new T.Object3D()
   const dir=new V(),end=new V(),normal=new V(),tmp=new V()
   const tangent=new V(),bitangent=new V()
@@ -253,11 +257,110 @@ export function createBallistics(scene,arena) {
     blocks.draw(obj,core,.87*(1-t)**1.5,taper)
   }
 
+  const last=new V(),corner=new V(),pulseColor=new T.Color()
+  let moving=[],clock=0
+  function arc(start,target){
+    last.copy(start)
+    const n=T.MathUtils.clamp(Math.ceil(start.distanceTo(target)*2),4,20)
+    for(let i=1;i<=n;i++){
+      corner.lerpVectors(start,target,i/n)
+      if(i<n){
+        corner.x+=(Math.random()-.5)*.4
+        corner.y+=(Math.random()-.5)*.36
+        corner.z+=(Math.random()-.5)*.4
+      }
+      const beam=emit('beam',last,tint.setHex(0x20bafa),.042,.149)
+      beam.v.subVectors(corner,last)
+      beam.length=beam.v.length()
+      beam.v.normalize()
+      last.copy(corner)
+    }
+    emit('bloom',target,tint,1.15,.19)
+  }
+  function blast(id,p){
+    if(!['mortar','vortex','anvil','plasma','ember','saw'].includes(id))return
+    const radius={mortar:5,vortex:6,anvil:4,plasma:2.8,ember:.45,saw:.83}[id]
+    tint.setHex(loads[id][0])
+    emit('bloom',p,tint,radius*1.14,.24)
+    if(radius>1){
+      const ring=emit('wave',p,tint,radius,id==='vortex'?.32:.27)
+      ring.inward=id==='vortex'
+    }
+    for(let i=0;i<Math.ceil(4*radius);i++){
+      const s=emit('spark',p,i%3?tint:hot,.058,.22+Math.random()*.22)
+      s.v.randomDirection().multiplyScalar(5+radius*Math.random()*3)
+      s.v.y+=4
+    }
+  }
+  function ring(p,r,color,alpha,spin,teeth=false){
+    const n=teeth?12:24
+    const tilt=teeth?.39:0
+    for(let i=0;i<n;i++){
+      const a=i*Math.PI*2/n+spin
+      obj.position.set(p.x+Math.sin(a)*r,p.y-Math.cos(a)*r*Math.sin(tilt),p.z+Math.cos(a)*r*Math.cos(tilt))
+      obj.rotation.set(tilt,a+(teeth?.39:0),0)
+      obj.scale.set(r*6.45/n,teeth?.046:.055,teeth?.16:.053)
+      blocks.draw(obj,color,alpha,teeth?.32:1)
+    }
+  }
+  const projectilePos=new V()
+  function projectile({id,p:position,pulses,age,v,offset,returning}){
+    pulseColor.setHex(loads[id][0])
+    // Interpolate the visible projectile from the weapon into the camera ray.
+    const p=projectilePos.copy(position)
+    if(offset&&!pulses&&!returning)p.addScaledVector(offset,1-T.MathUtils.smoothstep(age,0,.24))
+    if(v&&!pulses){
+      for(let i=1;i<=5;i++){
+        const lag=i*.012
+        if(age<lag)break
+        obj.position.copy(position).addScaledVector(v,-lag)
+        if(offset&&!returning)obj.position.addScaledVector(offset,1-T.MathUtils.smoothstep(age-lag,0,.24))
+        obj.rotation.set(clock*6+i,clock*9+i,0)
+        obj.scale.setScalar((6-i)*.024)
+        blocks.draw(obj,pulseColor,(6-i)*.115)
+      }
+    }
+    obj.position.copy(p)
+    obj.rotation.set(clock*5,clock*13,0)
+    if(id==='saw'){
+      obj.rotation.set(.39,clock*18,0)
+      obj.scale.set(.54,.083,.54)
+      blocks.draw(obj,tint.setHex(0x456080),1)
+      obj.scale.set(.21,.12,.21)
+      blocks.draw(obj,pulseColor,1)
+      ring(p,.34,pulseColor,1,clock*18,true)
+    }else if(id==='vortex'){
+      const r=pulses?.61+.09*Math.sin(clock*20):.24
+      obj.scale.setScalar(r)
+      blocks.draw(obj,tint.setHex(0x240e48),1)
+      ring(p,r*.94,pulseColor,.98,clock*5)
+      for(let i=0;i<11;i++){
+        const a=i*2.39+clock*7
+        obj.position.set(p.x+Math.sin(a)*r*1.3,p.y+Math.sin(a*2)*r,p.z+Math.cos(a)*r*1.3)
+        obj.scale.set(.081,.081,.19)
+        blocks.draw(obj,i%2?white:pulseColor,.93)
+      }
+    }else{
+      obj.scale.set(.2,.2,.26)
+      blocks.draw(obj,pulseColor,1)
+      obj.scale.set(.236,.232,.13)
+      blocks.draw(obj,hot,1)
+    }
+    obj.position.copy(p)
+    obj.scale.setScalar(pulses?2.75:.91)
+    halos.draw(obj,pulseColor,.6)
+  }
+  function flights(list){
+    moving=list
+    active=true
+  }
   function update(dt){
     if(disposed||!active)return
+    clock+=dt
     muzzle=false
     blocks.mesh.count=halos.mesh.count=0
-    active=false
+    active=moving.length>0
+    for(const f of moving)projectile(f)
     for(const f of pool){
       if(!f.life)continue
       // A new hit must appear at the surface even on a slow rendering frame.
@@ -266,7 +369,10 @@ export function createBallistics(scene,arena) {
       active=true
       const age=f.age,t=age/f.life
       obj.position.copy(f.p)
-      if(f.type==='beam'){
+      if(f.type==='wave'){
+        const s=f.inward?1-t:1-(1-t)**3
+        ring(f.p,f.size*s,f.color,(1-t)*.83,0)
+      }else if(f.type==='beam'){
         trace(f,t)
       }else if(f.type==='bloom'){
         obj.quaternion.identity()
@@ -303,5 +409,5 @@ export function createBallistics(scene,arena) {
     craters.dispose()
     pool.length=0
   }
-  return {shot,update,dispose}
+  return {shot,arc,blast,flights,update,dispose}
 }

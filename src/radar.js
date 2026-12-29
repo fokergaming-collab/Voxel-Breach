@@ -28,6 +28,125 @@ function rect(c,x,z,w,d,r,fill){
   c.roundRect(x-w/2,z-d/2,w,d,r)
   c.fill()
 }
+// Small, unlit silhouettes are part of the background. Keep the outlines
+// and trunks visible even when the map is reduced to phone size.
+const plants={
+  palm:[
+    '..###..###..',
+    '.#lll##llm#.',
+    '..#lmmlmm#..',
+    '.##mmmmmm##.',
+    '#lllmddmlll#',
+    '#mm#mttm#mm#',
+    '.##m#tt#m##.',
+    '..##.tt.##..',
+    '....#tt#....',
+    '....#tt#....',
+    '....#tt#....',
+    '...######...',
+  ],
+  tree:[
+    '....###....',
+    '...#llm#...',
+    '..#lllmm#..',
+    '.#llmmmmm#.',
+    '#llmmmmmdm#',
+    '#mmmdmmddd#',
+    '.#ddd#ddd#.',
+    '..###t###..',
+    '....#t#....',
+    '....#t#....',
+    '...#####...',
+  ],
+  pine:[
+    '.....#.....',
+    '....#l#....',
+    '...#llm#...',
+    '..#llmmm#..',
+    '...#lmd#...',
+    '..#llmmm#..',
+    '.#mmmmmdd#.',
+    '..#mmddd#..',
+    '.#mdddddd#.',
+    '....#t#....',
+    '...#####...',
+  ],
+  fungus:[
+    '....###....',
+    '..##mmm##..',
+    '.#mlmmmlm#.',
+    '#mllmmmmlm#',
+    '#mmmmllmmm#',
+    '#ddddddddd#',
+    '.###ltm###.',
+    '...#ltm#...',
+    '...#ltm#...',
+    '...#ttm#...',
+    '..#######..',
+  ],
+}
+function plant(c,theme,tree){
+  const shape=theme==='alpine'?'pine':theme==='fungus'?'fungus':
+    theme==='sakura'||(theme==='jungle'&&tree.r>2)?'tree':'palm'
+  const ink={'#':'#152237',t:'#b59b81',d:'#394760',m:'#70849a',l:'#a7bccb'}
+  if(theme==='sakura')Object.assign(ink,{m:'#956d86',l:'#c6a0ad'})
+  if(theme==='alpine')Object.assign(ink,{m:'#778da8',l:'#bdcde0'})
+  for(const [y,row] of plants[shape].entries()){
+    for(let x=0;x<row.length;x++){
+      if(row[x]==='.')continue
+      c.fillStyle=ink[row[x]]
+      c.fillRect(x*2-row.length,y*2-plants[shape].length,2,2)
+    }
+  }
+}
+function pickup(c){
+  rect(c,0,0,34,34,7,'#04231e')
+  rect(c,0,0,30,30,5,'#77ffb5')
+  rect(c,0,0,26,26,3,'#062b24')
+  rect(c,0,0,8,22,1,'#35ff86')
+  rect(c,0,0,22,8,1,'#35ff86')
+}
+function chest(c){
+  rect(c,0,0,34,28,5,'#401b15')
+  rect(c,0,0,29,23,3,'#ffb321')
+  rect(c,0,-6,25,4,1,'#ffeaa2')
+  rect(c,0,1,29,4,0,'#7c3d13')
+  rect(c,0,1,10,11,1,'#7c3d13')
+  rect(c,0,1,6,7,1,'#fff6a2')
+}
+function portal(c){
+  disc(c,0,0,13,'#35fff1','#0d263f',4)
+  disc(c,0,0,7,'#114856')
+}
+function symbol(c,draw,x,z,scale){
+  c.save()
+  c.translate(x,z)
+  c.scale(scale,scale)
+  draw(c)
+  c.restore()
+}
+// Reuse the actual map artwork in the HUD and pause keys.
+function keyIcon(canvas,draw,scale=1){
+  const c=canvas.getContext('2d')
+  c.clearRect(0,0,36,36)
+  symbol(c,draw,18,18,scale)
+}
+function terrainIcon(c,arena){
+  const tree=arena.mapDetails.trees[0]
+  if(tree)plant(c,arena.theme,tree)
+  else{
+    rect(c,0,2,20,17,1,arena.mapColors.wall)
+    rect(c,0,-1,20,16,1,arena.mapColors.high)
+    rect(c,0,-1,14,10,1,arena.mapColors.floor+'59')
+  }
+}
+const symbols={chest,portal,pickup}
+export function paintKey(key,arena){
+  for(const icon of key.querySelectorAll('canvas[data-symbol]')){
+    if(icon.dataset.symbol==='terrain')keyIcon(icon,c=>terrainIcon(c,arena),1.5)
+    else keyIcon(icon,symbols[icon.dataset.symbol])
+  }
+}
 export function terrain(arena){
   const {mapColors:pal,bounds:b,mapDetails:details}=arena
   const w=b.maxX-b.minX,h=b.maxZ-b.minZ
@@ -74,11 +193,10 @@ export function terrain(arena){
     if(high)rect(c,x,z-.44,w-.86,d-.8,.12,pal.floor+'4a')
     if(kind==='pillar')rect(c,x,z-.44,w*.57,d*.56,.12,pal.accent)
   }
-  for(const {x,z,r,tint} of details.trees){
-    const size=Math.max(.6,Math.min(r,1.52))
-    disc(c,x,z,size,'#22453f','#16242c')
-    disc(c,x-.16,z-.15,size*.77,tint||'#71bc73')
-    disc(c,x-.35,z-.36,size*.3,tint?'#fff5d6':'#b3dc72')
+  c.resetTransform()
+  for(const tree of details.trees){
+    const x=Math.round(tree.x*scale+transform[4]),y=Math.round(tree.z*scale+transform[5])
+    symbol(c,ctx=>plant(ctx,arena.theme,tree),x,y,1)
   }
 }
 function special(c,x,z,elite,time){
@@ -114,34 +232,20 @@ export function radar(g,position=g.pos,yaw=g.yaw){
   c.fillStyle=sector
   c.fill()
   c.restore()
+  let available=0
+  for(const {to:{x,z},taken} of g.health?.items??[]){
+    if(taken)continue
+    available++
+    symbol(c,pickup,x,z,marker/6)
+  }
   if(g.clear){
     const exit=g.arena.exit
     disc(c,exit.x,exit.z,marker*(2.4+.46*Math.sin(g.time*6)),'#35fff15e')
-    disc(c,exit.x,exit.z,2*marker,'#35fff1','#0d263f',.6*marker)
-    disc(c,exit.x,exit.z,marker,'#114856')
+    symbol(c,portal,exit.x,exit.z,marker/6)
     if(g.drop){
       const {x,z}=g.arena.chest
-      c.save()
-      c.translate(x,z)
-      c.scale(marker,marker)
-      rect(c,0,0,4.2,3.25,.56,'#401b15')
-      rect(c,0,0,3.35,2.4,.4,'#ffb321')
-      rect(c,0,-.1,3.35,.49,.08,'#7c3d13')
-      rect(c,0,0,.88,1.02,.16,'#fff6a2')
-      c.restore()
+      symbol(c,chest,x,z,marker/6)
     }
-  }
-  for(const {to:{x,z},taken} of g.health?.items??[]){
-    if(taken)continue
-    c.save()
-    c.translate(x,z)
-    c.scale(marker,marker)
-    disc(c,0,0,2.46,'#062b24','#77ffb5',.25)
-    for(let i=0;i<2;i++){
-      rect(c,0,0,1.26,3.8,.14,'#35ff86')
-      c.rotate(Math.PI/2)
-    }
-    c.restore()
   }
   for(const unit of g.coop?.others??[]){
     const {x,z}=unit.pos
@@ -168,4 +272,5 @@ export function radar(g,position=g.pos,yaw=g.yaw){
   c.fillStyle='#73fff6';c.fill()
   c.lineWidth=.48;c.strokeStyle='#fff';c.stroke()
   c.restore()
+  return available
 }

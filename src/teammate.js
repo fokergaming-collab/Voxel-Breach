@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {arsenalById,WEAPONS} from './arsenal.js'
+import {spinDisc} from './specialWeapons.js'
 import {createWeaponModel} from './weapons.js'
 
 export const TEAM_COLORS=['#38dcff','#ffad31','#74fb9b','#d198ff']
@@ -202,17 +203,19 @@ export function createTeammate(scene,slot=0,{marker=true}={}){
   box(flash,0xffe6a1,0,0,-.056,.174,.038,.089,true)
   box(flash,0xffe6a1,0,0,-.056,.042,.152,.073,true)
   const bake=bind()
-  let gun,weapon,small,magazine,bolt,rotor,trim
+  let gun,weapon,small,magazine,bolt,rotor,disc,barrel,trim,kit
   let time=0,stride=0,walk=0,run=0,air=0,downed=0,lastShot,fireAge=1,strafe=0,forward=1
-  function equip(w,rarity){
+  function equip(w,rarity,mods){
     if(gun)release(gun)
     weapon=w
     trim=rarity
     small=['pistol','revolver'].includes(w.frame||w.id)
-    gun=createWeaponModel(w.id,rarity)
+    gun=createWeaponModel(w.id,rarity,mods)
     magazine=gun.getObjectByName('Magazynek')
     bolt=gun.getObjectByName('Zamek')
     rotor=gun.getObjectByName('Bęben')
+    disc=gun.getObjectByName('Tarcza')
+    barrel=gun.getObjectByName('Lufa wzmacniana')
     // The catalogue centres every mesh. Restore the original common grip
     // pivot so stocks, magazines and muzzles line up with the hands.
     for(const mesh of gun.children)mesh.position.set(0,0,0)
@@ -224,7 +227,12 @@ export function createTeammate(scene,slot=0,{marker=true}={}){
     const {x=0,z=0,feet=0,yaw=0,pitch=0,moving=false,sprinting=false,crouch=0,slide=0,
       aim=0,reload=0,slash=0,shot=0,hp=100,vy=0,rarity=0}=state
     const w=arsenalById.get(state.weapon)??WEAPONS[0]
-    if(w!==weapon||trim!==rarity)equip(w,rarity)
+    const mods=state.mods
+    const code=['barrel','mag','grip','scope'].reduce((n,k)=>4*n+clamp(mods?.[k]|0,0,3),0)
+    if(w!==weapon||trim!==rarity||kit!==code){
+      kit=code
+      equip(w,rarity,{barrel:code>>6,mag:code>>4&3,grip:code>>2&3,scope:code&3})
+    }
     // Keep the planted foot behind the centre of mass while strafing or
     // backing up. Ignore spawn jumps and repeated network positions.
     const dx=x-root.position.x,dz=z-root.position.z,travel=Math.hypot(dx,dz)
@@ -260,10 +268,13 @@ export function createTeammate(scene,slot=0,{marker=true}={}){
     const drop=lower*(pullsDrum?.239:small?.154:.198)
     if(magazine)magazine.position.set(-25*lower,-1000*drop,28*lower)
     if(bolt)bolt.position.z=(small?34:49)*recoil
+    if(disc)spinDisc(disc,time*5+4*(1-recoil),recoil*46)
     if(rotor){
       if((w.frame||w.id)==='revolver')rotor.position.x=-105*reachMag
-      else if((w.frame||w.id)==='minigun')rotor.rotation.z+=dt*25*Math.exp(-6*fireAge)
+      else if((w.frame||w.id)==='minigun'||w.id==='vortex'||w.id==='tesla')rotor.rotation.z+=dt*25*Math.exp(-6*fireAge)
     }
+    if(barrel&&w.id==='mortar')barrel.position.z=bolt.position.z
+    if(barrel&&(w.frame||w.id)==='minigun')barrel.rotation.z=rotor.rotation.z
     const cut=smoothstep(slash,0,.23)-smoothstep(slash,.67,1)
     const sweep=smoothstep(slash,.19,.58)
     const focus=clamp(pitch,-1.05,1.05)*(1-downed)

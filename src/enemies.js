@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import {chapterIndex,isBossLevel,isEliteLevel,CHAPTER_SIZE,LAST_LEVEL} from './campaign.js'
+import {enemyHealthScale,chapterIndex,isBossLevel,isEliteLevel,CHAPTER_SIZE,LAST_LEVEL} from './campaign.js'
 import {buildRig,poseInsignia} from './enemyModels.js'
 import {factions} from './bestiary.js'
+import {vanguards} from './vanguards.js'
 
 const clamp = THREE.MathUtils.clamp
 const V3 = THREE.Vector3
@@ -18,6 +19,8 @@ const chassis = {
   spirit:  {height:2.1, aim:1.26, radius:.53, fly:.78},
   bird:    {height:1.62, aim:.94, radius:.48, fly:1.62},
   walker:  {height:2.45, aim:1.58, radius:.55},
+  crawler: {height:1.64, aim:1.02, radius:.54},
+  glider:  {height:1.45, aim:.69, radius:.52, fly:1.05},
   seraph:  {height:4.6, aim:2.35, radius:1.42, fly:1.08},
 }
 // Each standard bearer keeps its own silhouette and area denial pattern.
@@ -191,7 +194,7 @@ function glowTexture() {
   return tex
 }
 
-export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, onDamage=()=>{}, onKill=()=>{}, onSound=()=>{}} = {}) {
+export function createEnemies(scene, arena, stage, {timed=false, coop=false, onWave=()=>{}, onDamage=()=>{}, onKill=()=>{}, onSound=()=>{}} = {}) {
   const list = [], rounds = [], debris = [], geometry = new Map(), resources = new Set()
   const root = new THREE.Group()
   root.name = 'Przeciwnicy'
@@ -222,10 +225,10 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
   let multiplier=1, targetPlayer=null
   const solo={id:0}, targets=[solo]
   function setPlayers(count){
-    multiplier=clamp(Math.trunc(count)||1,1,4)
+    multiplier=enemyHealthScale(count)
     for(const e of list){
       const fraction=e.hp/e.maxHp
-      e.maxHp=e.baseHp*multiplier
+      e.maxHp=Math.round(e.baseHp*multiplier)
       e.hp=fraction*e.maxHp
     }
   }
@@ -256,7 +259,7 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     const veteran=cfg.standard?1.32:config===faction.guardian?2:
       faction.special.includes(config)?1.35:1
     const growth=1+Math.min(1.2,(stage-1)*.066)+Math.max(0,stage-3)*.021
-    const baseHp=Math.round(cfg.hp*(boss?1:elite?base:growth*veteran)), hp=baseHp*multiplier
+    const baseHp=Math.round(cfg.hp*(boss?1:elite?base:growth*veteran)), hp=Math.round(baseHp*multiplier)
     list.push({
       baseHp,
       kind, name:cfg.name, boss, elite, xp:timed&&stage>1&&!elite&&!boss?Math.round(cfg.xp*.65):cfg.xp, hp, maxHp:hp, radius:cfg.radius,
@@ -284,8 +287,32 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
   }
   // The encounter sequence is deterministic. IDs address the original
   // configuration even after a wave has been partly eliminated.
-  const plan=roster.slice(0,opening).concat(queue)
-  roster.slice(0,opening).forEach((cfg,i)=>createUnit(cfg,spots[i],i))
+  const original=roster.slice(0,opening).concat(queue)
+  const plan=original.slice()
+  // Keep the old plan available for arenas saved before these substitutions.
+  // The number and IDs of troops, including the rear guard, never change.
+  const local=(stage-1)%CHAPTER_SIZE+1
+  let expanded=false
+  function selectRoster(enabled){
+    if(enabled===expanded)return false
+    expanded=enabled
+    if(!bossArena&&!isEliteLevel(stage)){
+      for(const [index,slot] of [1,4,6].entries()){
+        if(slot>=roster.length||local<2+index*2)continue
+        plan[slot]=enabled?vanguards[chapter][index]:original[slot]
+      }
+    }
+    return true
+  }
+  selectRoster(true)
+  queue.splice(0,queue.length,...plan.slice(opening))
+  // Keep the original IDs for saves and replicas, only trim the tail of the reserve list.
+  let total=plan.length
+  if(timed&&coop){
+    total-=Math.min(queue.length,Math.round(total*.1))
+    queue.length=total-opening
+  }
+  plan.slice(0,opening).forEach((cfg,i)=>createUnit(cfg,spots[i],i))
   const waves=queue.length?(stage===1||bossArena?2:3):1
   let wave=1, nextWave=7, serial=opening, quiet=0
   function reinforce(dt,player){
@@ -461,12 +488,12 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     draw(light,shot.color)
   }
 
-  function shoot(origin,dir,maxDistance,damage,weakBonus=0,preview=false) {
+  function shoot(origin,dir,maxDistance,damage,weakBonus=0,preview=false,attacker,excluded) {
     ray.set(origin,dir)
     ray.far=maxDistance
     let enemy, hit
     for (const e of list) {
-      if (ray.ray.distanceSqToPoint(e.position)>e.rig.reachSq) continue
+      if (excluded?.has(e)||ray.ray.distanceSqToPoint(e.position)>e.rig.reachSq) continue
       e.model.updateWorldMatrix(true,true)
       hits.length=0
       ray.intersectObjects(e.rig.targets,false,hits)
@@ -479,10 +506,10 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     if (!hit) return null
     const headshot = hit.object===enemy.rig.weak
     if(preview)return {distance:origin.distanceTo(hit.point),preview:true}
-    return injure(enemy,origin,hit.point,damage*(headshot?1.65*(1+weakBonus):1),headshot)
+    return injure(enemy,origin,hit.point,damage*(headshot?1.65*(1+weakBonus):1),headshot,attacker)
   }
 
-  function melee(origin,dir,range,damage) {
+  function melee(origin,dir,range,damage,attacker) {
     const candidates=[]
     const slope=dir.y/Math.max(.001,Math.hypot(dir.x,dir.z))
     for(const e of list){
@@ -500,10 +527,10 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
       candidates.push({e,point,distance})
     }
     return candidates.sort((a,b)=>a.distance-b.distance).slice(0,3)
-      .map(({e,point})=>injure(e,origin,point,damage,false))
+      .map(({e,point})=>injure(e,origin,point,damage,false,attacker))
   }
 
-  function injure(enemy,origin,point,damage,headshot) {
+  function injure(enemy,origin,point,damage,headshot,attacker) {
     impact(point,tmp.copy(origin).sub(point).normalize(),headshot)
     const before=enemy.hp
     enemy.hp = Math.max(0,enemy.hp-damage)
@@ -522,7 +549,7 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
         light.count=0
       }
       onSound(enemy.boss?'bossKill':'kill')
-      onKill(enemy)
+      onKill(enemy,attacker)
     } else {
       burst(point,5,.068,enemy.cfg.color)
       const leader=enemy.boss||enemy.elite
@@ -730,7 +757,13 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
 
   function salvo(e) {
     e.nextShot=.24
-    if(e.attack==='spiral') {
+    const special=e.cfg.signature
+    if(special?.beats){
+      const {speed,damage,angles}=special.beats[special.beats.length-e.volley]
+      for(const angle of angles)fire(e,angle,speed,damage)
+      e.nextShot=special.interval
+      e.recoil=1
+    }else if(e.attack==='spiral') {
       for(let i=0;i<16;i++) fire(e,(i+e.volley*.36)*TAU/16,8.5,10)
     }else if(e.attack==='vortex'){
       for(let i=0;i<8;i++)fire(e,(i+(e.volley===1?.5:0))*TAU/8,9,7)
@@ -770,8 +803,9 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
       onSound('melee')
       return
     }
-    if(volleys[e.attack]){
-      e.volley=volleys[e.attack]
+    const count=e.cfg.signature?.beats?.length??volleys[e.attack]
+    if(count){
+      e.volley=count
       salvo(e)
       return
     }
@@ -799,7 +833,8 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     // Queue overlapping artillery, laser and charge warnings. This never
     // holds up a boss, an elite, or a close-range claw attack.
     const slash=attack==='dash'&&!e.boss&&dist<1.9
-    if(!slash&&windup[attack]>=.8){
+    const special=e.cfg.signature
+    if(!slash&&(special?.windup??windup[attack])>=.8){
       if(!e.boss&&!e.elite&&time<nextWarning)return
       nextWarning=time+.55
     }
@@ -808,11 +843,16 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     else e.pattern++
     e.attack=slash?'slash':attack
     if(e.boss&&dist<3.6&&e.pattern%2===0&&!counter)e.attack='slam'
-    e.duration = windup[e.attack] || (e.boss ? .66 : .42)
+    e.duration = special?.windup??windup[e.attack]??(e.boss ? .66 : .42)
     e.charge=e.duration
     e.target.copy(player)
     e.target.y-=.22
-    if(e.attack==='dash'){
+    if(special?.zones){
+      const dx=(player.x-e.position.x)/dist,dz=(player.z-e.position.z)/dist
+      for(const [right,ahead,radius,type] of special.zones){
+        zone(e,player.x+right*dz+ahead*dx,player.z-right*dx+ahead*dz,radius,type)
+      }
+    }else if(e.attack==='dash'){
       const r=e.boss?1.15:.57
       tmp.copy(player).sub(e.position).setY(0).normalize()
       e.target.copy(e.position)
@@ -902,8 +942,17 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     const size=(body==='seraph' ? 1.48 : .65)*(1+charge*1.55*glow)
     glint.scale.set(size,size*.64,1)
     glint.material.opacity=(.67+.11*idle+charge*.27)*glow
-    if (e.flash>0) e.material.emissive.setScalar(e.flash*6)
-    else e.material.emissive.setHex(e.cfg.color).multiplyScalar(.015+charge*.37*glow)
+    const tint=e.material.emissive
+    if (e.flash>0) tint.setScalar(e.flash*6)
+    else {
+      tint.setHex(e.cfg.color).multiplyScalar(.015+charge*.37*glow)
+      if(e.chill>0){
+        // Pulse while chilled, then melt away over the final quarter second.
+        const frost=Math.min(1,e.chill*4)*(.33+.06*Math.sin(elapsed*8))
+        tint.g+=frost*.61
+        tint.b+=frost
+      }
+    }
   }
 
   // Only pose the boss during its introduction. The simulation clock, first
@@ -961,7 +1010,15 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     e.model.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*Math.min(1,dt*12)
   }
 
+  function nudge(e,dx,dz){
+    e.position.x+=dx
+    e.position.z+=dz
+    resolveWalls(e.position,walls,bounds,e.boss?1.15:.57)
+  }
+
   function updateUnit(e,dt,player) {
+    const pace=e.chill>0?.5:1
+    if(e.chill>0)e.chill=Math.max(0,e.chill-dt)
     const p=e.position
     const dx=player.x-p.x, dz=player.z-p.z
     const dist=Math.hypot(dx,dz)||.001
@@ -977,10 +1034,9 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     }
     const visible=!blocked(walls,muzzle,player,.065)
     const min=e.boss?1.98:1.04
-    const radius=e.boss?1.14:.56
     e.timer-=dt*(e.boosted?1.35:1)
     if(e.dash){
-      dash(e,player,dt)
+      dash(e,player,dt*pace)
       animate(e,dt,9,dist)
       return
     }
@@ -1041,11 +1097,9 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
       vx-=dx*push/dist
       vz-=dz*push/dist
     }
-    p.x+=vx*dt
-    p.z+=vz*dt
-    resolveWalls(p,walls,bounds,radius+.01)
+    nudge(e,vx*dt*pace,vz*dt*pace)
     face(e,dx,dz,dt)
-    animate(e,dt,Math.hypot(vx,vz),dist)
+    animate(e,dt,Math.hypot(vx,vz)*pace,dist)
   }
 
   function update(dt,player,footHeight=0,others=[],alive=true) {
@@ -1087,17 +1141,19 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     targetPlayer=null
     if (!disposed) effects(dt,player)
   }
-  function syncRoster(next,ids){
-    if(!Number.isInteger(next)||next<opening||next>plan.length||ids.some((id,i)=>
+  function syncRoster(next,ids,limit=plan.length,enabled=false){
+    if(!Number.isInteger(limit)||limit>plan.length||!Number.isInteger(next)||next<opening||next>limit||ids.some((id,i)=>
       !Number.isInteger(id)||id<0||id>=next||i>0&&id<=ids[i-1]))return false
-    if(serial!==next){
+    const changed=selectRoster(enabled)
+    if(changed||serial!==next||limit!==total){
+      total=limit
       serial=next
-      queue.splice(0,queue.length,...plan.slice(serial))
+      queue.splice(0,queue.length,...plan.slice(serial,total))
     }
-    if(list.length===ids.length&&list.every((e,i)=>e.id===ids[i]))return true
+    if(!changed&&list.length===ids.length&&list.every((e,i)=>e.id===ids[i]))return true
     for(let i=list.length-1;i>=0;i--){
       const e=list[i]
-      if(ids.includes(e.id))continue
+      if(ids.includes(e.id)&&e.kind===plan[e.id].kind)continue
       root.remove(e.model,e.shadow)
       list.splice(i,1)
     }
@@ -1141,7 +1197,7 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
   const savedFields=['stride','flash','recoil','timer','charge','pattern','attack','sidestep',
     'evadeAt','flank','counter','dash','volley','nextShot','guardUntil','duration','boosted']
   function snapshot(){
-    return {time,immunity,nextWarning,wave,nextWave,serial,quiet,feet,
+    return {time,immunity,nextWarning,wave,nextWave,serial,total,quiet,feet,expanded,
       player:lastPlayer?.toArray()??null,velocity:playerVelocity.toArray(),
       units:list.map(e=>({
         id:e.id,position:e.position.toArray(),yaw:e.model.rotation.y,target:e.target.toArray(),
@@ -1152,7 +1208,7 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
       zones:saveZones(n=>n)}
   }
   function restore(data){
-    if(!syncRoster(data.serial,data.units.map(e=>e.id)))throw Error('Nieprawidłowy skład fali')
+    if(!syncRoster(data.serial,data.units.map(e=>e.id),data.total,data.expanded))throw Error('Nieprawidłowy skład fali')
     ;({time,immunity,nextWarning,wave,nextWave,quiet,feet}=data)
     lastPlayer=data.player?new V3().fromArray(data.player):null
     playerVelocity.fromArray(data.velocity)
@@ -1179,10 +1235,13 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
   // boundary, keeping full precision for the host simulation and disk.
   const compact=n=>Math.round(n*100)/100
   function frame(){
-    return {time:compact(time),serial,
+    return {time:compact(time),serial,total,expanded,
       units:list.map(e=>{
+        // Bit zero indicates nearby support. The remaining bits hold frost
+        // duration in 50 ms steps without extending every unit record.
+        const status=Number(!!e.boosted)|(Math.round((e.chill||0)*20)<<1)
         const row=[e.id,compact(e.position.x),compact(e.position.z),compact(e.model.rotation.y),
-          Math.ceil(e.hp),e.maxHp,compact(e.flash),compact(e.recoil),Number(!!e.boosted)]
+          Math.ceil(e.hp),e.maxHp,compact(e.flash),compact(e.recoil),status]
         if(e.charge||e.dash||e.volley)row.push(e.attack,compact(e.charge),e.duration,compact(e.dash),e.volley,
           compact(e.target.x),compact(e.target.y),compact(e.target.z))
         return row
@@ -1196,19 +1255,20 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     if(disposed||!Array.isArray(data?.units)||!Array.isArray(data.rounds)||!Array.isArray(data.zones)||
       !Number.isFinite(data.time)||data.units.length>plan.length||data.rounds.length>150||data.zones.length>100||
       !data.units.every(row=>Array.isArray(row)&&row.length>=9)||!data.zones.every(Array.isArray)||
-      !data.rounds.every(Array.isArray)||!syncRoster(data.serial,data.units.map(row=>row[0])))return
+      !data.rounds.every(Array.isArray)||!syncRoster(data.serial,data.units.map(row=>row[0]),data.total,data.expanded))return
     dt=clamp(dt,.001,.2)
     time=data.time
     light.count=0
     list.forEach((e,i)=>{
-      const [,x,z,yaw,hp,maxHp,flash,recoil,boosted,attack='',charge=0,duration=1,dash=0,volley=0,
+      const [,x,z,yaw,hp,maxHp,flash,recoil,status,attack='',charge=0,duration=1,dash=0,volley=0,
         tx=0,ty=0,tz=0]=data.units[i]
       const speed=Math.min(9,Math.hypot(e.position.x-x,e.position.z-z)/dt)
       e.position.x=x
       e.position.z=z
       e.model.rotation.y=yaw
       e.target.set(tx,ty,tz)
-      Object.assign(e,{hp,maxHp,flash:flash+dt,recoil:recoil+dt*4.4,boosted:!!boosted,attack,charge,duration,dash,volley})
+      Object.assign(e,{hp,maxHp,flash:flash+dt,recoil:recoil+dt*4.4,boosted:!!(status&1),chill:(status>>1)/20,
+        attack,charge,duration,dash,volley})
       animate(e,dt,speed,10)
       if(charge>0)drawAim(e)
     })
@@ -1239,6 +1299,6 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     resources.clear()
     geometry.clear()
   }
-  return {list, setPlayers, get remaining(){return list.length+queue.length}, update, previewBoss, shoot, melee, threat,
+  return {list, setPlayers, get remaining(){return list.length+queue.length}, update, previewBoss, shoot, injure, nudge, melee, threat,
     snapshot,restore,frame,applyFrame,dispose}
 }

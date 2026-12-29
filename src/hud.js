@@ -1,4 +1,4 @@
-import {terrain,radar} from './radar.js'
+import {terrain,radar,paintKey} from './radar.js'
 import {displayThreat} from './enemyWarning.js'
 import {SLIDE_RECOVERY} from './motion.js'
 import {spreadCone} from './accuracy.js'
@@ -79,7 +79,7 @@ export function pulse(kill,crit){
   m.classList.toggle('burst',kill||crit)
   m.animate([{opacity:1,transform:'rotate(45deg) scale(1.55)'},{opacity:1,transform:'rotate(45deg) scale(.9)',offset:.38},{opacity:0,transform:'rotate(45deg) scale(1.13)'}],{duration:kill?290:185})
 }
-export function stageIntro(g){
+export function prepareStage(g){
   for(const el of $('status').querySelectorAll('.healed'))el.remove()
   $('messages').replaceChildren()
   for(const {node} of floats)node.remove()
@@ -88,10 +88,16 @@ export function stageIntro(g){
   text('stage',String(stage).padStart(2,'0'))
   $('stageLine').setAttribute('aria-label','Poziom gry '+stage+' · '+g.arena.name)
   terrain(g.arena)
+  paintKey($('radarKey'),g.arena)
   for(const a of $('gain').getAnimations())a.cancel()
-  const intro=$('intro')
-  for(const a of intro.getAnimations())a.cancel()
+  for(const a of $('intro').getAnimations())a.cancel()
+  $('intro').replaceChildren()
+  $('hud').style.opacity=1
+}
+export function stageIntro(g){
+  const stage=g.run.stage
   if(startsChapter(stage)||g.boss?.boss)return
+  const intro=$('intro')
   intro.innerHTML='<b>Poziom '+stage+'</b>'+(g.boss?.cfg.hint||tactics[g.boss?.kind]||'Wyeliminuj wrogów')
   intro.animate([{opacity:0,transform:'translate(-50%,10px)'},{opacity:1,offset:.12},{opacity:1,offset:.68},{opacity:0,transform:'translate(-50%,-6px)'}],g.boss?2600:1500)
 }
@@ -170,13 +176,21 @@ export function display(g,input){
   }else if(!input.touch&&r.stage===1&&g.time<6&&!r.kills&&!g.moving&&!g.aim&&!g.slash){
     hint=g.time<3?'WASD   Ruch     LPM   Strzał     PPM   Celuj':'Spacja   Skok     X   Kucnij     C   Wślizg     V   Nóż     R   Przeładuj'
   }
-  if(g.coop?.guest&&g.clear){
-    $('use').hidden=true
-    hint=g.drop?'Gospodarz wybiera nagrodę':'Gospodarz prowadzi do portalu'
+  if(g.coop&&g.clear&&!g.choosingSoon&&!chest){
+    if(g.coop.guest){
+      $('use').hidden=!g.drop||!g.nearExit
+      hint=g.drop?'[E] Pomiń swoją skrzynię':'Gospodarz prowadzi do portalu'
+    }else if(g.coop.choosing){
+      hint='Wybierają nagrody • '+g.coop.choosing
+    }
   }
   text('prompt',hint)
   displayThreat(g)
-  radar(g)
+  const meds=radar(g)
+  text('medCount',meds)
+  const key=$('radarKey'),goal=g.clear?(g.drop?'chest':'portal'):'terrain'
+  if(key.dataset.goal!==goal)key.dataset.goal=goal
+  key.classList.toggle('available',meds>0)
   if(floats.size){
     g.camera.updateMatrixWorld()
     for(const {node,p} of floats){

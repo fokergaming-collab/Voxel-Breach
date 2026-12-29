@@ -9,8 +9,8 @@ try{
   await mkdir('test-results',{recursive:true})
   const page=await browser.newPage()
   const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
+  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}})
   await page.route('**/src/main.js*',route=>route.fulfill({contentType:'text/javascript',body:''}))
   await page.route('**/src/weapons.js*',async route=>{
     const response=await route.fetch()
@@ -98,7 +98,7 @@ try{
       document.getElementById('gun').getAnimations().forEach(a=>a.finish())
     }
   })
-  for(const [id,rank] of [['pistol',0],['echo',2],['harpoon',3],['thunder',0],['nova',3],['samum',0],['mantis',0],['anvil',0],['frost',1],['shuriken',0],['eclipse',3]]){
+  for(const [id,rank] of [['pistol',0],['echo',2],['harpoon',3],['thunder',0],['nova',3],['samum',0],['mantis',0],['anvil',0],['frost',1],['shuriken',0],['eclipse',3],['tesla',0],['mortar',1],['saw',2],['vortex',3]]){
     await page.evaluate(([id,rank])=>equip(id,rank),[id,rank])
     await page.screenshot({path:'test-results/weapon-'+id+'.jpg',quality:94})
     await page.mouse.down({button:'right'})
