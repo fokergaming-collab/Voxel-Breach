@@ -133,7 +133,10 @@ export function radar(g){
   }
   for(const e of g.enemies.list){
     const {x,z}=e.position
-    if(e.elite||e.boss)special(c,x,z,e.elite,g.time)
+    if(e.cfg.standard){
+      disc(c,x,z,(2.75+.3*Math.sin(g.time*5))*marker,'#ffb835','#391527',.5*marker)
+      disc(c,x,z,1.35*marker,'#33162c')
+    }else if(e.elite||e.boss)special(c,x,z,e.elite,g.time)
     else{
       disc(c,x,z,1.32*marker,'#ff3e42','#360f25',.6*marker)
       disc(c,x-.17*marker,z-.28*marker,.65*marker,'#ff9585')

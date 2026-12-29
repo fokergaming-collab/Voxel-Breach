@@ -32,16 +32,24 @@ function crosses(o, [x, z], [endX, endZ], margin) {
 
 export function arenaLayout(random, stage) {
   const wide = isBossLevel(stage) || isEliteLevel(stage)
-  const spawn = { x: 0, z: Z - 6 }, exit = { x: 0, z: 4 - Z }, chest = { x: 0, z: 12 - Z }
+  const flip = random() < .5 ? -1 : 1
+  // Every group of four ordinary arenas visits four different centres.
+  // The run seed also controls the width, direction, side streets and exit.
+  const plan = wide ? 0 : (stage % 5 - 1 + chapterIndex(stage) + Math.floor(stage/5)) % 4
+  const district = wide ? (isBossLevel(stage) ? 'forum' : 'ring')
+    : ['ring', 'cross', 'arcade', 'diagonal'][plan]
+  const target = wide || stage===1 ? 0 : flip * (10 + random()*10)
+  const spawn = { x: 0, z: Z - 6 }, exit = { x: target, z: 4 - Z }, chest = { x: target, z: 12 - Z }
   const enemySpawns = [{ x: 0, z: wide ? 0 : 13 }]
   const landmark = { x: random() * 4 - 2, z: wide ? -7.6 : random() * 6 - 4,
     w: 6.4 + random() * 2.8, d: wide ? 3.8 : 4.2 + random() * 1.4, h: 5.85 }
-  const obstacles = [landmark], roads = [], gates = []
+  const obstacles = [], roads = [], gates = []
   const clearance = wide ? 3.4 : 2.8
   const keepClear = [
     { x: 0, z: -23, w: 8, d: 26 },
     { x: 0, z: 21, w: 8, d: 30 },
     { x: 0, z: 3, w: wide ? 18 : 10, d: wide ? 16 : 9 },
+    { x: target, z: -27, w: 9, d: 18 },
   ]
   function place(candidate) {
     const { x, z, w, d } = candidate
@@ -56,28 +64,58 @@ export function arenaLayout(random, stage) {
     return true
   }
 
-  // The main boulevard splits around the landmark. Players can cross under
-  // the two district gates, then flank along a ring, a pair of opposed hooks
-  // or a U-shaped avenue. The open boss grounds always have a full circuit.
-  const plan = wide ? 0 : (stage + chapterIndex(stage)) % 4
-  const flip = random() < .5 ? -1 : 1
-  const { x, z, w, d } = landmark
+  const lane = (width,...points) => roads.push({width,points})
+  const tower = (x,z,w,d,h=5.85) => obstacles.push({x,z,w,d,h})
+  // The last junction fans out to a different portal courtyard each run.
+  const junction = [0,-15]
+  lane(4.6,junction,[target,-23],[target,-Z])
+  if(district==='ring'){
+    obstacles.push(landmark)
+    const { x, z, w, d } = landmark
+    for (const side of [-1,1]){
+      const u=x+side*(w/2+4)
+      lane(4.6,[0,Z],[0,z+d/2+10],[u,z+d/2+3.3],[u,z],[u,z-d/2-3.3],junction)
+    }
+  }else if(district==='diagonal'){
+    // Alternate banks of cover leave a traversable S-bend between them.
+    for(const side of [-1,1]){
+      tower(side*flip*5,side*6,9,4+random(),side<0?5.85:3.12)
+    }
+    lane(4.3,[0,Z],[0,16],[-flip*5,11],[-flip*5,3],[flip*5,-3],[flip*5,-11],junction)
+  }else{
+    lane(district==='forum'?7:5,[0,Z],junction)
+    for(const side of [-1,1]){
+      if(district==='cross'){
+        for(const k of [-1,1])tower(side*7.5,k*6,5+random(),4.4,k*side===flip?5.85:3.12)
+      }else if(district==='arcade'){
+        tower(side*(6+random()),0,4.2,12+random()*3)
+      }else{
+        tower(side*12.2,-7,5.4,6.1)
+      }
+    }
+  }
+  const flankPlan = wide ? 0 : Math.floor(random()*4)
   for (const side of [-1, 1]) {
-    const u = x + side * (w / 2 + 4)
-    const north = z - d / 2, south = z + d / 2
-    roads.push({ width: 4.6, points: [[0,Z], [0,south+10], [u,south+3.3], [u,z],
-      [u,north-3.3], [0,north-10], [0,-Z]] })
-    const offset = wide ? 0 : side * flip * [0, 3.5, 6, 2][plan]
-    const gate = { x: side * (17.5 + random() * 2.5), z: offset }
+    const offset = wide ? 0 : side * flip * [0, 3.5, 6, 2][flankPlan]
+    const gate = { x: side * ((district==='forum'?20.5:17.5) + random() * 2.5), z: offset }
     gates.push(gate)
     for (const k of [-1, 1]) {
       obstacles.push({ x: gate.x, z: gate.z + k * 5.6, w: 3.3, d: 3.3, h: 3.12, kind: 'pillar' })
     }
-    roads.push({ width: 3.65, points: [[u,z], [side*13,offset], [side*X,offset]] })
+    const endGate = [side*X,offset]
+    if(district==='ring'){
+      const u=landmark.x+side*(landmark.w/2+4)
+      lane(3.65,[u,landmark.z],[side*13,offset],endGate)
+    }else if(district==='arcade'){
+      lane(3.6,[0,12],[side*12,12],[side*12,offset],[side*12,-12],junction)
+      lane(3.6,[side*12,offset],endGate)
+    }else{
+      lane(3.6,[0,0],[side*12,0],[side*15,offset],endGate)
+    }
     for (const k of [-1, 1]) {
-      if ((plan === 1 && side*k !== flip) || (plan === 2 && k !== flip) || (plan === 3 && side !== flip)) continue
-      const end = k * (24 + random() * 4), flank = side * (25 + random() * 2.2)
-      roads.push({ width: 3.15, points: [[0,end], [flank*.69,end], [flank,end-k*6], [flank,offset]] })
+      if ((flankPlan === 1 && side*k !== flip) || (flankPlan === 2 && k !== flip) || (flankPlan === 3 && side !== flip)) continue
+      const end = k * (24 + random() * 4), flank = side * (27.5 + random()*1.5)
+      lane(3.15,[k<0?target:0,end],[flank*.69,end],[flank,end-k*6],[flank,offset])
     }
   }
 
@@ -110,13 +148,13 @@ export function arenaLayout(random, stage) {
   for (let i = 0; i < 1600 && enemySpawns.length < 32; i++) {
     const p = { x: (random() * 2 - 1) * (X - 2), z: random() * (2 * Z - 17) - Z + 4 }
     if (Math.hypot(p.x, p.z - spawn.z) < 14 ||
-        Math.hypot(p.x, p.z - exit.z) < 4 || Math.hypot(p.x, p.z - chest.z) < 3 ||
+        Math.hypot(p.x-exit.x, p.z - exit.z) < 4 || Math.hypot(p.x-chest.x, p.z - chest.z) < 3 ||
         (Math.abs(p.x) < 2.4 && p.z > enemySpawns[0].z) ||
         (wide && Math.abs(p.x) < 9 && p.z > -5 && p.z < 11) ||
         obstacles.some(o => gap(o, { ...p, w: 0, d: 0 }) < 1.15) ||
         enemySpawns.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 4)) continue
     enemySpawns.push(p)
   }
-  return { spawn, exit, chest, enemySpawns, obstacles, mapDetails: { roads, trees: [], gates },
+  return { spawn, exit, chest, enemySpawns, obstacles, mapDetails: { roads, trees: [], gates, district },
     bounds: { minX: -X, maxX: X, minZ: -Z, maxZ: Z } }
 }

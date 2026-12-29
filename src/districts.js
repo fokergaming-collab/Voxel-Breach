@@ -11,7 +11,9 @@ function circle({ local, rod }, x, y, z, r, thickness, color, sides = 12) {
   for (let i = 0; i < sides; i++) rod(at(i), at(i+1), thickness, color)
 }
 
-function spiceCart({ box, local, profile, rod, quad, glow, variant }) {
+function spiceCart({ solid, box, local, profile, rod, quad, glow, variant }) {
+  solid(0,0,3.8,2.4,2.54)
+  solid(0,0,3.8,1.14,2.87)
   const cloth = variant ? 0xb93440 : 0x138490, ivory = 0xffe6b1
   box(0,.84,0,3.54,1.04,2.13,cedar)
   for (let i=0;i<4;i++) box(0,.54+i*.21,0,3.62,.175,2.22,0xae6a3d)
@@ -45,7 +47,10 @@ function spiceCart({ box, local, profile, rod, quad, glow, variant }) {
   }
 }
 
-function serpent({ box, local, profile, boulder, glow, variant }) {
+function serpent({ solid, box, local, profile, boulder, glow, variant }) {
+  solid(0,-.37,3.06,.74,3.86)
+  solid(0,-.27,2.46,.95,4.32)
+  solid(0,.57,1.94,1.26,4.15)
   const jade = variant ? 0x0d8872 : 0x2f7667
   box(0,1.17,0,3.68,2.19,2.26,0x415945)
   box(0,.21,0,3.8,.42,2.4,0x586752)
@@ -75,7 +80,8 @@ function serpent({ box, local, profile, boulder, glow, variant }) {
   }
 }
 
-function furnace({ box, local, rod, glow, profile, variant }) {
+function furnace({ solid, box, local, rod, glow, profile, variant }) {
+  solid(0,0,1.87,1.87,3.49)
   const steel = 0x43354b, heat = variant ? 0xff8238 : 0xffbc39
   box(0,1.11,0,3.76,2.22,2.32,steel)
   box(0,.22,0,3.8,.44,2.4,0x604854)
@@ -90,6 +96,7 @@ function furnace({ box, local, rod, glow, profile, variant }) {
       rod(local(pipe,2.78,t*1.14),local(pipe,2.78,0),.14,brass)
     }
     const height=s===1?2.16:1.55
+    solid(s*1.38,0,.86,.86,2.31+height)
     profile(local(s*1.38,2.31,0),[[0,.4],[height-.45,.34,steel],[height-.26,.4,heat],
       [height,.43,steel],[height,.3,brass],[height-.24,.26,ink],[height-.24,0,heat]],8)
   }
@@ -98,7 +105,9 @@ function furnace({ box, local, rod, glow, profile, variant }) {
   glow(local(0,3.66,0),0xff742a,4.3)
 }
 
-function winch({ box, local, rod, glow, variant }) {
+function winch({ solid, box, local, rod, glow, variant }) {
+  solid(0,0,2.86,1.75,2.98)
+  for (const s of signs) solid(s*1.63,0,.54,2.21,2.79)
   const paint = variant ? 0xf3a133 : 0xe05b39
   box(0,.72,0,3.8,1.44,2.4,steel)
   box(0,.91,0,3.73,.46,2.42,paint)
@@ -115,7 +124,8 @@ function winch({ box, local, rod, glow, variant }) {
   }
 }
 
-function snowcat({ box, local, rod, glow, variant }) {
+function snowcat({ solid, box, local, rod, glow, variant }) {
+  solid(0,0,3.78,2.38,2.515)
   const paint = variant ? 0xcf3a32 : 0xe5802f
   box(0,.47,0,3.78,.87,2.38,ink)
   box(0,1.21,0,3.8,.66,2.4,paint)
@@ -141,7 +151,10 @@ function snowcat({ box, local, rod, glow, variant }) {
   }
 }
 
-function shrineDrum({ box, local, rod, glow, variant }) {
+function shrineDrum({ solid, box, local, rod, glow, variant }) {
+  solid(0,0,2.6,2.21,3.8)
+  solid(0,0,1.8,2.21,4.3)
+  for (const s of signs) solid(s*1.57,0,.31,2.35,3.2)
   const color = variant ? 0xcd4538 : 0x2a545d
   box(0,.91,0,3.75,1.78,2.37,cedar)
   box(0,1.67,0,3.8,.22,2.4,color)
@@ -191,7 +204,11 @@ function vending({ box, local, glow, variant }) {
   }
 }
 
-function jackal({ box, local, quad, glow, variant }) {
+function jackal({ solid, box, local, quad, glow, variant }) {
+  solid(0,0,2.22,1.87,2.93)
+  solid(0,-.13,1.41,1.52,4.35)
+  solid(0,.79,.69,.82,3.92)
+  for (const s of signs) solid(s*.58,-.26,.42,.52,5.62)
   const color = variant ? 0x205261 : 0x29354a
   box(0,1.13,0,3.76,2.26,2.35,0xcc9553)
   box(0,.23,0,3.8,.46,2.4,color)
@@ -220,7 +237,9 @@ function jackal({ box, local, quad, glow, variant }) {
   }
 }
 
-function bloom({ box, local, rod, boulder, quad, glow, variant }) {
+function bloom({ solid, box, local, rod, boulder, quad, glow, variant }) {
+  solid(0,0,1.77,1.77,4.37)
+  for (const s of signs) solid(s*1.12,0,1.56,1.71,3.45)
   const petal = variant ? 0xd063b4 : 0x787ae1, heart = variant ? 0xffd494 : 0x7dffb1
   box(0,1.13,0,3.72,2.26,2.36,0x23475a)
   box(0,2.2,0,3.78,.21,2.4,0x247369)
@@ -245,7 +264,9 @@ function bloom({ box, local, rod, boulder, quad, glow, variant }) {
   }
 }
 
-function soulBlade({ box, local, glow, variant }) {
+function soulBlade({ solid, box, local, glow, variant }) {
+  solid(0,0,2.98,.49,4.555)
+  solid(0,0,.48,.32,5.795)
   const energy=variant ? 0xff60d1 : 0x996efa
   box(0,1.14,0,3.72,2.28,2.34,0x42364d)
   box(0,.24,0,3.8,.48,2.4,ink)
@@ -423,9 +444,21 @@ export function dressDistrict(p, tools) {
   for (const o of obstacles) {
     if (o.kind !== 'prop') continue
     const frame = wall(o.x,o.z,o.z < 0 ? Math.PI : 0)
-    props[p.theme]({ ...tools, ...frame, variant: o.x > 0 })
+    // Only the upper silhouettes need separate boxes. They sit on the
+    // existing footprint, so the surrounding streets stay unobstructed.
+    function solid(u,v,w,d,h) {
+      const {x,z} = frame.local(u,0,v)
+      tools.upperCover.push({x,z,w,d,h})
+    }
+    props[p.theme]({ ...tools, ...frame, solid, variant: o.x > 0 })
   }
   for (const {x,z} of mapDetails.gates) {
+    // Keep the walkable ledge around each pier and the lane below the lintel.
+    for (const sign of signs) {
+      const center = z + sign*5.6
+      tools.upperCover.push({x,z:center,w:1.4,d:1.4,h:3.54},
+        {x,z:center,w:.87,d:.87,h:6.82})
+    }
     crossing(p,{ ...tools, ...wall(x,z,-Math.sign(x)*Math.PI/2) })
   }
 }

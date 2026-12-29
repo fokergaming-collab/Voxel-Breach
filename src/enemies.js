@@ -20,6 +20,25 @@ const chassis = {
   walker:  {height:2.45, aim:1.58, radius:.55},
   seraph:  {height:4.6, aim:2.35, radius:1.42, fly:1.08},
 }
+// Each standard bearer keeps its own silhouette and area denial pattern.
+const standards = [
+  ['fanLamp','Latarnia wezyra',0x97331c,0xffcf46,'mortar'],
+  ['sunBloom','Kwiat jadeitu',0x087544,0xc0ff29,'acid'],
+  ['caldera','Serce kaldery',0x762619,0xff8a15,'fissure'],
+  ['manta','Płaszczka sztormu',0x105489,0x26fff7,'hedge'],
+  ['snowStar','Gwiazda zamieci',0x2965ae,0xa0faff,'rain'],
+  ['paperCrane','Żuraw sakury',0xae1648,0xff98ae,'hedge'],
+  ['uplink','Przekaźnik',0x8529cf,0xff4adc,'fissure'],
+  ['scarab','Skarabeusz słońca',0x136b67,0xffbb27,'rain'],
+  ['bellCap','Muchomor bojowy',0x9a3579,0xc3ff5a,'acid'],
+  ['rift','Szczelina pustki',0x472167,0xe15cff,'rain'],
+]
+function standard(chapter){
+  const [kind,name,shell,color,attack]=standards[chapter]
+  return {kind,name,shell,color,body:'idol',standard:true,hp:145,xp:36,speed:3.1,
+    range:16,moves:[attack,'mortar']}
+}
+
 const bosses = [
   {kind:'sultan', name:'Sułtan Mosiądzu', body:'machine', scale:2.04, hp:1360, speed:2.8, range:9,
     shell:0xbb5c12, color:0xffc937, moves:['barrage','mortar','bolt'],counter:'rain'},
@@ -172,7 +191,7 @@ function glowTexture() {
   return tex
 }
 
-export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>{}, onSound=()=>{}} = {}) {
+export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, onDamage=()=>{}, onKill=()=>{}, onSound=()=>{}} = {}) {
   const list = [], rounds = [], debris = [], geometry = new Map(), resources = new Set()
   const root = new THREE.Group()
   root.name = 'Przeciwnicy'
@@ -187,7 +206,7 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
   const marker = (color,opacity) => keep(new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false}))
   const danger=marker(0xff3519,.94), countdown=marker(0xffdc5d,.92), fill=marker(0xff340f,.23)
   const poison=marker(0x84ff12,.62)
-  const walls = arena.obstacles.map(({x,z,w,d,h}) => ({
+  const walls = arena.obstacles.concat(arena.upperCover??[]).map(({x,z,w,d,h}) => ({
     minX:x-w/2, maxX:x+w/2, minZ:z-d/2, maxZ:z+d/2, h,
   }))
   const { bounds } = arena
@@ -222,9 +241,14 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
     position.set(spawn.x, cfg.fly||0, spawn.z)
     model.rotation.y = Math.atan2(arena.spawn.x-spawn.x,arena.spawn.z-spawn.z)
     root.add(model,shadow)
-    const hp = Math.round(cfg.hp*(boss ? 1 : 1+Math.max(0,stage-3)*.0135))
+    const base=1+Math.max(0,stage-3)*.0135
+    const faction=factions[chapter]
+    const veteran=cfg.standard?1.32:config===faction.guardian?2:
+      faction.special.includes(config)?1.35:1
+    const growth=1+Math.min(1.2,(stage-1)*.066)+Math.max(0,stage-3)*.021
+    const hp=Math.round(cfg.hp*(boss?1:elite?base:growth*veteran))
     list.push({
-      kind, name:cfg.name, boss, elite, xp:cfg.xp, hp, maxHp:hp, radius:cfg.radius,
+      kind, name:cfg.name, boss, elite, xp:timed&&stage>1&&!elite&&!boss?Math.round(cfg.xp*.65):cfg.xp, hp, maxHp:hp, radius:cfg.radius,
       height:cfg.height, aimHeight:cfg.aim, position, model, rig, cfg, shadow, material, glint,
       phase:index*2.39, stride:0, speed:cfg.speed*(1+difficulty*.2), flash:0, recoil:0,
       timer: boss||elite ? .65 : 1.15+(index%5)*.51, charge:0, pattern:0, attack:'', target:new V3(),
@@ -233,7 +257,48 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
     })
   }
 
-  encounter(stage,arena.enemySpawns.length).forEach((cfg,i)=>createUnit(cfg,arena.enemySpawns[i],i))
+  const spots=arena.enemySpawns
+  const roster=encounter(stage,spots.length)
+  const chapter=chapterIndex(stage)
+  const bossArena=isBossLevel(stage)
+  const opening=timed?Math.min(roster.length,3+Math.floor(chapter/3)):roster.length
+  const queue=roster.slice(opening)
+  if(timed&&stage>1){
+    const {front,special}=factions[chapter]
+    const extra=bossArena?2:4+Math.floor(chapter*.8)
+    for(let i=0;i<extra;i++){
+      queue.push(i%4===3&&stage>=7?special[(stage+i)%2]:front[(stage+i)%3])
+    }
+    queue.splice(Math.floor(queue.length/2),0,standard(chapter))
+  }
+  roster.slice(0,opening).forEach((cfg,i)=>createUnit(cfg,spots[i],i))
+  const waves=queue.length?(stage===1||bossArena?2:3):1
+  let wave=1, nextWave=7, serial=opening, quiet=0
+  function reinforce(dt,player){
+    if(!queue.length)return
+    quiet=list.length?0:quiet+dt
+    if(quiet<1.15&&(time<nextWave||list.length>4))return
+    const final=wave+1===waves
+    // Later squads guard the approach to the chest. Avoid spawning on a
+    // player who has already crossed the arena, or inside a moving unit.
+    const options=spots.filter(p=>Math.hypot(p.x-player.x,p.z-player.z)>10&&
+      list.every(e=>Math.hypot(p.x-e.position.x,p.z-e.position.z)>3))
+    const score=p=>Math.abs(Math.hypot(p.x-player.x,p.z-player.z)-17)+
+      (final?Math.hypot(p.x-arena.exit.x,p.z-arena.exit.z)*1.25:0)
+    options.sort((a,b)=>score(a)-score(b))
+    const amount=Math.min(options.length,final?queue.length:Math.floor(queue.length/2))
+    if(!amount)return
+    const group=queue.splice(0,amount)
+    group.forEach((cfg,i)=>{
+      createUnit(cfg,options[i],serial++)
+      // The rear guard holds the exit until approached, hit, or flanked.
+      if(final&&stage>1&&i<3)list.at(-1).guardUntil=time+12
+    })
+    wave=Math.min(waves,wave+1)
+    nextWave=time+9
+    quiet=0
+    onWave(wave,waves,group.find(e=>e.standard)?.name)
+  }
 
   // Trails, bright projectile cores and flying block fragments share two draws.
   const instance = new THREE.Object3D()
@@ -857,10 +922,18 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
     const dist=Math.hypot(dx,dz)||.001
     muzzle.copy(p)
     muzzle.y+=e.aimHeight
+    if(e.guardUntil){
+      if(time<e.guardUntil&&dist>26&&e.hp===e.maxHp){
+        face(e,dx,dz,dt)
+        animate(e,dt,0,dist)
+        return
+      }
+      e.guardUntil=0
+    }
     const visible=!blocked(walls,muzzle,player,.065)
     const min=e.boss?1.98:1.04
     const radius=e.boss?1.14:.56
-    e.timer-=dt
+    e.timer-=dt*(e.boosted?1.35:1)
     if(e.dash){
       dash(e,player,dt)
       animate(e,dt,9,dist)
@@ -882,7 +955,7 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
       if (!visible || dist>Math.min(e.cfg.range*1.25,range-.18)) {
         const target=(e.boss?bossPaths:paths)(p,player)
         const tx=target.x-p.x, tz=target.z-p.z
-        const speed=Math.min(e.speed,Math.hypot(tx,tz)/dt)
+        const speed=Math.min(e.speed*(e.boosted?1.32:1),Math.hypot(tx,tz)/dt)
         const factor=speed/(Math.hypot(tx,tz)||1)
         vx=tx*factor
         vz=tz*factor
@@ -940,17 +1013,23 @@ export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>
     lastPlayer.copy(player)
     time+=dt
     immunity=Math.max(0,immunity-dt)
-    for (const e of list) updateUnit(e,dt,player)
+    reinforce(dt,player)
+    const banner=list.find(e=>e.cfg.standard)
+    for (const e of list){
+      e.boosted=!!banner&&e!==banner&&!e.elite&&!e.boss&&e.position.distanceToSquared(banner.position)<225
+      updateUnit(e,dt,player)
+    }
     if (!disposed) effects(dt,player)
   }
   function dispose() {
     if (disposed) return
     disposed=true
+    queue.length=0
     scene.remove(root)
     list.length=rounds.length=debris.length=zones.length=flashes.length=0
     for (const resource of resources) resource.dispose()
     resources.clear()
     geometry.clear()
   }
-  return {list, update, previewBoss, shoot, melee, threat, dispose}
+  return {list, get remaining(){return list.length+queue.length}, update, previewBoss, shoot, melee, threat, dispose}
 }

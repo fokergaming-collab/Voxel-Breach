@@ -36,6 +36,80 @@ function blocks(cube, pieces) {
   return g
 }
 
+// The pulsing, exposed core is the common weak point. Each pair of
+// appendages pivots around the centre of its own body.
+function standardRig(part,rig,{kind,shell:s,color:c}){
+  const body=[], fins=[]
+  const ivory=0xffefcf
+  let beat=.12
+  switch(kind){
+    case 'fanLamp':
+      body.push([s,0,.8,0,1.14,1.05,.78],[gold,0,1.36,0,1.34,.16,.96],
+        [gold,0,.23,0,1.24,.15,.93],[c,0,.05,0,.45,.27,.39],[gold,0,1.6,0,.52,.33,.46,.785])
+      for(let i=0;i<4;i++)fins.push([i%2?s:gold,.68+.13*i,.12*i,0,.19,.95-.1*i,.32,-.4])
+      break
+    case 'sunBloom':
+      body.push([s,0,.8,0,.85,.85,.66,.785])
+      for(let i=-2;i<=2;i++){
+        const a=i*.66
+        fins.push([s,.74*Math.cos(a),.74*Math.sin(a),0,.87,.34,.26,a],
+          [c,.98*Math.cos(a),.98*Math.sin(a),.13,.37,.11,.08,a])
+      }
+      break
+    case 'caldera':
+      for(let i=0;i<4;i++)body.push([i%2?iron:s,0,.22+i*.28,0,.74+i*.19,.27,.87])
+      for(let i=0;i<3;i++)fins.push([s,.51+i*.21,.48-i*.16,0,.19,.93,.52,-.22],
+        [c,.61+i*.21,1-i*.16,0,.17,.27,.34,-.22])
+      break
+    case 'manta':
+      body.push([s,0,.76,0,1.12,.54,1.3],[c,0,.67,-1.15,.11,.12,1.63,.0,.22])
+      for(let i=0;i<5;i++)fins.push([s,.6+i*.24,0,-i*.17,.26,.29,1.34-i*.19],
+        [c,.6+i*.24,.02,.66-i*.265,.26,.14,.08])
+      beat=.39
+      break
+    case 'snowStar':
+      body.push([s,0,.8,0,.96,.96,.78,.785])
+      for(const a of [-1.04,0,1.04])fins.push([ivory,.82*Math.cos(a),.82*Math.sin(a),0,1.05,.14,.16,a],
+        [c,1.05*Math.cos(a),1.05*Math.sin(a),0,.32,.32,.33,a+.785])
+      break
+    case 'paperCrane':
+      body.push([ivory,0,.72,0,.87,.81,.82,.785],[ivory,0,1.24,.12,.19,.85,.22,.0,.3],
+        [s,0,1.69,.27,.32,.23,.36],[gold,0,1.61,.62,.14,.12,.46])
+      for(let i=0;i<4;i++)fins.push([i===3?s:ivory,.58+i*.29,.17+i*.19,-i*.14,.38,.16,1.17-i*.22,.57])
+      beat=.34
+      break
+    case 'uplink':
+      body.push([black,0,.8,0,.96,.97,.74],[s,0,.8,0,1.12,.33,.84])
+      for(const k of sides)fins.push([c,.83,k*.68,0,.64,.12,.26],[s,1.1,k*.45,0,.14,.5,.26])
+      fins.push([c,.82,0,0,.12,.68,.14])
+      break
+    case 'scarab':
+      body.push([gold,0,.8,0,.91,1.43,.57],[c,0,1.63,0,.52,.52,.21,.785])
+      for(let i=0;i<5;i++)fins.push([i%2?s:gold,.83+i*.1,-.38+i*.2,0,.77+i*.19,.18,.27,.19])
+      break
+    case 'bellCap':
+      body.push([ivory,0,.67,0,.67,1.21,.67],[s,0,1.29,0,2.1,.36,1.21],
+        [s,0,1.57,0,1.39,.26,1],[ivory,0,1.73,0,.52,.12,.54])
+      for(let i=0;i<3;i++)fins.push([c,.47+i*.22,-.03+i*.1,0,.13,1.06-i*.2,.14],
+        [ivory,.47+i*.22,.52,.61,.12,.17,.08])
+      break
+    case 'rift':
+      body.push([black,0,.8,0,.96,.96,.76,.785])
+      for(let i=-3;i<=3;i++)fins.push([i%2?s:c,1.1-.06*i*i,i*.32,0,.24,.31,.25,-i*.32])
+      break
+  }
+  part('standard',body)
+  const wings=sides.map(side=>part('fin'+side,fins.map(([color,x,y,z,w,h,d,a=0])=>
+    [color,side*x,y,z,w,h,d,side*a]),0,.8,0))
+  rig.weak=part('core',[[black,0,0,0,.62,.62,.21,.785],[c,0,0,.13,.46,.46,.13,.785],
+    [white,0,0,.21,.21,.21,.07,.785]],0,.8,kind==='manta'?.71:.47)
+  rig.glowZ=.29
+  rig.pose=(idle,charge,recoil,t)=>{
+    wings.forEach((wing,i)=>wing.rotation.z=sides[i]*(beat*Math.sin(t)+charge*.26-recoil*.15))
+    rig.weak.scale.setScalar(1+charge*.19+idle*.04)
+  }
+}
+
 function droneRig(part, rig) {
   part('hull', [
     [black,0,.49,0,1.02,.52,.79],
@@ -466,7 +540,8 @@ export function buildRig(model, cfg, material, cube, geometry, keep) {
     rig.targets.push(mesh)
     return mesh
   }
-  if (body==='spirit'||body==='walker'||body==='bird') guardianRig(part,rig,cfg)
+  if(cfg.standard)standardRig(part,rig,cfg)
+  else if (body==='spirit'||body==='walker'||body==='bird') guardianRig(part,rig,cfg)
   else if (body==='drone') droneRig(part,rig)
   else if (body==='seraph') seraphRig(part,rig)
   else if (body==='crab') crabRig(part,rig,cfg)

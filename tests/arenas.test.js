@@ -9,6 +9,7 @@ test('all campaign arenas have clear lanes, boss space and reachable spawns', ()
   const random = () => MathUtils.seededRandom()
   MathUtils.seededRandom(18047)
   const plans = new Set()
+  const districts = new Set()
   for (let stage = 1; stage <= LAST_LEVEL; stage++) {
     const { bounds, spawn, exit, chest, enemySpawns, obstacles, mapDetails } = arenaLayout(random, stage)
     const wide = isBossLevel(stage) || isEliteLevel(stage)
@@ -19,6 +20,11 @@ test('all campaign arenas have clear lanes, boss space and reachable spawns', ()
     assert.equal(mapDetails.gates.length, 2)
     assert.equal(obstacles.filter(o => o.kind === 'pillar').length, 4)
     assert.ok(obstacles.filter(o => o.kind === 'prop').length >= 2)
+    if(stage%10===1) districts.clear()
+    districts.add(mapDetails.district)
+    if(stage%10===0) assert.equal(districts.size,5)
+    assert.equal(exit.x,chest.x)
+    if(!wide && stage>1) assert.ok(Math.abs(exit.x)>=10 && Math.abs(exit.x)<=20)
     plans.add(Math.abs(mapDetails.gates[0].z))
     for (const [index, o] of obstacles.entries()) {
       assert.ok(Math.abs(o.x) + o.w / 2 + clearance <= bounds.maxX)
@@ -32,7 +38,11 @@ test('all campaign arenas have clear lanes, boss space and reachable spawns', ()
       for (const p of [spawn, exit, chest]) assert.ok(gap(p.x,p.z,o) >= 4)
       for (const p of enemySpawns) assert.ok(gap(p.x,p.z,o) >= 1.15)
     }
-    for (const p of enemySpawns) assert.ok(Math.hypot(p.x-spawn.x,p.z-spawn.z) >= 14)
+    for (const p of enemySpawns) {
+      assert.ok(Math.hypot(p.x-spawn.x,p.z-spawn.z) >= 14)
+      assert.ok(Math.hypot(p.x-exit.x,p.z-exit.z) >= 4)
+      assert.ok(Math.hypot(p.x-chest.x,p.z-chest.z) >= 3)
+    }
     // Sample every metre of each painted road, including the two gates.
     for (const { points, width } of mapDetails.roads) {
       for (let k=1; k<points.length; k++) {
@@ -45,6 +55,18 @@ test('all campaign arenas have clear lanes, boss space and reachable spawns', ()
     }
   }
   assert.equal(plans.size, 4)
+})
+
+test('the seed changes the approaches, gate positions and portal on a replay', () => {
+  const layout = seed => {
+    MathUtils.seededRandom(seed)
+    return arenaLayout(() => MathUtils.seededRandom(),22)
+  }
+  const a = layout(417), b = layout(91)
+  assert.deepEqual(layout(417),a)
+  assert.notDeepEqual(a.mapDetails.gates,b.mapDetails.gates)
+  assert.notDeepEqual(a.mapDetails.roads,b.mapDetails.roads)
+  assert.notDeepEqual(a.exit,b.exit)
 })
 
 test('each ten-level chapter keeps a distinct theme, with fresh layouts and wide boss arenas', () => {

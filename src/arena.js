@@ -501,7 +501,7 @@ function geometryBatch(root) {
   return { wall, rod, quad, boulder, finish }
 }
 
-function furnish(root, p, { obstacles: allCover, mapDetails }, random, glow) {
+function furnish(root, p, { obstacles: allCover, mapDetails, upperCover }, random, glow) {
   const { wall, rod, quad, boulder, finish } = geometryBatch(root)
   const pick = list => list[Math.floor(random() * list.length)]
   const wood = 0x73543e, iron = 0x48515a, recess = 0x414248
@@ -510,7 +510,7 @@ function furnish(root, p, { obstacles: allCover, mapDetails }, random, glow) {
   const stone = () => pick(p.walls)
   const world = wall(0, 0, 0)
   const obstacles = allCover.filter(o => !o.kind)
-  dressDistrict(p, { obstacles: allCover, mapDetails, wall, rod, quad, boulder, profile, glow })
+  dressDistrict(p, { obstacles: allCover, mapDetails, wall, rod, quad, boulder, profile, glow, upperCover })
   streetDetails(p, { X, obstacles, wall, rod, quad, boulder, profile, glow, random: randomSource(random()) })
 
   // The detailed floor stops at the playable boundary. Continue below the
@@ -526,13 +526,17 @@ function furnish(root, p, { obstacles: allCover, mapDetails }, random, glow) {
       local(230, level, -230), local(-230, level, -230), outside)
   }
 
-  function markTree({ x, z }, r) {
-    if (Math.abs(x) < X && Math.abs(z) < Z) mapDetails.trees.push({ x, z, r })
+  function markTree({ x, y, z }, r, diameter, height) {
+    if (Math.abs(x) >= X || Math.abs(z) >= Z) return
+    mapDetails.trees.push({ x, z, r })
+    // Trunks are solid. Leave the canopy permeable so it never blocks
+    // the ground below an overhanging branch.
+    upperCover.push({x,z,w:diameter,d:diameter,h:y+height})
   }
 
   function palm(base, h) {
-    markTree(base, 1.65)
     const head = base.clone().add(V(random() * 0.9 - 0.45, h, random() * 0.9 - 0.45))
+    markTree(base, 1.65, .49, h)
     rod(base, head, 0.16, 0x916547)
     for (let i = 0; i < h; i++) {
       const pos = base.clone().lerp(head, i / h)
@@ -583,7 +587,7 @@ function furnish(root, p, { obstacles: allCover, mapDetails }, random, glow) {
   }
 
   function pine(base, h) {
-    markTree(base, Math.min(1.7, h * 0.21))
+    markTree(base, Math.min(1.7, h * 0.21), .46, h)
     rod(base, base.clone().add(V(0, h * 0.74, 0)), 0.15, wood)
     for (let j = 0; j < 3; j++) {
       const r = h * (0.23 - j * 0.037), y = h * (0.18 + j * 0.22)
@@ -593,7 +597,7 @@ function furnish(root, p, { obstacles: allCover, mapDetails }, random, glow) {
   }
 
   function hardwood(base, h) {
-    markTree(base, 2.2)
+    markTree(base, 2.2, h*.14, h)
     const tip = base.clone().add(V(0, h, 0)), s = h * 0.35
     rod(base, tip, h * 0.07, 0x634532)
     for (let j = 0; j < 5; j++) {
@@ -1149,6 +1153,7 @@ export function createArena(scene, stage = 1, seed = 0) {
   const p = palettes[chapterIndex(stage)]
   const random = randomSource(seed + ':' + stage)
   const data = arenaLayout(random, stage)
+  data.upperCover = []
   const root = new THREE.Group()
   root.name = 'Arena'
   const fog = new THREE.FogExp2(p.horizon, p.fog * .87)

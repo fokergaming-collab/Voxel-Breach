@@ -1,4 +1,4 @@
-# Voxel Breach 1.6.0
+# Voxel Breach 1.7.0
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
@@ -7,14 +7,14 @@ Voxel Breach to jednoosobowa strzelanka roguelike z widokiem z pierwszej osoby. 
 ## Jak grać
 
 1. **Obejrzyj arenę.** Kamera okrąży Złoty Bazar, przeleci nisko nad aleją i opadnie do pozycji gracza. Zobaczysz też pierwszy poziom każdego kolejnego etapu. Przed walką z bossem poznasz jego imię i wskazówkę, jak uniknąć ataku. Aby pominąć scenę, naciśnij spację lub dotknij ekranu telefonu. Systemowe ograniczenie ruchu łagodzi przeloty. Jeśli wolisz nieruchomy widok, wyłącz **Przeloty nad mapą** w ustawieniach gry. Walka i licznik czasu ruszają dopiero po zapowiedzi.
-2. **Wyeliminuj wrogów.** Zaczynasz z pistoletem Sęp-12. Czerwone punkty na radarze wskazują zwykłych wrogów, fioletowy romb oznacza elitę, a złoto-czerwony oznacza bossa. Trafiaj w głowy i rdzenie. Złota liczba oznacza obrażenia krytyczne. Omijaj oznaczone pola, schodź z linii strzału i przeskakuj fale uderzeniowe.
+2. **Wyeliminuj wrogów.** Zaczynasz z pistoletem Sęp-12. Czerwone punkty na radarze wskazują zwykłych wrogów, fioletowy romb oznacza elitę, a złoto-czerwony oznacza bossa. Posiłki przychodzą falami, a ostatni oddział broni drogi do portalu. Pomarańczowy pierścień wskazuje przeciwnika, który przyspiesza ruch i ataki pobliskich wrogów. Trafiaj w głowy i rdzenie. Złota liczba oznacza obrażenia krytyczne. Omijaj oznaczone pola, schodź z linii strzału i przeskakuj fale uderzeniowe.
 3. **Odbierz ulepszenia po walce.** Za eliminacje zdobywasz EXP. Pierwszy awans wymaga 520 EXP, a każdy kolejny o 70 EXP więcej. Zielony plus przy gwieździe przypomina o czekającym ulepszeniu. Dopiero po pokonaniu ostatniego wroga wybierasz jedną z trzech kart za każdy zdobyty poziom postaci. Zwolnij przycisk strzału i kliknij kartę albo naciśnij 1, 2 lub 3. Cechy postaci mają limity. Celownik, lufa, chwyt i magazynek mają po trzy poziomy i zmieniają wygląd broni.
 4. **Zbieraj apteczki.** Podejdź do zielonego krzyżyka, by odzyskać do 5 PZ. Przy pełnym zdrowiu krzyżyk zostaje na arenie. Szansa na apteczkę wynosi 16% po pokonaniu zwykłego przeciwnika, 50% po elicie i 80% po bossie. Karta „Pierwsza pomoc” zwiększa tę szansę, a „Witalność” podnosi limit zdrowia.
 5. **Przejdź przez portal.** Każdy etap ma własną bramę z ruchomym wirem. Po walce z bossem możesz najpierw otworzyć złotą skrzynię. Przejście uzupełnia amunicję. Stan zdrowia pozostaje taki sam także po bossie, więc przed wyjściem zbierz potrzebne apteczki.
 
 Każdy z dziesięciu przelotów ma własny motyw muzyczny. Wejściom bossów towarzyszą trzy motywy bitewne i świetlne pieczęcie. Pulsujący wykrzyknik wskazuje kierunek zagrożenia podczas szarży, ataków z ziemi i fal uderzeniowych. Pierścień pokazuje czas na unik.
 
-Flaga pokazuje numer areny, czaszka liczbę pozostałych wrogów, a gwiazda przy pasku EXP poziom postaci. Na dole ekranu obok serca sprawdzisz zdrowie, a obok ikony broni liczbę pozostałych nabojów i pojemność magazynka.
+Flaga pokazuje numer areny, czaszka liczbę pozostałych wrogów ze wszystkich fal, a gwiazda przy pasku EXP poziom postaci. Na dole ekranu obok serca sprawdzisz zdrowie, a obok ikony broni liczbę pozostałych nabojów i pojemność magazynka.
 
 ## Sterowanie
 
@@ -39,9 +39,9 @@ Flaga pokazuje numer areny, czaszka liczbę pozostałych wrogów, a gwiazda przy
 
 ## Areny i przeciwnicy
 
-Każdy z 10 etapów obejmuje 10 aren o wymiarach **66 × 72 m**. Cztery układy dróg, boczne przejścia pod bramami i losowo rozmieszczone osłony pozwalają okrążyć przeciwników. W zależności od etapu możesz schować się choćby za wozem z przyprawami, posągiem węża lub bębnem taiko.
+Każdy z 10 etapów obejmuje 10 aren o wymiarach **66 × 72 m**. Pięć układów centrum areny, zmienne trasy do portalu, boczne przejścia pod bramami i losowo rozmieszczone osłony pozwalają okrążyć przeciwników. W zależności od etapu możesz schować się choćby za wozem z przyprawami, posągiem węża lub bębnem taiko.
 
-W kampanii spotkasz **60 rodzajów zwykłych wrogów**. Każdy etap ma sześć własnych typów, w tym dwóch specjalistów i jednego strażnika. Od poziomu 2 na każdej zwykłej arenie strażnik zastępuje jednego szeregowego wroga. Na trzeciej i ósmej arenie etapu pojawia się na głównej alei. Wypatruj wachlarzowych salw, pocisków zamykających drogę z obu stron, poprzecznego pasa wybuchów i fal uderzeniowych. Na piątej arenie każdego etapu czeka elita, a na dziesiątej boss z obstawą.
+W kampanii spotkasz **70 rodzajów zwykłych wrogów**. Każdy etap ma siedem własnych typów, w tym dwóch specjalistów, strażnika i jednostkę wsparcia. Od poziomu 2 na każdej zwykłej arenie strażnik zastępuje jednego szeregowego wroga. Na trzeciej i ósmej arenie etapu pojawia się na głównej alei. Wypatruj wachlarzowych salw, pocisków zamykających drogę z obu stron, poprzecznego pasa wybuchów i fal uderzeniowych. Na piątej arenie każdego etapu czeka elita, a na dziesiątej boss z obstawą.
 
 | Areny | Etap | Strażnik | Specjaliści | Elita | Boss |
 | --- | --- | --- | --- | --- | --- |
@@ -94,8 +94,11 @@ Uruchom testy jednostkowe i zbuduj wersję produkcyjną.
 
 ```sh
 npm test
+node tests/balance.mjs
 npm run build
 ```
+
+Skrypt balansu porównuje 29 konfiguracji na trzech układach każdej badanej areny. Bot celuje automatycznie i nie zbiera apteczek. Test liczy obrażenia również po przekroczeniu maksymalnego zdrowia, więc ukończenie symulacji nie oznacza przeżycia walki.
 
 Testy Playwright wymagają Chrome i działającego serwera deweloperskiego. Domyślnie łączą się z portem 5187. Skrypty zapisują zrzuty w katalogu `test-results`.
 

@@ -125,6 +125,7 @@ export function display(g,input){
   }
   text('mag','/ '+w.mag)
   const gun=$('gun')
+  gun.classList.toggle('multiple',r.inventory.length>1)
   if(gun.dataset.id!==item.id||gun.dataset.rarity!==String(item.rarity)){
     gun.dataset.id=item.id
     gun.dataset.rarity=item.rarity
@@ -147,7 +148,7 @@ export function display(g,input){
   $('slide').classList.toggle('cooling',cd>0)
   $('knife').classList.toggle('cooling',g.knifeCooldown>0)
   text('slideState',slide>0?'Wślizg':cd>0?(Math.ceil(cd*10)/10).toFixed(1)+' s':'')
-  const remain=g.enemies.list.length
+  const remain=g.enemies.remaining
   const chest=g.drop&&!g.nearExit
   $('threats').hidden=g.clear
   text('objective',remain)

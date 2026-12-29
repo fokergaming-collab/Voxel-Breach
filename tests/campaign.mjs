@@ -30,7 +30,13 @@ try{
     }
     window.clearLevel=()=>{
       const enemies=g.enemies,dir=g.ray.direction.set(0,0,-1)
-      while(enemies.list.length){
+      let waits=0
+      while(enemies.remaining){
+        if(!enemies.list.length){
+          if(g.clear||++waits>120)throw Error('Wave stalled or early clear at '+g.run.stage)
+          tick()
+          continue
+        }
         const e=enemies.list[0]
         const start=e.rig.weak.getWorldPosition(g.point).clone()
         start.z+=4
@@ -117,7 +123,7 @@ try{
     const {state,game:g}=driver
     return {state,stage:g.run.stage,bosses:g.run.bosses,level:g.run.level,inventory:g.run.inventory.length}
   })
-  assert.deepEqual(outcome,{state:'won',stage:100,bosses:10,level:26,inventory:11})
+  assert.deepEqual(outcome,{state:'won',stage:100,bosses:10,level:27,inventory:11})
   await page.waitForTimeout(300)
   await shot('victory')
   await page.locator('[data-action="play"]:visible').click()

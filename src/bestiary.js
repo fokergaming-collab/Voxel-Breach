@@ -45,7 +45,7 @@ export const factions = [
     unit('kiln','Odlewnik','machine',foot,0xa53614,0xff9517,'fan','shot'),
     unit('ember','Iskra krateru','idol',scout,0xe6530b,0xffcd28,'bolt','shot'),
     unit('hound','Ogar żużla','beast',hunter,0x733035,0xff6821,'slash'),
-    unit('sniper','Strzelec lawowy','machine',marksman,0x4c4389,0x2fe9ff,'laser'),
+    unit('sniper','Strzelec lawowy','machine',marksman,0x762619,0xff9a22,'laser'),
     unit('basalt','Bazaltowy krab','crab',artillery,0xa4351d,0xffac20,'fissure','fan'),
     unit('phoenix','Feniks kaldery','bird',bird,0xe7390c,0xffdc27,'hedge','burst')),
 

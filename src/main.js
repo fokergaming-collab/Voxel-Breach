@@ -210,7 +210,7 @@ function activate(a){
         if(!stats.unlocked.includes(game.drop.id))stats.unlocked.push(game.drop.id)
         save()
       }
-      game.objects.claim()
+      game.claimChest()
       game.opening=0
       game.drop=null
       game.motion=movement()

@@ -29,7 +29,7 @@ export function initUI(muted){
     ${btn('settings','Ustawienia','Settings')}
   </nav></div>
   <div id="tools"></div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><small>V 1.6.0</small></footer>`
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><small>V 1.7.0</small></footer>`
   tools(muted)
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`

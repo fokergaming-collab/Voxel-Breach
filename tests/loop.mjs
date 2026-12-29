@@ -64,6 +64,7 @@ try{
     advance(2)
     for(const a of document.getAnimations())if(a.animationName==='jump'){a.pause();a.currentTime=245}
   })
+  assert.equal(await page.locator('#gun.multiple').count(),0)
   await shot('hit')
   assert.match(await page.locator('.number.critical').first().textContent(),/^\d+$/)
   await page.evaluate(()=>{
@@ -89,7 +90,7 @@ try{
       await shot('boss')
       await page.evaluate(()=>advance(65))
     }
-    for(let i=0;i<20;i++){
+    for(let i=0;i<40;i++){
       const s=await get()
       if(s.state==='cards'){
         assert.equal(s.alive,0)
@@ -108,7 +109,7 @@ try{
         await page.evaluate(()=>advance(14))
         continue
       }
-      await page.evaluate(()=>{if(!driver.game.enemies.list.length)advance();else advance(80,true)})
+      await page.evaluate(()=>{advance(80,true)})
     }
     const s=await get()
     console.log('Clear',s)
@@ -119,6 +120,23 @@ try{
     await page.evaluate(()=>{const g=driver.game;g.yaw=g.pitch=0;g.pos.set(g.target.x,1.65,g.target.z+2.6);advance(20)})
     if(stage===1||stage===10)await shot('clear'+stage)
     if(s.drop){
+      const onCase=()=>page.evaluate(()=>{
+        const {game:g,input}=driver
+        const {x,z}=g.arena.chest
+        g.pos.set(x,1.65,z+2.6)
+        g.yaw=g.pitch=0
+        input.keys.add('KeyW')
+        advance(10)
+        const gap=g.pos.z-z
+        input.jump=true
+        advance(9)
+        input.keys.clear()
+        advance(14)
+        return {gap,feet:g.motion.feet}
+      })
+      const closed=await onCase()
+      assert.ok(Math.abs(closed.gap-1.01)<.001)
+      assert.equal(closed.feet,1.22)
       await page.keyboard.press('KeyE')
       await page.evaluate(()=>advance(39))
       await page.waitForTimeout(300)
@@ -134,6 +152,9 @@ try{
         await click('take')
         assert.equal((await get()).inventory.length,2)
       }
+      const opened=await onCase()
+      assert.equal(opened.feet,.83)
+      assert.equal(await page.locator('#gun.multiple').count(),process.argv.includes('--skip')?0:1)
       await page.evaluate(()=>{const g=driver.game; g.pos.set(g.arena.exit.x,1.65,g.arena.exit.z+2);advance(15)})
     }
     const portalHP=(await get()).hp

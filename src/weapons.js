@@ -95,7 +95,7 @@ function fitVariant(weapon, front, body, bolt, rotor, hot) {
       for (const s of both) bolt.box(EDGE, s*39, 19, -119, 8, 24, 107, 3)
       return -416
     case 'hydra':
-      box(DARK, 0, -6, -307, 116, 113, 120, 26)
+      box(DARK, 0, -6, -307, 116, 117, 120, 26)
       for (let i=0; i<3; i++) {
         const x=35*Math.sin(2*Math.PI*i/3), y=35*Math.cos(2*Math.PI*i/3)-9
         tube(EDGE, x, y, -346, 26, 142, 13, 8)
@@ -933,16 +933,16 @@ function makeKnife(scene){
   const streak=ribbon(0x31dcff,.26),edge=ribbon(0xdbffff,.85)
   const smooth=THREE.MathUtils.smoothstep
   function pose(t,aspect){
-    const arc=smooth(t,.085,.348),lift=smooth(t,0,.115)-smooth(t,.32,SLASH_DURATION)
+    const arc=smooth(t,.122,.288),lift=smooth(t,0,.122)-smooth(t,.31,SLASH_DURATION)
     const thrust=Math.sin(arc*Math.PI),narrow=Math.max(0,1-aspect)
-    hand.position.set((.38-.54*arc)*(1-narrow*.54)+.19*(1-lift),
-      -.068-.134*arc-.47*(1-lift),-.39-thrust*.13-.18*narrow)
-    hand.rotation.set(-.37-.28*arc,-.28+.57*arc,.36+1.55*arc,'ZXY')
+    hand.position.set((-.32+.64*arc)*(1-narrow*.54)+.19*(1-lift),
+      -.09-.17*arc-.52*(1-lift),-.39-thrust*.18-.18*narrow)
+    hand.rotation.set(-.48-.23*arc,.38-.76*arc,1.08-2.16*arc,'ZXY')
   }
   function update(t,aspect){
     group.visible=t>0
     if(!group.visible)return
-    const tail=Math.max(.093,t-.107),head=Math.min(.35,t)
+    const tail=Math.max(.12,t-.085),head=Math.min(.30,t)
     const visible=tail<head
     if(visible){
       for(let i=0;i<=steps;i++){

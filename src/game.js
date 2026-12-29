@@ -63,8 +63,9 @@ export class Game {
     this.cleanup()
     const {stage}=this.run
     this.arena=createArena(this.world,stage,this.seed)
-    this.walls=this.arena.obstacles.map(({x,z,w,d,h})=>new T.Box3(
+    this.walls=this.arena.obstacles.concat(this.arena.upperCover??[]).map(({x,z,w,d,h})=>new T.Box3(
       new T.Vector3(x-w/2,0,z-d/2),new T.Vector3(x+w/2,h,z+d/2)))
+    this.chestBox=null
     this.objects=createObjects(this.world,this.arena)
     this.traces=createBallistics(this.world,this.arena)
     this.health=healthDrops(this.world,this.arena.bounds,this.walls,this.run,gain=>{
@@ -72,6 +73,8 @@ export class Game {
       sfx('heal')
     })
     this.enemies=createEnemies(this.world,this.arena,stage,{
+      timed:true,
+      onWave:(n,total,priority)=>message('Fala '+n+'/'+total+(priority?' • '+priority+' wzmacnia oddział!':'')),
       onKill:e=>{
         const before=this.run.pending
         earn(this.run,e)
@@ -205,10 +208,29 @@ export class Game {
   get nearExit(){return this.clear&&distance(this.pos,this.arena.exit)<3.15}
   get target(){return this.drop&&!this.nearExit?this.arena.chest:this.arena.exit}
   get nearby(){return this.clear&&!this.choosingSoon&&distance(this.pos,this.target)<3.15}
+  landChest(){
+    const {x,z}=this.arena.chest
+    const box=new T.Box3(new T.Vector3(x-1.03,0,z-.65),new T.Vector3(x+1.03,1.22,z+.65))
+    this.chestBox=box
+    this.walls.push(box)
+    // The last kill can happen right under the falling case.
+    if(Math.abs(this.pos.x-x)<1.39&&Math.abs(this.pos.z-z)<1.01&&this.motion.feet<box.max.y){
+      this.motion.feet=box.max.y
+      this.motion.vy=Math.max(0,this.motion.vy)
+    }
+  }
+  claimChest(){
+    this.objects.claim()
+    const {x,z}=this.arena.chest
+    this.chestBox.max.y=.83
+    // The raised lid leans back past the case hinge.
+    this.walls.push(new T.Box3(new T.Vector3(x-1.03,0,z-1.39),new T.Vector3(x+1.03,1.79,z-.52)))
+  }
   interact(){
     if(!this.nearby||this.opening||this.transition||this.slash)return
     if(this.drop&&!this.nearExit){
       this.events.cancelFire?.()
+      if(this.chestLanding>0)this.landChest()
       this.opening=.001
       this.chestLanding=0
       this.reloading=0
@@ -290,7 +312,7 @@ export class Game {
           this.shoot()
         }
       }
-      if(!this.clear&&!this.enemies.list.length){
+      if(!this.clear&&!this.enemies.remaining){
         this.clear=true
         if(r.pending)this.events.cancelFire()
         this.drop=loot(r,this.discovered)
@@ -302,7 +324,10 @@ export class Game {
       if(this.clear)this.clearTime+=dt
       if(this.chestLanding>0){
         this.chestLanding-=dt
-        if(this.chestLanding<=0)sfx('chestDrop')
+        if(this.chestLanding<=0){
+          this.landChest()
+          sfx('chestDrop')
+        }
       }
       this.enemies.update(dt,this.pos,this.motion.feet)
       this.health.update(dt,this.pos,this.motion.feet)

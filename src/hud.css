@@ -39,7 +39,13 @@
 #weapon>svg{width:.47em;rotate:8deg}
 #mag{font-size:.54em;color:#e3edff;align-self:center;white-space:nowrap;margin-top:.28em}
 #gun svg{width:auto;height:.91em;display:block;max-width:2.25em}
-#gun{margin-right:.08em}
+#gun{margin-right:.08em;position:relative}
+#gun.multiple::before,#gun.multiple::after{
+  content:"";position:absolute;left:50%;width:.22em;height:.125em;
+  background:#fff;clip-path:polygon(50% 0,100% 100%,0 100%);translate:-50% 0
+}
+#gun.multiple::before{bottom:105%}
+#gun.multiple::after{top:105%;rotate:180deg}
 #weapon.low>svg{filter:hue-rotate(-35deg)}
 #experience{top:var(--gap);left:50%;width:var(--track);height:2.6em;transform:translateX(-50%);display:flex;align-items:center}
 #badge{position:absolute;left:0;display:grid;place-items:center;width:3.05em;height:3.05em}
