@@ -6,7 +6,7 @@ let ctx, main, bus, volume=.6, muted=false
 const bank=new Map(), last=new Map()
 let rightFoot=false
 
-// Two reels of chapter cues and three boss entrances, recorded with Sound.
+// 0–9 are map cues and 10–19 are individual boss cues.
 // Load only the current chapter, retain decoded audio across retries.
 const scores=new Map()
 function scoreBuffer(id){
@@ -23,40 +23,36 @@ let playing
 export function stopScore(){
   const cue=playing
   playing=null
-  if(!cue)return
+  if(!cue?.source)return
   const now=ctx.currentTime
-  // A separate fader avoids discontinuities if skipped during a crossfade.
+  // A separate fader avoids discontinuities if skipped during the attack.
   cue.master.gain.setTargetAtTime(0,now,.014)
-  for(const source of cue.sources)source.stop(now+.08)
+  cue.source.stop(now+.08)
 }
 export async function playScore(shot){
   if(!ctx||!shot||shot.leaving||playing?.shot===shot)return
   stopScore()
-  const cue=playing={shot,sources:[],master:ctx.createGain()}
-  cue.master.connect(bus)
-  await Promise.all(scorePlan(shot).map(async({id,at,until,from,rate,level,attack,fade})=>{
-    const buffer=await scoreBuffer(id)
-    if(!buffer||playing!==cue||shot.skipped)return
-    // Decode and pause may finish partway through either phrase.
-    const elapsed=Math.max(0,shot.elapsed-at)
-    const offset=from+elapsed*rate
-    const left=Math.min(until-at-elapsed,(buffer.duration-offset)/rate)
-    if(left<.08)return
-    const t=ctx.currentTime+Math.max(0,at-shot.elapsed)
-    const source=ctx.createBufferSource(),gain=ctx.createGain()
-    cue.sources.push(source)
-    source.buffer=buffer
-    source.playbackRate.value=rate
-    source.connect(gain).connect(cue.master)
-    const peak=level*Math.min(1,left/fade)
-    const rise=Math.min(left*.4,Math.max(.02,attack-elapsed))
-    gain.gain.setValueAtTime(0,t)
-    gain.gain.linearRampToValueAtTime(peak,t+rise)
-    gain.gain.setValueAtTime(peak,t+Math.max(rise,left-fade))
-    gain.gain.linearRampToValueAtTime(0,t+left)
-    source.start(t,offset)
-    source.stop(t+left)
-  }))
+  const cue=playing={shot}
+  const {id,from,rate,level,attack,fade}=scorePlan(shot)
+  const buffer=await scoreBuffer(id)
+  if(!buffer||playing!==cue||shot.skipped)return
+  // Resume at the corresponding sample, including after a late decode.
+  const offset=from+shot.elapsed*rate
+  const left=Math.min(shot.duration-shot.elapsed,(buffer.duration-offset)/rate)
+  if(left<.08)return
+  const t=ctx.currentTime
+  const source=cue.source=ctx.createBufferSource(),gain=ctx.createGain()
+  cue.master=ctx.createGain()
+  source.buffer=buffer
+  source.playbackRate.value=rate
+  source.connect(gain).connect(cue.master).connect(bus)
+  const peak=level*Math.min(1,left/fade)
+  const rise=Math.min(left*.4,Math.max(.02,attack-shot.elapsed))
+  gain.gain.setValueAtTime(0,t)
+  gain.gain.linearRampToValueAtTime(peak,t+rise)
+  gain.gain.setValueAtTime(peak,t+Math.max(rise,left-fade))
+  gain.gain.linearRampToValueAtTime(0,t+left)
+  source.start(t,offset,left*rate)
 }
 
 // Original Sound recordings, edited and mixed with the weapon mechanisms.

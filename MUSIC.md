@@ -1,0 +1,18 @@
+# Muzyka zapowiedzi
+
+Przelot nad mapą trwa 5,95 s. Wejście bossa trwa 4,8 s, a jego imię pojawia się po 1,82 s. W trybie bez przelotów gra korzysta z krótszych fragmentów tych samych nagrań.
+
+| Etap | Przelot | Wejście bossa |
+| --- | --- | --- |
+| 1 | [Złoty Bazar](public/audio/score-0.mp3) | [Sułtan Mosiądzu](public/audio/score-10.mp3) |
+| 2 | [Dżungla Jadeitu](public/audio/score-1.mp3) | [Jadeitowy Kieł](public/audio/score-11.mp3) |
+| 3 | [Krater Żaru](public/audio/score-2.mp3) | [Hutnik Magmy](public/audio/score-12.mp3) |
+| 4 | [Zatoka Mgieł](public/audio/score-3.mp3) | [Admirał Głębin](public/audio/score-13.mp3) |
+| 5 | [Lodowa Przełęcz](public/audio/score-4.mp3) | [Biały Szpon](public/audio/score-14.mp3) |
+| 6 | [Ogrody Sakury](public/audio/score-5.mp3) | [Ronin Sakury](public/audio/score-15.mp3) |
+| 7 | [Neonowy Horyzont](public/audio/score-6.mp3) | [Matryca-7](public/audio/score-16.mp3) |
+| 8 | [Dolina Faraonów](public/audio/score-7.mp3) | [Oko Ra](public/audio/score-17.mp3) |
+| 9 | [Las Gigantów](public/audio/score-8.mp3) | [Król Zarodników](public/audio/score-18.mp3) |
+| 10 | [Cytadela Otchłani](public/audio/score-9.mp3) | [Władca Otchłani](public/audio/score-19.mp3) |
+
+Oryginalny utwór Złotego Bazaru z Sound zachowuje montaż i głośność z wersji 2.2.0. Pozostałe utwory powstały w ElevenLabs Music v2. W Dolinie Faraonów słychać oud i darbukę. W motywie Oka Ra ten sam rytm zapowiada mocne uderzenie. Neonowy Horyzont i Matryca-7 dzielą elektroniczny puls, a Cytadela i Władca Otchłani mają wspólne niskie brzmienie perkusji.

@@ -42,7 +42,7 @@ try{
   assert.ok(await page.evaluate(()=>tracks[0].stopped))
   await page.evaluate(()=>driver.resume())
   await page.waitForFunction(()=>tracks.length===2)
-  assert.equal(await page.evaluate(()=>tracks[1].offset),.71)
+  assert.ok(Math.abs(await page.evaluate(()=>tracks[1].offset)-(.02+.71*(5.84-.02)/5.95))<1e-6)
   await page.keyboard.press('Space')
   assert.ok(await page.evaluate(()=>{tick(.02);return !driver.game.transition&&tracks[1].stopped}))
   await page.evaluate(()=>{
@@ -88,7 +88,7 @@ try{
   const results=await page.evaluate(async()=>{
     const audio=driver
     for(let i=2;i<=10;i++)await audio.playScore({chapter:i,elapsed:0,duration:5.95})
-    for(const i of [2,10])await audio.playScore({chapter:i,elapsed:0,duration:4.8,scene:true})
+    for(let i=2;i<=10;i++)await audio.playScore({chapter:i,elapsed:0,duration:4.8,scene:true})
     audio.stopScore()
     return tracks.slice(1).map(({source,stopped})=>{
       const buf=source.buffer,data=buf.getChannelData(0)
@@ -96,18 +96,18 @@ try{
       return stopped&&buf.duration>4.8&&buf.numberOfChannels===2&&rms>.04&&rms<.28
     })
   })
-  assert.deepEqual(results,Array(13).fill(true))
+  assert.deepEqual(results,Array(20).fill(true))
   await page.evaluate(()=>{
     const g=driver.game
     g.run.stage=2
     g.load()
   })
-  await page.waitForFunction(()=>tracks.length===15)
+  await page.waitForFunction(()=>tracks.length===22)
   assert.ok(await page.evaluate(()=>{
     const short=tracks.at(-1)
     tick(1.48)
     return short.duration===1.43&&short.stopped&&!driver.game.transition
   }))
   assert.deepEqual(errors,[])
-  console.log('13 stereo cues, pause, offset, skip, boss, health pickup and HUD OK')
+  console.log('20 stereo cues, pause, offset, skip, boss, health pickup and HUD OK')
 }finally{await browser.close()}

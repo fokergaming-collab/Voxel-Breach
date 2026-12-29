@@ -1,4 +1,4 @@
-# Voxel Breach 2.2.0
+# Voxel Breach 2.2.1
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
@@ -31,7 +31,7 @@ Pokój działa w przeglądarce gospodarza i zamyka się przy jego wyjściu. Poł
 4. **Zbieraj apteczki.** Minimapa pokazuje kolorowy widok bieżącej areny z góry, z drogami, roślinnością i osłonami. Zielone krzyżyki z ramką wskazują apteczki. Pod minimapą widać ich liczbę, a po walce także wskazówkę o skrzyni lub portalu. Pełną legendę znajdziesz w menu pauzy. Podejdź do krzyżyka, by odzyskać do 5 PZ. Znacznik znika po zebraniu. Przy pełnym zdrowiu krzyżyk zostaje na arenie. Szansa na apteczkę wynosi 16% po pokonaniu zwykłego przeciwnika, 50% po elicie i 80% po bossie. Karta „Pierwsza pomoc” zwiększa tę szansę, a „Witalność” podnosi limit zdrowia.
 5. **Przejdź przez portal.** Każdy etap ma własną bramę z ruchomym wirem. Po walce z bossem możesz najpierw otworzyć złotą skrzynię. Przejście uzupełnia amunicję. Stan zdrowia pozostaje taki sam także po bossie, więc przed wyjściem zbierz potrzebne apteczki.
 
-Każdy z dziesięciu przelotów ma własny motyw muzyczny. Przy wejściu każdego bossa motyw jego areny przechodzi w jedną z trzech fraz bitewnych. Akcent muzyczny zbiega się z odsłonięciem imienia i świetlnej pieczęci. Pulsujący wykrzyknik wskazuje kierunek zagrożenia podczas szarży, ataków z ziemi i fal uderzeniowych. Pierścień pokazuje czas na unik.
+Każdy z dziesięciu przelotów ma własny motyw muzyczny. Każdy z dziesięciu bossów ma też osobny utwór, od marszu Sułtana Mosiądzu po elektroniczny rytm Matrycy-7. Akcent muzyczny zbiega się z odsłonięciem imienia i świetlnej pieczęci. Pulsujący wykrzyknik wskazuje kierunek zagrożenia podczas szarży, ataków z ziemi i fal uderzeniowych. Pierścień pokazuje czas na unik.
 
 Flaga pokazuje numer areny, czaszka liczbę pozostałych wrogów ze wszystkich fal, a gwiazda przy pasku EXP poziom postaci. Na dole ekranu obok serca sprawdzisz zdrowie, a obok ikony broni liczbę pozostałych nabojów i pojemność magazynka.
 
@@ -184,7 +184,7 @@ node tests/guardians.mjs
 - `src/arsenal.js`, `weapons.js`, `specialWeapons.js`, `ordnance.js`, `ballistics.js`, `impacts.js`, `fragments.js` — parametry broni, rozrzut, modele, animacje broni i noża oraz efekty strzałów.
 - `src/portal.js`, `portalFrames.js` — modele bram, animowane wiry, światło i cząsteczki.
 - `src/healthDrops.js`, `enemyWarning.js`, `perkArt.js` — apteczki, ostrzeżenia przed atakami i ilustracje kart.
-- `public/audio/score-0.mp3` do `score-12.mp3` — 10 motywów etapów i 3 wejścia bossów z Sound. Przy krótkich zapowiedziach zwykłych aren słychać fragmenty utworu danego etapu.
+- `public/audio/score-0.mp3` do `score-19.mp3` — oryginalny motyw Złotego Bazaru z Sound, 9 pozostałych przelotów oraz 10 wejść bossów z ElevenLabs Music v2. [Lista nagrań](MUSIC.md). Przy krótkich zapowiedziach zwykłych aren słychać fragmenty utworu danego etapu.
 - `src/game.js`, `motion.js`, `progression.js`, `objects.js`, `reward.js` — walka, ruch, awanse, nagrody, portal i podgląd wyposażenia.
 - `src/main.js`, `ui.js`, `settings.js`, `radar.js`, `sprites.js`, `hud.js`, `logo.js` i arkusze CSS — sterowanie i interfejs.
 - `src/audio.js` — miks Web Audio i synteza awaryjna. W `public/audio/arsenal.wav` znajduje się 17 efektów broni i noża, a w `public/audio/mechanics.wav` 84 efekty z połączenia próbek Sound i syntezy. Dziesięć modeli ma łącznie 50 efektów syntezowanych w grze. Osobne dźwięki towarzyszą eksplozji granatu, powrotowi tarczy i impulsom grawitacyjnym. Z ElevenLabs pochodzą dźwięk siłownika skrzyni w `public/audio/chest.mp3` oraz cztery kroki do chodu i sprintu w `public/audio/boots.wav`.
