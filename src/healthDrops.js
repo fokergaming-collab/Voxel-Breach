@@ -10,6 +10,7 @@ export function healthChance(run,enemy){
 // All pickups in this arena share the same bevels, lighting and particles.
 export function healthDrops(world,bounds,walls,run,onPickup){
   const items=[]
+  let serial=0
   const outline=new T.Shape()
   const corners=[[-1,3],[1,3],[1,1],[3,1],[3,-1],[1,-1],[1,-3],[-1,-3],[-1,-1],[-3,-1],[-3,1],[-1,1]]
   for(const [i,[x,y]] of corners.entries())outline[i?'lineTo':'moveTo'](x*.072,y*.072)
@@ -44,6 +45,9 @@ export function healthDrops(world,bounds,walls,run,onPickup){
         .56,clamp(from.z+Math.cos(phase+i*2.4)*radius,bounds.minZ+.45,bounds.maxZ-.45))
       if(visible(from,to)&&walls.every(box=>box.distanceToPoint(to)>.28))break
     }
+    add(++serial,from,to,phase)
+  }
+  function add(id,from,to,phase){
     const group=new T.Group(),face=new T.Group()
     const base=new T.Mesh(cross,[green,edge]),inlay=new T.Mesh(cross,mint)
     inlay.position.z=.042
@@ -62,9 +66,49 @@ export function healthDrops(world,bounds,walls,run,onPickup){
     world.add(group)
     group.position.copy(from)
     group.scale.setScalar(.01)
-    items.push({from,to,phase,group,face,rim,pool,sparks,time:0,taken:0})
+    const item={id,from,to,phase,group,face,rim,pool,sparks,time:0,taken:0}
+    items.push(item)
+    return item
   }
-  function update(dt,player,feet){
+  // Keep the drop ID across saves and network frames. Once collected, it
+  // remains in the list for the burst only and can never heal a second time.
+  function snapshot(){
+    return items.map(({id,from,to,phase,time,taken})=>[id,from.toArray(),to.toArray(),phase,time,taken])
+  }
+  function applyFrame(data){
+    if(!Array.isArray(data)||data.length>64)return
+    const missing=new Set(items)
+    for(const entry of data){
+      if(!Array.isArray(entry))continue
+      const [id,from,to,phase,time,taken]=entry
+      if(!Number.isSafeInteger(id)||!Array.isArray(from)||!Array.isArray(to)||
+        from.length!==3||to.length!==3||!from.every(Number.isFinite)||!to.every(Number.isFinite)||
+        !Number.isFinite(phase+time+taken))continue
+      serial=Math.max(id,serial)
+      const item=items.find(p=>p.id===id)??add(id,new T.Vector3().fromArray(from),new T.Vector3().fromArray(to),phase)
+      missing.delete(item)
+      item.from.fromArray(from)
+      item.to.fromArray(to)
+      item.phase=phase
+      item.time=time
+      item.taken=taken
+    }
+    for(const item of missing){
+      item.group.removeFromParent()
+      items.splice(items.indexOf(item),1)
+    }
+  }
+  function take(p,pos,height,recipient){
+    const {to}=p
+    if(recipient.hp<=0||recipient.hp>=recipient.maxHp||height>=1.32||
+      Math.hypot(pos.x-to.x,pos.z-to.z)>=1.36||!visible(eye.set(pos.x,.56,pos.z),to))return false
+    const gain=Math.min(5,recipient.maxHp-recipient.hp)
+    recipient.hp+=gain
+    p.taken=.001
+    if(recipient===run)onPickup(gain)
+    return true
+  }
+  function update(dt,player,feet,others=[]){
     for(let i=items.length-1;i>=0;i--){
       const p=items[i],{from,to,phase,group,face,rim,pool,sparks}=p
       const t=p.time+=dt,u=Math.min(1,t/.53)
@@ -76,12 +120,8 @@ export function healthDrops(world,bounds,walls,run,onPickup){
       face.rotation.y=Math.atan2(player.x-group.position.x,player.z-group.position.z)+.37*Math.sin(t*3+phase)+tau*(1-u)
       face.scale.setScalar(.22+.78*smoothstep(u,0,.4))
       const pulse=1+.09*Math.sin(t*4+phase)
-      if(!p.taken&&u===1&&run.hp>0&&run.hp<run.maxHp&&feet<1.32&&
-        Math.hypot(player.x-to.x,player.z-to.z)<1.36&&visible(eye.set(player.x,.56,player.z),to)){
-        const gain=Math.min(5,run.maxHp-run.hp)
-        run.hp+=gain
-        p.taken=.001
-        onPickup(gain)
+      if(!p.taken&&u===1&&!take(p,player,feet,run)){
+        for(const other of others)if(take(p,other.pos,other.feet,other.run))break
       }
       const burst=p.taken?smoothstep(p.taken+=dt,0,.39):0
       if(burst>=1){
@@ -103,7 +143,7 @@ export function healthDrops(world,bounds,walls,run,onPickup){
       })
     }
   }
-  return {spawn,update,dispose(){
+  return {items,spawn,update,snapshot,restore:applyFrame,applyFrame,dispose(){
     for(const p of items)p.group.removeFromParent()
     items.length=0
     for(const res of [cross,cube,ring,glow,mint,green,edge,halo])res.dispose()

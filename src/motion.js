@@ -35,7 +35,8 @@ export class MouseLook {
 }
 
 export function movement(){
-  return {feet:0,vy:0,grounded:true,eye:EYE,slide:0,cd:0,dx:0,dz:0,tilt:0,land:0,stride:0}
+  return {feet:0,vy:0,grounded:true,eye:EYE,slide:0,cd:0,dx:0,dz:0,tilt:0,land:0,stride:0,
+    crouch:0,speed:0,bloom:0}
 }
 function above(p,b){
   return p.x>b.min.x-RADIUS&&p.x<b.max.x+RADIUS&&p.z>b.min.z-RADIUS&&p.z<b.max.z+RADIUS
@@ -78,9 +79,10 @@ export function movePlayer(g,dt,input,sound){
   }
   input.slide=input.jump=false
   const walking=amount>.02
-  g.sprinting=!!(walking&&!m.slide&&!input.aim&&!input.fire&&!input.tap&&
+  const crouching=(down('KeyX')||input.crouch)&&m.grounded&&!m.slide
+  g.sprinting=!!(walking&&!crouching&&!m.slide&&!input.aim&&!input.fire&&!input.tap&&
     (down('ShiftLeft')||down('ShiftRight')||Math.hypot(input.x,input.z)>.92))
-  const speed=(g.sprinting?8.8*r.sprint:input.aim?3.5:5.9)*r.speed
+  const speed=(g.sprinting?8.8*r.sprint:input.aim?3.5:5.9)*r.speed*(crouching ? .44 : 1)
   // Small substeps prevent tunnelling past corners and low cover.
   const steps=Math.max(1,Math.ceil(dt*100)), step=dt/steps
   const oldX=p.x,oldZ=p.z
@@ -98,7 +100,7 @@ export function movePlayer(g,dt,input,sound){
     m.vy-=GRAVITY*step
     if(m.feet<=ground){
       if(!m.grounded&&m.vy<-4){
-        m.land=.07
+        m.land=.07*clamp(-m.vy/8.6,.5,1.3)
         sound('land')
       }
       m.feet=ground
@@ -107,6 +109,11 @@ export function movePlayer(g,dt,input,sound){
     }else m.grounded=false
   }
   const travelled=Math.hypot(p.x-oldX,p.z-oldZ)
+  // Measure actual movement, so pushing against cover never spoils accuracy.
+  const velocity=dt>0?travelled/dt:0
+  m.speed=damp(m.speed,velocity,velocity>m.speed?22:12,dt)
+  m.bloom=damp(m.bloom,0,3.8,dt)
+  m.crouch=damp(m.crouch,crouching?1:0,16,dt)
   g.moving=m.grounded&&!m.slide&&travelled>.0001
   // Integrate the actual stride, including partial stick input and wall sliding.
   if(g.moving){
@@ -118,6 +125,6 @@ export function movePlayer(g,dt,input,sound){
   }else m.stride=0
   m.tilt=damp(m.tilt,m.slide>0?1:0,18,dt)
   m.land=damp(m.land,0,13,dt)
-  m.eye=EYE-.82*m.tilt-(g.prefs.shake?m.land:0)
+  m.eye=EYE-.82*m.tilt-.6*m.crouch*(1-m.tilt)-(g.prefs.shake?m.land:0)
   p.y=m.feet+m.eye
 }

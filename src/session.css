@@ -1,0 +1,94 @@
+#front{gap:min(4.5vh,3.8vw)}
+#front nav{gap:clamp(7px,1.3vh,16px)}
+#front .btn[data-action=coop]{background:linear-gradient(170deg,#206277,#184359);color:#89fff9}
+#front .btn[data-action=coop] svg{color:#7dfff8}
+footer button[data-action=slots]{margin-left:clamp(12px,3vw,60px);margin-right:auto;color:#ffca76}
+@media (max-height:550px){#front nav{gap:5px}}
+@media (max-width:520px){footer button{font-size:13px;gap:4px}footer .icon{width:18px}footer small{font-size:11px}}
+#team{top:calc(var(--gap) + 4.9em);left:var(--gap);display:flex;flex-direction:column;gap:.22em;font-size:1.04em}
+#team b{color:#78ffef;font-weight:400}
+#team i{color:#fff;font-style:normal}
+#pauseHint{display:none}
+@media(pointer:fine) and (min-width:880px) and (min-height:490px){
+  #pauseHint{display:flex;align-items:center;gap:.45em;right:calc(var(--gap) + var(--radar) + 10px);top:calc(var(--gap) + 5px);color:#eaf1ff;padding:.24em .65em .24em .26em;background:#10182bd6;border-radius:9px;box-shadow:0 2px #0e1625b8,inset 0 1px #ffffff38;font-size:.95em}
+  #pauseHint kbd{font:400 1.06em var(--face);background:var(--shell);padding:.04em .4em;border-color:#a4bee08a}
+}
+#teamNotice:not(:empty){top:38%;left:50%;transform:translate(-50%,-50%);background:#101a2cea;border:2px solid #6be2f0;padding:12px 25px;color:#90fff9;border-radius:12px;text-align:center;font-size:1.45em}
+.roomPanel{width:min(465px,95vw);padding:clamp(20px,4vw,36px)}
+.roomPanel h2{margin-bottom:18px}
+.roomPanel .btn{font-size:20px;padding:0 16px;gap:12px}
+.hostInfo{margin:0 0 12px;color:#ccdaee}
+.divider,.hostInfo,.copyCode span,.squad div,.modeTag{font:400 21px/1 var(--face);letter-spacing:.65px;text-transform:uppercase}
+.divider{display:flex;align-items:center;gap:12px;margin:26px 0 14px;color:#b1c2d5}
+.divider:before,.divider:after{content:'';flex:1;background:#ffffff25;height:2px}
+.joinRow{display:grid;grid-template-columns:1fr auto;gap:10px}
+.joinRow input,.copyCode,.squad div,.mission{background:#121f32;box-shadow:inset 0 3px 4px #030816ad,0 2px #ffffff18;border-radius:13px}
+.joinRow input{width:100%;border:0;cursor:text;color:#79fff0;text-transform:uppercase;font:400 clamp(22px,6.6vw,32px) var(--face);letter-spacing:2px;text-align:center;user-select:text;min-width:0}
+.roomPanel p{font-size:14px;line-height:1.36;margin:18px 0 0}
+.roomPanel p+p{color:#9baac0;margin-top:8px;font-size:12px}
+.roomPanel p+.btn{margin-top:16px}
+.copyCode{display:grid;align-items:center;grid-template-columns:1fr auto;width:100%;padding:14px 20px;text-align:left;color:#82fff4}
+.copyCode:hover{filter:brightness(1.3)}
+.copyCode span{color:#adbcd1}
+.copyCode strong{font:400 48px/1 var(--face);letter-spacing:5px;user-select:text}
+.copyCode svg{grid-area:1/2/3/3;width:28px;height:28px}
+.squad{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:15px}
+.squad div{display:flex;align-items:center;color:var(--unit);font-size:clamp(15px,4.2vw,19px);padding:13px 10px;gap:8px}
+.squad b{margin-left:auto;font-weight:400;color:white}
+.pauseBoard{
+  width:min(725px,94vw);padding:24px 28px 30px;
+  display:grid;grid-template-columns:1fr 1fr;gap:18px 25px;
+  background:linear-gradient(145deg,#334660 0%,#233148 37%,#172339 88%);
+}
+.pauseBoard header,.pauseBoard h2,.pauseBoard header div,.modeTag,.vitals,.vitals span{display:flex;align-items:center}
+.pauseBoard header{grid-column:1/-1;justify-content:space-between;border-bottom:2px solid #111c30;box-shadow:0 1px #ffffff1a;padding-bottom:14px}
+.pauseBoard h2{font:400 56px/.9 var(--face);letter-spacing:1px;margin:0;text-shadow:0 4px #10172a;gap:16px}
+.pauseBoard h2 i{width:.51em;height:.61em;background:linear-gradient(#ffca59,#ff8317);clip-path:polygon(0 0,38% 0,38% 100%,0 100%,0 0,62% 0,100% 0,100% 100%,62% 100%,62% 0)}
+.pauseBoard header div{font:400 30px/1 var(--face);letter-spacing:1px;color:#cee0f4;gap:9px}
+.pauseBoard header svg{width:.82em}
+.mission{
+  border-radius:17px;padding:18px 10px;display:grid;grid-template-rows:auto auto 1fr auto;justify-items:center;
+  text-align:center;background:radial-gradient(ellipse at 50% 45%,#2d4863,transparent 71%),#101c30;
+}
+.mission small{color:#ffc361;font-size:19px;margin:0}
+.mission h3{margin:4px 0 10px;font:400 33px/.95 var(--face)}
+#pauseMap{display:block;width:auto;height:clamp(135px,28vh,224px);max-width:100%;align-self:center;filter:drop-shadow(0 5px 6px #0005)}
+.vitals{margin-top:14px;gap:18px;font:400 24px/1 var(--face);white-space:nowrap}
+.vitals span{gap:5px}
+.vitals svg{height:1.06em;width:auto}
+.pauseBoard nav{gap:11px;align-content:center}
+.modeTag{color:#72ebec;justify-content:space-between;font-size:21px;padding:0 3px}
+.modeTag span{color:#c3cee2}
+.pauseBoard .btn{font-size:20px;height:56px;gap:16px;padding:0 19px}
+.pauseBoard .btn.primary{height:65px;font-size:24px}
+.pauseBoard [data-action=leave]{color:#ffcca3}
+.pauseBoard p{font-size:13px;margin:0;text-align:center}
+@media(max-width:680px),(max-height:575px){
+  .pauseBoard{padding:14px;gap:10px 14px;max-width:610px}
+  .pauseBoard header{padding-bottom:8px}
+  .pauseBoard h2{font-size:34px;gap:9px}
+  .pauseBoard header div{font-size:23px}
+  .pauseBoard .btn,.pauseBoard .btn.primary{font-size:16px;height:clamp(32px,10.5vh,46px);gap:10px;padding:0 12px;border-radius:10px}
+  .pauseBoard nav{gap:6px}
+  .mission{padding:10px 5px}
+  .mission h3{font-size:25px;margin-bottom:6px}
+  #pauseMap{height:clamp(99px,33vh,165px)}
+  .modeTag,.mission small{font-size:16px}
+  .vitals{font-size:18px;gap:10px;margin-top:6px}
+  .roomPanel{padding:16px 21px}
+}
+@media(max-width:510px){
+  .pauseBoard{grid-template-columns:100%;max-width:360px;padding:18px}
+  .pauseBoard nav{gap:10px}
+  .pauseBoard .btn,.pauseBoard .btn.primary{height:clamp(38px,6.3vh,55px);font-size:18px}
+  #pauseMap{height:clamp(85px,20vh,170px)}
+  .mission h3{font-size:28px}
+  .roomPanel .btn{font-size:16px;padding:0 12px;gap:8px}
+}
+@media(max-height:360px){
+  #screen:has(.pauseBoard){padding:4px}
+  .pauseBoard{padding:8px 14px 12px;gap:7px 12px}
+  .pauseBoard .btn,.pauseBoard .btn.primary{height:31px}
+  .pauseBoard nav{gap:5px}
+  .pauseBoard p{font-size:11px}
+}

@@ -16,6 +16,7 @@ try{
     await route.fulfill({response,body:source+'\nwindow.driver={get game(){return game}, get state(){return state},input,activate};\n'})
   })
   await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
+  await page.locator('[data-action="slot1"]').click()
   await page.locator('[data-action="sound"]').click()
   await page.locator('[data-action="play"]').click()
   await page.evaluate(()=>{

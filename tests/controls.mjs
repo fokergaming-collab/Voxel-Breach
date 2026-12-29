@@ -10,10 +10,11 @@ const click=action=>page.locator('button[data-action="'+action+'"]:visible').fir
 try{
   await page.route('**/src/main.js*',async route=>{
     const response=await route.fetch()
-    const source=(await response.text()).replace("if(state==='playing'&&locked)mouse.apply(game,dt)","if(!window.manual&&state==='playing'&&locked)mouse.apply(game,dt)").replace("if(state==='playing')game.update(dt,input)","if(!window.manual&&state==='playing')game.update(dt,input)")
+    const source=(await response.text()).replace('function loop(t){','function loop(t){if(window.manual)return;')
     await route.fulfill({response,body:source+'\nwindow.driver={get game(){return game}, get state(){return state},prefs,mouse,input};\n'})
   })
   await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
+  await click('slot1')
   await click('settings')
   await page.locator('#sensitivity').press('ArrowLeft')
   await page.locator('#adsSensitivity').press('ArrowRight')
@@ -21,13 +22,14 @@ try{
   await page.locator('[value="tee"]').click()
   await page.locator('[data-key="dotColor"]').nth(2).click()
   await page.reload({waitUntil:'networkidle'})
+  await click('slot1')
   const values=await page.evaluate(()=>driver.prefs)
   assert.deepEqual([values.sensitivity,values.adsSensitivity,values.crossShape,values.dotColor],[49.5,59,'tee','#48ebff'])
   await click('play')
   await page.waitForFunction(()=>driver.game.time>.3&&document.pointerLockElement)
-  const result=await page.evaluate(()=>{
+  await page.evaluate(()=>{
     window.manual=true
-    const {game:g,input,mouse}=driver
+    const {game:g,input}=driver
     const draw=g.draw
     g.draw=()=>{}
     g.enemies.update=()=>{}
@@ -37,6 +39,26 @@ try{
       g.draw=draw
       g.draw()
     }
+  })
+  await page.keyboard.down('KeyX')
+  const crouch=await page.evaluate(()=>{
+    step(25)
+    return {y:driver.game.pos.y,drift:parseFloat(document.getElementById('reticle').style.getPropertyValue('--drift'))}
+  })
+  assert.ok(crouch.y<1.1&&crouch.drift<0)
+  await page.mouse.click(480,270)
+  const first=await page.evaluate(()=>{
+    step(1)
+    const g=driver.game
+    return {ammo:g.item.ammo,angle:g.ray.direction.angleTo(g.camera.getWorldDirection(g.point)),
+      drift:parseFloat(document.getElementById('reticle').style.getPropertyValue('--drift'))}
+  })
+  assert.equal(first.ammo,11)
+  assert.ok(first.angle<=.009*.581&&first.drift>crouch.drift)
+  await page.keyboard.up('KeyX')
+  const result=await page.evaluate(()=>{
+    const {game:g,input,mouse}=driver
+    step(25)
     const move=(dx,dy)=>document.dispatchEvent(new MouseEvent('mousemove',{movementX:dx,movementY:dy}))
     mouse.acquired(performance.now()-100)
     input.keys.add('KeyW');input.keys.add('ShiftLeft')
@@ -51,7 +73,6 @@ try{
     g.run.inventory.push({id:'smg',ammo:2,rarity:3})
     g.equip(1)
     step(15)
-    g.draw=draw
     return {warp,turn}
   })
   assert.equal(result.warp,0)
@@ -100,5 +121,5 @@ try{
     await page.screenshot({path:'test-results/biome'+Math.ceil(stage/10)+'.jpg'})
   }
   assert.deepEqual(errors,[])
-  console.log('OK automatic reload, held click, mouse spikes, persisted settings, optics and biomes')
+  console.log('OK crouched first shot, automatic reload, held click, mouse spikes, persisted settings, optics and biomes')
 }finally{await browser.close()}

@@ -9,7 +9,7 @@ import { crispSurface, softSurface, detailedFloor, lampGlows, streetDetails } fr
 
 const TAU = Math.PI * 2
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
-const palettes = [
+export const palettes = [
   {
     name: 'Złoty Bazar', theme: 'market', fog: 0.012, light: 4.3, ambient: 2.45,
     mapColors: { floor: '#41352f', wall: '#966f50', high: '#c19e79', edge: '#ecdfc3', accent: '#5fcfc4' },

@@ -30,6 +30,7 @@ try{
   })
   const shot=name=>page.screenshot({path:'test-results/'+name+'.jpg',quality:94})
   await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
+  await page.locator('[data-action="slot1"]').click()
   await page.locator('[data-action="play"]').click()
   await page.waitForFunction(()=>tracks.length===1)
   await page.evaluate(()=>{
@@ -48,17 +49,31 @@ try{
     const g=driver.game
     g.run.hp=76
     g.pitch=-.31
-    g.health.spawn({position:g.pos.clone().set(0,0,g.pos.z-3.1),aimHeight:1},0)
+    g.health.spawn({position:g.pos.clone().set(0,0,g.pos.z-7),aimHeight:1},0)
     for(let i=0;i<16;i++)tick(.05)
   })
+  const radarPlus=()=>page.evaluate(()=>{
+    const map=document.querySelector('#map')
+    const pixels=map.getContext('2d').getImageData(0,0,map.width,map.height).data
+    for(let i=0;i<pixels.length;i+=4){
+      if(pixels[i]===0x35&&pixels[i+1]===0xff&&pixels[i+2]===0x86)return true
+    }
+    return false
+  })
+  assert.ok(await radarPlus())
   await shot('health-drop')
   const hp=await page.evaluate(()=>{
     const g=driver.game
-    g.pos.z-=3.1
+    g.pos.z-=7
     tick(.03)
+    // Keep the player marker from covering an erroneously retained plus.
+    g.pos.z+=7
+    tick(.01)
     return [g.run.hp,document.querySelector('.healed')?.textContent]
   })
   assert.deepEqual(hp,[81,'+5 PZ'])
+  assert.equal(await radarPlus(),false)
+  await page.evaluate(()=>tick(.4))
   await shot('health-collected')
   await page.evaluate(()=>{
     const g=driver.game

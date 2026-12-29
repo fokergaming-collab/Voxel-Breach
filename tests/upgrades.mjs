@@ -14,6 +14,7 @@ try{
     await route.fulfill({response,body:source+'\nwindow.driver={get game(){return game}, get state(){return state},input};\n'})
   })
   await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
+  await page.locator('[data-action="slot1"]').click()
   await page.locator('#front [data-action=play]').click()
   await page.waitForFunction(()=>document.pointerLockElement===document.querySelector('#world'))
   await page.keyboard.press('Space')
@@ -25,6 +26,9 @@ try{
     }
     tick()
     if(g.transition)throw Error('Intro did not skip')
+    // Let the reserves enter before freezing AI for the held-trigger test.
+    for(let i=0;i<200&&g.enemies.list.length<g.enemies.remaining;i++)tick()
+    if(g.enemies.list.length!==g.enemies.remaining)throw Error('Missing reinforcements')
     g.enemies.update=()=>{}
     g.run.inventory.push({id:'smg',ammo:32,rarity:2})
     g.equip(1)

@@ -219,6 +219,16 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
   let feet=0, lastPlayer=null
   const playerVelocity=new V3()
   let time = 0, immunity = 0, nextWarning = 0, disposed = false
+  let multiplier=1, targetPlayer=null
+  const solo={id:0}, targets=[solo]
+  function setPlayers(count){
+    multiplier=clamp(Math.trunc(count)||1,1,4)
+    for(const e of list){
+      const fraction=e.hp/e.maxHp
+      e.maxHp=e.baseHp*multiplier
+      e.hp=fraction*e.maxHp
+    }
+  }
 
   function createUnit(config, spawn, index) {
     const {kind,boss=false,elite=false,scale=1,body} = config
@@ -246,11 +256,12 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     const veteran=cfg.standard?1.32:config===faction.guardian?2:
       faction.special.includes(config)?1.35:1
     const growth=1+Math.min(1.2,(stage-1)*.066)+Math.max(0,stage-3)*.021
-    const hp=Math.round(cfg.hp*(boss?1:elite?base:growth*veteran))
+    const baseHp=Math.round(cfg.hp*(boss?1:elite?base:growth*veteran)), hp=baseHp*multiplier
     list.push({
+      baseHp,
       kind, name:cfg.name, boss, elite, xp:timed&&stage>1&&!elite&&!boss?Math.round(cfg.xp*.65):cfg.xp, hp, maxHp:hp, radius:cfg.radius,
       height:cfg.height, aimHeight:cfg.aim, position, model, rig, cfg, shadow, material, glint,
-      phase:index*2.39, stride:0, speed:cfg.speed*(1+difficulty*.2), flash:0, recoil:0,
+      id:index, phase:index*2.39, stride:0, speed:cfg.speed*(1+difficulty*.2), flash:0, recoil:0,
       timer: boss||elite ? .65 : 1.15+(index%5)*.51, charge:0, pattern:0, attack:'', target:new V3(),
       sidestep:0, evadeAt:0, flank:index%2?1:-1, counter:false,
       dash:0, volley:0, nextShot:0,
@@ -271,6 +282,9 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     }
     queue.splice(Math.floor(queue.length/2),0,standard(chapter))
   }
+  // The encounter sequence is deterministic. IDs address the original
+  // configuration even after a wave has been partly eliminated.
+  const plan=roster.slice(0,opening).concat(queue)
   roster.slice(0,opening).forEach((cfg,i)=>createUnit(cfg,spots[i],i))
   const waves=queue.length?(stage===1||bossArena?2:3):1
   let wave=1, nextWave=7, serial=opening, quiet=0
@@ -281,7 +295,7 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     const final=wave+1===waves
     // Later squads guard the approach to the chest. Avoid spawning on a
     // player who has already crossed the arena, or inside a moving unit.
-    const options=spots.filter(p=>Math.hypot(p.x-player.x,p.z-player.z)>10&&
+    const options=spots.filter(p=>targets.every(t=>Math.hypot(p.x-t.pos.x,p.z-t.pos.z)>10)&&
       list.every(e=>Math.hypot(p.x-e.position.x,p.z-e.position.z)>3))
     const score=p=>Math.abs(Math.hypot(p.x-player.x,p.z-player.z)-17)+
       (final?Math.hypot(p.x-arena.exit.x,p.z-arena.exit.z)*1.25:0)
@@ -356,7 +370,13 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
         size:.022+Math.random()*.022,life:.09+Math.random()*.14})
     }
   }
-  function hurt(amount, source) {
+  function hurt(amount, source, victim=targetPlayer) {
+    if(victim?.id){
+      if(victim.immunity>0||victim.run.hp<=0)return
+      victim.immunity=.29
+      onDamage(Math.round(amount*damageScale),source.clone(),victim)
+      return
+    }
     if (immunity>0) return
     immunity = .29
     onDamage(Math.round(amount*damageScale), source.clone())
@@ -403,25 +423,24 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
       }
       // Swept cylinder test keeps fast bullets reliable on slow frames.
       const dx=tmp.x-p.x, dz=tmp.z-p.z
-      const t=clamp(((player.x-p.x)*dx+(player.z-p.z)*dz)/(dx*dx+dz*dz||1),0,1)
-      const hitHeight=p.y+(tmp.y-p.y)*t
-      if (hitHeight>=feet-shot.r && hitHeight < player.y+.24+shot.r && Math.hypot(p.x+dx*t-player.x,p.z+dz*t-player.z)<.35+shot.r) {
+      let victim,first=Infinity
+      for(const unit of targets){
+        const {pos,feet}=unit
+        const t=clamp(((pos.x-p.x)*dx+(pos.z-p.z)*dz)/(dx*dx+dz*dz||1),0,1)
+        const hitHeight=p.y+(tmp.y-p.y)*t
+        if(t<first&&hitHeight>=feet-shot.r && hitHeight < pos.y+.24+shot.r && Math.hypot(p.x+dx*t-pos.x,p.z+dz*t-pos.z)<.35+shot.r){
+          first=t
+          victim=unit
+        }
+      }
+      if(victim){
         rounds.splice(i,1)
-        hurt(shot.damage,shot.source)
+        hurt(shot.damage,shot.source,victim)
         if (disposed) return
         continue
       }
       p.copy(tmp)
-      instance.position.copy(p)
-      instance.quaternion.copy(shot.q)
-      instance.scale.set(shot.r*1.35,shot.r*1.35,shot.r*5.2)
-      instance.position.addScaledVector(shot.v,-.024)
-      draw(light,shot.color)
-      instance.position.copy(p)
-      instance.scale.setScalar(shot.r*2)
-      draw(light,white)
-      instance.scale.set(shot.r*2.7,shot.r*2.7,shot.r*1.06)
-      draw(light,shot.color)
+      drawRound(shot)
     }
     for (const mesh of [light,pieces]) {
       mesh.instanceMatrix.needsUpdate = true
@@ -429,7 +448,20 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     }
   }
 
-  function shoot(origin,dir,maxDistance,damage,weakBonus=0) {
+  function drawRound(shot){
+    instance.position.copy(shot.p)
+    instance.quaternion.copy(shot.q)
+    instance.scale.set(shot.r*1.35,shot.r*1.35,shot.r*5.2)
+    instance.position.addScaledVector(shot.v,-.024)
+    draw(light,shot.color)
+    instance.position.copy(shot.p)
+    instance.scale.setScalar(shot.r*2)
+    draw(light,white)
+    instance.scale.set(shot.r*2.7,shot.r*2.7,shot.r*1.06)
+    draw(light,shot.color)
+  }
+
+  function shoot(origin,dir,maxDistance,damage,weakBonus=0,preview=false) {
     ray.set(origin,dir)
     ray.far=maxDistance
     let enemy, hit
@@ -446,6 +478,7 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     }
     if (!hit) return null
     const headshot = hit.object===enemy.rig.weak
+    if(preview)return {distance:origin.distanceTo(hit.point),preview:true}
     return injure(enemy,origin,hit.point,damage*(headshot?1.65*(1+weakBonus):1),headshot)
   }
 
@@ -590,23 +623,27 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
       draw(light,i%4===0?0xffef89:color)
     }
   }
+  function drawWarning(z){
+    const e=z.owner,p=z.shape.position
+    const left=e.charge/e.duration
+    z.clock.scale.setScalar(left)
+    const wave=z.type==='wave'
+    perimeter(p,wave?z.radius+left*3:z.radius,24,.12+(1-left)*.48,wave?e.cfg.color:0xff5818,left*.45)
+    if(z.type!=='slam'&&z.type!=='wave'){
+      instance.position.copy(p)
+      instance.position.y+=1+left*4
+      instance.rotation.set(0,0,0)
+      instance.scale.set(.075,1.9,.075)
+      draw(light,0xff5818)
+    }
+  }
   function updateZones(dt,player) {
     for(let i=zones.length-1;i>=0;i--){
       const z=zones[i], e=z.owner, p=z.shape.position
-      const dist=Math.hypot(p.x-player.x,p.z-player.z)
+      const distanceTo=unit=>Math.hypot(p.x-unit.pos.x,p.z-unit.pos.z)
       if(!z.active){
         if(e.charge){
-          const left=e.charge/e.duration
-          z.clock.scale.setScalar(left)
-          const wave=z.type==='wave'
-          perimeter(p,wave?z.radius+left*3:z.radius,24,.12+(1-left)*.48,wave?e.cfg.color:0xff5818,left*.45)
-          if(z.type!=='slam'&&z.type!=='wave'){
-            instance.position.copy(p)
-            instance.position.y+=1+left*4
-            instance.rotation.set(0,0,0)
-            instance.scale.set(.075,1.9,.075)
-            draw(light,0xff5818)
-          }
+          drawWarning(z)
           continue
         }
         z.active=true
@@ -616,8 +653,10 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
           z.area.visible=false
           z.edge.material=countdown
         }else{
-          if(dist<z.radius&&feet<p.y+1.12&&player.y>p.y&&!blocked(walls,p,player)){
-            hurt(z.type==='slam'?19:e.boss?15:11,e.position)
+          for(const unit of targets){
+            if(distanceTo(unit)<z.radius&&unit.feet<p.y+1.12&&unit.pos.y>p.y&&!blocked(walls,p,unit.pos)){
+              hurt(z.type==='slam'?19:e.boss?15:11,e.position,unit)
+            }
           }
           if(z.type!=='venom'){
             removeZone(i)
@@ -632,17 +671,23 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
         const r=z.radius+z.age*waveSpeed
         z.shape.scale.setScalar(r)
         perimeter(p,r,52,.48,e.cfg.color)
-        if(!z.hit&&Math.abs(dist-r)<.7&&feet<.67&&!blocked(walls,p,player,0,true)){
-          hurt(16,e.position)
-          z.hit=true
+        for(const unit of targets){
+          if((unit.id?z.struck?.includes(unit.id):z.hit)||Math.abs(distanceTo(unit)-r)>=.7||unit.feet>=.67||blocked(walls,p,unit.pos,0,true))continue
+          hurt(16,e.position,unit)
+          if(unit.id)(z.struck??=[]).push(unit.id)
+          else z.hit=true
         }
         if(r>(e.boss?26:16))removeZone(i)
       }else{
         perimeter(p,z.radius,20,.17+.08*Math.sin(z.age*6),0x92ff21,z.age*.5)
         z.tick-=dt
-        if(z.tick<=0&&dist<z.radius&&feet<p.y+.45&&player.y>p.y&&!blocked(walls,p,player)){
-          hurt(6,e.position)
-          z.tick=.62
+        if(z.tick<=0){
+          for(const unit of targets){
+            if(distanceTo(unit)<z.radius&&unit.feet<p.y+.45&&unit.pos.y>p.y&&!blocked(walls,p,unit.pos)){
+              hurt(6,e.position,unit)
+              z.tick=.62
+            }
+          }
         }
         if(z.age>(e.boss||e.elite?3.7:2.35))removeZone(i)
       }
@@ -816,7 +861,7 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     }else if(e.attack!=='laser'&&(e.boss||e.pattern%2===0)){
       // Commit at wind-up. Changing direction still dodges a predicted volley.
       const lead=Math.min(.65,dist/19)*(e.boss?1:.75)
-      e.target.addScaledVector(playerVelocity,lead)
+      e.target.addScaledVector(targetPlayer?.velocity??playerVelocity,lead)
     }
     if (e.boss||e.elite) onSound('bossCharge')
   }
@@ -1003,8 +1048,22 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     animate(e,dt,Math.hypot(vx,vz),dist)
   }
 
-  function update(dt,player,footHeight=0) {
+  function update(dt,player,footHeight=0,others=[],alive=true) {
     if (disposed || dt<=0) return
+    solo.pos=player
+    solo.feet=footHeight
+    targets.length=0
+    if(alive)targets.push(solo)
+    for(const unit of others){
+      unit.immunity=Math.max(0,(unit.immunity||0)-dt)
+      unit.lastPos??=unit.pos.clone()
+      unit.velocity??=new V3()
+      tmp.copy(unit.pos).sub(unit.lastPos).setY(0)
+      unit.velocity.lerp(tmp.divideScalar(dt).clampLength(0,20),1-Math.exp(-7*dt))
+      unit.lastPos.copy(unit.pos)
+      if(unit.run.hp>0)targets.push(unit)
+    }
+    if(!targets.length)return
     feet=footHeight
     if(!lastPlayer)lastPlayer=player.clone()
     tmp.copy(player).sub(lastPlayer)
@@ -1013,13 +1072,162 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     lastPlayer.copy(player)
     time+=dt
     immunity=Math.max(0,immunity-dt)
-    reinforce(dt,player)
+    reinforce(dt,targets[0].pos)
     const banner=list.find(e=>e.cfg.standard)
     for (const e of list){
       e.boosted=!!banner&&e!==banner&&!e.elite&&!e.boss&&e.position.distanceToSquared(banner.position)<225
-      updateUnit(e,dt,player)
+      targetPlayer=targets[0]
+      for(const unit of targets){
+        if(e.position.distanceToSquared(unit.pos)<e.position.distanceToSquared(targetPlayer.pos))targetPlayer=unit
+      }
+      feet=targetPlayer.feet
+      updateUnit(e,dt,targetPlayer.pos)
     }
+    feet=footHeight
+    targetPlayer=null
     if (!disposed) effects(dt,player)
+  }
+  function syncRoster(next,ids){
+    if(!Number.isInteger(next)||next<opening||next>plan.length||ids.some((id,i)=>
+      !Number.isInteger(id)||id<0||id>=next||i>0&&id<=ids[i-1]))return false
+    if(serial!==next){
+      serial=next
+      queue.splice(0,queue.length,...plan.slice(serial))
+    }
+    if(list.length===ids.length&&list.every((e,i)=>e.id===ids[i]))return true
+    for(let i=list.length-1;i>=0;i--){
+      const e=list[i]
+      if(ids.includes(e.id))continue
+      root.remove(e.model,e.shadow)
+      list.splice(i,1)
+    }
+    for(const id of ids)if(!list.some(e=>e.id===id))createUnit(plan[id],arena.spawn,id)
+    list.sort((a,b)=>a.id-b.id)
+    return true
+  }
+
+  function saveZones(n,network=false){
+    return zones.map(({owner,type,shape,radius,active,age,tick,hit,struck})=>{
+      // One shockwave may reach party members at different times. Save
+      // only the host's hit locally, broadcast each player's bit online.
+      let mask=hit?1:0
+      if(network&&struck)for(const id of struck)mask|=1<<id
+      return [owner.id,type,n(shape.position.x),n(shape.position.z),radius,active,n(age),n(tick),mask]
+    })
+  }
+  function syncZones(data,playerId=0){
+    for(let i=0;i<data.length;i++){
+      const [id,type,x,z,radius,active,age,tick,mask]=data[i]
+      const owner=list.find(e=>e.id===id)
+      if(!owner||!Number.isFinite(x+z+radius+age+tick)||x<bounds.minX||x>bounds.maxX||z<bounds.minZ||z>bounds.maxZ)return
+      let a=zones[i]
+      if(!a||a.owner!==owner||a.type!==type||a.shape.position.x!==x||a.shape.position.z!==z||a.radius!==radius){
+        if(a)removeZone(i)
+        zone(owner,x,z,radius,type)
+        a=zones.pop()
+        zones.splice(i,0,a)
+      }
+      Object.assign(a,{active,age,tick,hit:!!(mask&(1<<playerId))})
+      const wave=type==='wave'
+      a.clock.visible=!active
+      a.area.visible=!(active&&wave)
+      a.area.material=active?poison:fill
+      a.edge.material=wave&&active?countdown:danger
+      a.shape.scale.setScalar(wave?radius+age*waveSpeed:radius)
+    }
+    while(zones.length>data.length)removeZone(zones.length-1)
+  }
+
+  const savedFields=['stride','flash','recoil','timer','charge','pattern','attack','sidestep',
+    'evadeAt','flank','counter','dash','volley','nextShot','guardUntil','duration','boosted']
+  function snapshot(){
+    return {time,immunity,nextWarning,wave,nextWave,serial,quiet,feet,
+      player:lastPlayer?.toArray()??null,velocity:playerVelocity.toArray(),
+      units:list.map(e=>({
+        id:e.id,position:e.position.toArray(),yaw:e.model.rotation.y,target:e.target.toArray(),
+        health:e.hp/e.maxHp,...Object.fromEntries(savedFields.map(key=>[key,e[key]]))
+      })),
+      rounds:rounds.map(s=>({p:s.p.toArray(),v:s.v.toArray(),source:s.source.toArray(),
+        color:s.color,r:s.r,life:s.life,damage:s.damage})),
+      zones:saveZones(n=>n)}
+  }
+  function restore(data){
+    if(!syncRoster(data.serial,data.units.map(e=>e.id)))throw Error('Nieprawidłowy skład fali')
+    ;({time,immunity,nextWarning,wave,nextWave,quiet,feet}=data)
+    lastPlayer=data.player?new V3().fromArray(data.player):null
+    playerVelocity.fromArray(data.velocity)
+    list.forEach((e,i)=>{
+      const state=data.units[i]
+      e.position.fromArray(state.position)
+      e.model.rotation.y=state.yaw
+      e.shadow.position.set(e.position.x,.024,e.position.z)
+      e.target.fromArray(state.target)
+      // Solo and co-op runs can resume at different party sizes.
+      e.hp=e.maxHp*state.health
+      for(const field of savedFields)e[field]=state[field]
+    })
+    rounds.length=0
+    for(const s of data.rounds){
+      const v=new V3().fromArray(s.v)
+      rounds.push({...s,p:new V3().fromArray(s.p),source:new V3().fromArray(s.source),v,
+        q:new THREE.Quaternion().setFromUnitVectors(forward,tmp.copy(v).normalize())})
+    }
+    syncZones(data.zones)
+  }
+
+  // Guests need the presentation state only. Quantize at the network
+  // boundary, keeping full precision for the host simulation and disk.
+  const compact=n=>Math.round(n*100)/100
+  function frame(){
+    return {time:compact(time),serial,
+      units:list.map(e=>{
+        const row=[e.id,compact(e.position.x),compact(e.position.z),compact(e.model.rotation.y),
+          Math.ceil(e.hp),e.maxHp,compact(e.flash),compact(e.recoil),Number(!!e.boosted)]
+        if(e.charge||e.dash||e.volley)row.push(e.attack,compact(e.charge),e.duration,compact(e.dash),e.volley,
+          compact(e.target.x),compact(e.target.y),compact(e.target.z))
+        return row
+      }),
+      rounds:rounds.map(({p,v,color,r})=>[compact(p.x),compact(p.y),compact(p.z),
+        compact(v.x),compact(v.y),compact(v.z),color,r]),
+      zones:saveZones(compact,true)}
+  }
+  const replica={p:new V3(),v:new V3(),q:new THREE.Quaternion()}
+  function applyFrame(data,dt=.05,playerId=0){
+    if(disposed||!Array.isArray(data?.units)||!Array.isArray(data.rounds)||!Array.isArray(data.zones)||
+      !Number.isFinite(data.time)||data.units.length>plan.length||data.rounds.length>150||data.zones.length>100||
+      !data.units.every(row=>Array.isArray(row)&&row.length>=9)||!data.zones.every(Array.isArray)||
+      !data.rounds.every(Array.isArray)||!syncRoster(data.serial,data.units.map(row=>row[0])))return
+    dt=clamp(dt,.001,.2)
+    time=data.time
+    light.count=0
+    list.forEach((e,i)=>{
+      const [,x,z,yaw,hp,maxHp,flash,recoil,boosted,attack='',charge=0,duration=1,dash=0,volley=0,
+        tx=0,ty=0,tz=0]=data.units[i]
+      const speed=Math.min(9,Math.hypot(e.position.x-x,e.position.z-z)/dt)
+      e.position.x=x
+      e.position.z=z
+      e.model.rotation.y=yaw
+      e.target.set(tx,ty,tz)
+      Object.assign(e,{hp,maxHp,flash:flash+dt,recoil:recoil+dt*4.4,boosted:!!boosted,attack,charge,duration,dash,volley})
+      animate(e,dt,speed,10)
+      if(charge>0)drawAim(e)
+    })
+    syncZones(data.zones,playerId)
+    for(const z of zones){
+      if(!z.active)drawWarning(z)
+      else if(z.type==='wave')perimeter(z.shape.position,z.shape.scale.x,52,.48,z.owner.cfg.color)
+      else perimeter(z.shape.position,z.radius,20,.17+.08*Math.sin(z.age*6),0x92ff21,z.age*.5)
+    }
+    for(const [x,y,z,vx,vy,vz,color,r] of data.rounds){
+      replica.p.set(x,y,z)
+      replica.v.set(vx,vy,vz)
+      replica.q.setFromUnitVectors(forward,tmp.copy(replica.v).normalize())
+      replica.color=color
+      replica.r=r
+      drawRound(replica)
+    }
+    light.instanceMatrix.needsUpdate=true
+    if(light.instanceColor)light.instanceColor.needsUpdate=true
   }
   function dispose() {
     if (disposed) return
@@ -1031,5 +1239,6 @@ export function createEnemies(scene, arena, stage, {timed=false, onWave=()=>{}, 
     resources.clear()
     geometry.clear()
   }
-  return {list, get remaining(){return list.length+queue.length}, update, previewBoss, shoot, melee, threat, dispose}
+  return {list, setPlayers, get remaining(){return list.length+queue.length}, update, previewBoss, shoot, melee, threat,
+    snapshot,restore,frame,applyFrame,dispose}
 }

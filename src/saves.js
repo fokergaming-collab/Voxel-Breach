@@ -1,0 +1,158 @@
+import {WEAPONS} from './arsenal.js'
+import {LAST_LEVEL,isBossLevel} from './campaign.js'
+import {freshRun} from './progression.js'
+import {movement} from './motion.js'
+import {btn,icon,panel,square} from './ui.js'
+import {heart,star} from './sprites.js'
+import {logo} from './logo.js'
+
+const slots=[1,2,3]
+const key=slot=>'vb1.slot'+slot
+const format=1
+const two=n=>String(n).padStart(2,'0')
+const runDefaults=freshRun(),motionDefaults=movement()
+const fields=['yaw','pitch','time','sceneryTime','aim','kick','injury','direction',
+  'knifeCooldown','slash','cooldown','reloading','opening','clearTime','chestLanding']
+
+// Keep scene objects, DOM references, network peers and audio outside the
+// save. During a flyover the camera is away from the playable position.
+export function snapshotGame(g){
+  return {
+    format,written:Date.now(),seed:g.seed,run:structuredClone(g.run),
+    position:(g.transition?.from??g.pos).toArray(),motion:{...g.motion},
+    ...Object.fromEntries(fields.map(k=>[k,g[k]??0])),
+    clear:g.clear,drop:g.drop?{...g.drop}:null,startView:g.opening?{...g.startView}:null,
+    enemies:g.enemies.snapshot(),health:g.health.snapshot()
+  }
+}
+
+function validWeapon(w){
+  return WEAPONS.some(g=>g.id===w?.id)&&Number.isInteger(w.rarity)&&w.rarity>=0&&w.rarity<=4&&
+    (w.mk===undefined||Number.isSafeInteger(w.mk)&&w.mk>=0)
+}
+const vector=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite)
+function validFields(obj,defaults){
+  return obj&&Object.keys(defaults).every(k=>typeof defaults[k]==='boolean'?typeof obj[k]==='boolean':
+    typeof defaults[k]==='number'?Number.isFinite(obj[k]):obj[k]&&typeof obj[k]==='object')
+}
+function valid(data){
+  if(data?.format!==format||!Number.isSafeInteger(data.seed)||!Number.isSafeInteger(data.written))return false
+  const {run:r,enemies:e}=data
+  return validFields(r,runDefaults)&&validFields(r.mods,runDefaults.mods)&&validFields(data.motion,motionDefaults)&&
+    Number.isInteger(r.stage)&&r.stage>=1&&r.stage<=LAST_LEVEL&&r.hp>0&&r.hp<=r.maxHp&&
+    Number.isInteger(r.active)&&Array.isArray(r.inventory)&&r.inventory[r.active]&&
+    r.inventory.length<=WEAPONS.length&&r.inventory.every(w=>validWeapon(w)&&Number.isInteger(w.ammo)&&w.ammo>=0)&&
+    vector(data.position)&&fields.every(k=>Number.isFinite(data[k]))&&typeof data.clear==='boolean'&&
+    (!data.drop||validWeapon(data.drop))&&(!data.opening||data.drop&&['x','y','z','yaw','pitch'].every(k=>Number.isFinite(data.startView?.[k])))&&
+    Array.isArray(data.health)&&Array.isArray(e?.units)&&Number.isInteger(e.serial)&&
+    e.units.every(u=>Number.isInteger(u.id)&&u.health>0&&u.health<=1&&vector(u.position)&&vector(u.target))&&
+    Array.isArray(e.zones)&&Array.isArray(e.rounds)&&vector(e.velocity)&&(!e.player||vector(e.player))&&
+    e.rounds.every(s=>vector(s.p)&&vector(s.v)&&vector(s.source))
+}
+
+export function restoreGame(g,data,discovered=[]){
+  if(!valid(data))throw Error('Nie można odczytać zapisu')
+  g.discovered=new Set(discovered)
+  g.seed=data.seed
+  g.run=structuredClone(data.run)
+  g.load(true)
+  g.enemies.restore(data.enemies)
+  g.boss=g.enemies.list.find(e=>e.boss||e.elite)
+  g.health.restore(data.health)
+  for(const field of fields)g[field]=data[field]
+  g.motion={...data.motion}
+  g.pos.fromArray(data.position)
+  g.camera.rotation.set(g.pitch,g.yaw,0,'YXZ')
+  g.startView=data.startView?{...data.startView}:null
+  g.clear=data.clear
+  g.drop=data.drop?{...data.drop}:null
+  if(g.clear){
+    // A claimed case still has a solid lid. Its discarded reward must
+    // neither return to the player nor become available a second time.
+    const claimed=isBossLevel(g.run.stage)&&!g.drop
+    g.objects.clear(claimed?g.item:g.drop,g.run.mods)
+    g.objects.update(g.clearTime,g.time,false)
+    if(g.opening)g.objects.update(g.opening,g.time,true)
+    if((g.drop||claimed)&&g.chestLanding<=0)g.landChest()
+    if(claimed)g.claimChest()
+  }
+}
+
+export function readSlot(slot){
+  if(!slots.includes(slot))return null
+  try{
+    const data=JSON.parse(localStorage.getItem(key(slot)))
+    return valid(data)?data:null
+  }catch{return null}
+}
+export function saveSlot(slot,game){
+  if(!slots.includes(slot))return false
+  try{
+    const data=snapshotGame(game)
+    if(!valid(data))return false
+    localStorage.setItem(key(slot),JSON.stringify(data))
+    return true
+  }catch{return false}
+}
+export function eraseSlot(slot){
+  if(!slots.includes(slot))return false
+  try{
+    localStorage.removeItem(key(slot))
+    return true
+  }catch{return false}
+}
+
+// A numbered game cartridge, with a matching plastic shell on each file.
+function cartridge(slot){
+  const numeral=['M17 14H21V22H23V24H16V22H18V17H16V15H17Z',
+    'M15 14H23V15H24V20H18V22H24V24H15V18H21V16H15Z',
+    'M15 14H23V15H24V23H23V24H15V22H21V20H17V18H21V16H15Z'][slot-1]
+  return `<svg viewBox="0 0 40 40" aria-hidden="true">
+    <path d="M5 3H32V6H35V36H32V38H6V36H3V5H5Z" fill="#12172b" stroke="#101323" stroke-width="2"/>
+    <path d="M6 4H31V7H34V34H31V36H7V34H5V6H6Z" fill="var(--slot-shadow)"/>
+    <path d="M6 4H31V7H33V32H31V33H6Z" fill="var(--slot-color)"/>
+    <path d="M6 4H31V6H8V31H6Z" fill="#fff" opacity=".6"/>
+    <path fill="#12172b" d="M10 4H29V10H10ZM10 12H29V26H10ZM10 29H29V36H10Z"/>
+    <path fill="#52607a" d="M12 4H27V8H12ZM12 14H27V24H12Z"/>
+    <path fill="#1e2b43" d="M23 4H26V7H23ZM12 15H27V24H12Z"/>
+    <path fill="var(--slot-color)" d="${numeral}"/>
+    <path fill="#fcb545" d="M12 31H14V35H12ZM15 31H17V35H15ZM18 31H20V35H18ZM21 31H23V35H21ZM24 31H26V35H24Z"/>
+    <path fill="#fff" d="M6 6H8V11H6ZM9 4H10V6H9ZM31 8H33V10H31Z"/>
+    <path fill="var(--slot-shadow)" d="M6 26H9V28H6ZM6 30H9V32H6ZM30 26H33V28H30ZM30 30H33V32H30Z"/>
+  </svg>`
+}
+function slotCard(slot,active){
+  const data=readSlot(slot),r=data?.run
+  let broken=false
+  try{broken=!data&&localStorage.getItem(key(slot))!==null}catch{}
+  const stamp=new Date(data?.written)
+  const date=r?`${two(stamp.getDate())}.${two(stamp.getMonth()+1)}.${stamp.getFullYear()} · ${two(stamp.getHours())}:${two(stamp.getMinutes())}`:''
+  return `<div class="save-file${active===slot?' current':''}">
+    <button class="save-pick" data-action="slot${slot}" aria-keyshortcuts="${slot}" ${broken?'disabled':''}>
+      <span class="save-art">${cartridge(slot)}</span>
+      <span class="save-label">Zapis ${two(slot)}${r?.sandbox?' · Trening':''}</span>
+      <span class="save-title">${r?'Arena '+two(r.stage):broken?'Błąd odczytu':'Nowa gra'}</span>
+      ${r?`<span class="save-status">${heart} ${r.hp}/${r.maxHp} ${star} Poz. ${r.level}</span>`:''}
+      <span class="save-date">${date||(broken?'Zresetuj ten zapis':'Wolne miejsce')}</span>
+      <span class="save-go">${r?'Kontynuuj':'Wybierz'} ${icon('ChevronsRight')}</span>
+    </button>
+    ${r||broken?`<button class="save-reset" data-action="reset${slot}" aria-label="Zresetuj zapis ${slot}">${icon('RotateCw')} Zresetuj</button>`:''}
+  </div>`
+}
+export function slotsPage(active=0){
+  const title=logo.replaceAll('VOXEL','slotVOXEL').replaceAll('BREACH','slotBREACH')
+  return `<section class="save-menu" aria-labelledby="save-head">
+    ${active?square('back','ArrowLeft','Wróć do menu'):''}
+    ${title}
+    <h2 id="save-head">Wybierz zapis</h2>
+    <div class="save-grid">${slots.map(n=>slotCard(n,active)).join('')}</div>
+    <p>Zapisy są przechowywane w tej przeglądarce.</p>
+  </section>`
+}
+export function resetPage(slot){
+  if(!slots.includes(slot))return slotsPage()
+  return panel('Zresetować zapis '+two(slot)+'?',
+    `<p>Usuniesz postępy, broń i ulepszenia z tej rozgrywki. Pozostałe zapisy i statystyki zostaną zachowane.</p>
+    <nav>${btn('slots','Anuluj','ArrowLeft')}${btn('erase'+slot,'Zresetuj zapis','RotateCw','primary')}</nav>`,
+    'Tej operacji nie można cofnąć','save-confirm',false)
+}

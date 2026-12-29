@@ -583,7 +583,11 @@ export function sfx(name,gun,distance=0){
   const pitch=custom?1:handling||name==='aim'?(weapons[sample]?.[0]??1)*(model?.pitch??1):name==='fire'?(model?.pitch??1):1
   source.playbackRate.value=pitch*(1+(Math.random()*2-1)*variance)
   const impact=name==='masonry'||name==='ricochet'
-  if(impact){
+  if(name==='fire'&&distance>0){
+    const level=ctx.createGain()
+    level.gain.value=.42/(1+distance*.09)
+    source.connect(level).connect(bus)
+  }else if(impact){
     const distanceGain=ctx.createGain()
     distanceGain.gain.value=1/(1+distance*.045)
     source.connect(distanceGain).connect(bus)

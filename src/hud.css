@@ -80,6 +80,7 @@
 #slideDial .icon{z-index:1;stroke-width:3}
 #slideState{font-size:1.28em}
 #reticle,#marker,#intro,#reload,#prompt{top:50%;left:50%;translate:-50% -50%}
+#reticle svg{overflow:visible}
 #danger{background:radial-gradient(closest-side,transparent 58%,#cb12024a 90%,#e013059e 145%)}
 #damageDir{left:50%;top:50%;width:0;height:0}
 #damageDir:before{content:'';position:absolute;top:-17vh;left:-32px;width:64px;height:12px;clip-path:polygon(0 100%,50% 0,100% 100%,50% 64%);background:#ff3617}
@@ -114,7 +115,10 @@
 #touch #use{right:32%;bottom:32%;background:#ff852bdd}
 .touch-top{display:flex;top:4%;left:21%;gap:8px}
 .touch-top .square{width:32px;height:32px;font-size:15px}
-#touch #slide{left:25%;right:auto;bottom:23%}
+#touch #slide,#touch #crouch{left:25%;right:auto;bottom:23%}
+#touch #crouch{margin-left:calc(clamp(39px,6.6vw,68px) + 10px)}
+#crouch svg{rotate:180deg}
+#touch #crouch[aria-pressed=true]{color:#10283b;background:#89fff1;border-color:#e6ffff}
 #touch #jump{right:5%;bottom:52%}
 #touch #knife{right:28%;bottom:42%;font-size:1.35rem}
 #touch #use{right:28%;bottom:22%;background:#ff852bdd}
@@ -135,7 +139,7 @@
   #intro b{font-size:1.56em}
   #boss:not([hidden])~#intro{top:28%}
   #stick{width:min(24vh,14vw);bottom:33%}
-  #touch #slide{bottom:35%}
+  #touch #slide,#touch #crouch{bottom:35%}
   #touch #jump{bottom:51%}
   .touch-top{left:auto;right:calc(var(--small-radar) + 22px);gap:4px}
   #gain{right:calc(100% + .23em)}
@@ -156,7 +160,7 @@
   #prompt{bottom:14%;font-size:1.08em}
   .touch-top{left:48%;right:auto;top:14vw;transform:translateX(-50%);gap:.58em}
   #stick{width:23vw;bottom:25%}
-  #touch #slide{left:10%;bottom:42%}
+  #touch #slide,#touch #crouch{left:10%;bottom:42%}
   #touch #jump{bottom:34%;right:28%}
   #touch #aim{bottom:42%;right:9%}
   #touch #knife{right:26%;bottom:43%}

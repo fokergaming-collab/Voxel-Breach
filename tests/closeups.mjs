@@ -17,6 +17,7 @@ try{
     await route.fulfill({response,body:source+'\nwindow.driver={get game(){return game},input};\n'})
   })
   await page.goto(process.argv[2]||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
+  await page.locator('[data-action="slot1"]').click()
   assert.deepEqual(errors,[])
   await page.locator('[data-action="play"]').click()
   await page.evaluate(()=>{

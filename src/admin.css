@@ -1,0 +1,153 @@
+#admin .panel{
+  width:min(940px,calc(100vw - 28px));padding:clamp(16px,3vh,28px);
+  --gap:clamp(10px,1.9vh,18px);--chip:#253650;--accent:var(--hot);
+}
+#admin header,#admin .configTabs button,#admin .btn,
+.admin-name,.admin-rarity,.admin-notice{display:flex;align-items:center;gap:10px}
+#admin header,.admin-name{justify-content:space-between}
+#admin header{margin-bottom:var(--gap)}
+#admin header h2{margin-bottom:0;font:400 clamp(29px,5vh,42px)/1 var(--face)}
+#admin .square{width:38px;height:38px}
+#admin .configTabs button{justify-content:center;line-height:1;height:39px}
+#admin .icon{width:1em;height:1em}
+#admin button:hover{filter:brightness(1.23)}
+#admin button:focus-visible{outline-offset:1px}
+#admin .btn{font:400 22px/1 var(--face);height:48px;padding:0 10px;letter-spacing:.3px}
+#admin button[aria-pressed=true]:not([data-color],[data-gun],[data-chapter]){
+  background:linear-gradient(#ffbd53,#ff8928);color:#281b19;box-shadow:inset 0 2px #ffda84,inset 0 -3px #be4d16;
+}
+.admin-body{display:grid;grid-template-columns:1.13fr 1fr;gap:var(--gap);margin:var(--gap) 0}
+.admin-options{
+  display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;
+  height:clamp(388px,54vh,496px);padding:3px;overflow:auto;touch-action:pan-y;
+}
+#admin :is(.admin-options,.admin-stages,.admin-views,.admin-rate) button{
+  display:flex;align-items:center;gap:7px;justify-content:center;min-width:0;
+  background:linear-gradient(165deg,#39506c99,var(--chip));border:1px solid #53678366;border-radius:11px;
+  box-shadow:inset 0 1px #ffffff18,0 2px #10192b;font:400 23px/1 var(--face);
+}
+#admin .guns{grid-template-columns:repeat(5,minmax(0,1fr))}
+#admin .guns button{flex-direction:column;gap:2px;padding:3px;font:600 13px/1 Barlow,sans-serif;--paint:var(--accent)}
+#admin .guns svg{width:95%;height:clamp(26px,4.2vh,36px);max-width:71px}
+#admin :is(.guns,.warp) button[aria-pressed=true]{
+  outline:2px solid var(--accent);outline-offset:-1px;background:color-mix(in srgb,var(--accent) 24%,#142035)
+}
+#admin .warp button{padding:0 10px;justify-content:start;text-align:start;font:600 16px Barlow,sans-serif}
+#admin .warp b{color:var(--accent);font:400 28px/1 var(--face);width:1.1em}
+#admin .clips button{justify-content:start;gap:14px;padding:0 16px}
+#admin .clips button:not([aria-pressed=true]) .icon{color:#8ed8ff}
+.admin-detail{display:flex;min-width:0;flex-direction:column;gap:12px;padding:3px 0}
+.admin-scene,#admin .destination{
+  position:relative;flex:1;overflow:hidden;border-radius:16px;box-shadow:inset 0 3px 5px #0e162a99,0 1px #ffffff23;
+  background:radial-gradient(ellipse at 50% 80%,#60ddff4a,#1b284100 70%),
+    linear-gradient(#7294b214 1px,transparent 1px) center/30px 30px,
+    linear-gradient(90deg,#7294b214 1px,transparent 1px) center/30px 30px,#101a2c;
+}
+.admin-scene{min-height:180px}
+.admin-scene::before{
+  content:'';position:absolute;inset:auto 16% 4%;height:15%;border-radius:50%;
+  border:1px solid #78d5ff61;box-shadow:0 0 12px #80f3ff26,inset 0 0 10px #80f3ff26;
+  background:radial-gradient(closest-side,#0b1429d6,#0b142975 60%,transparent);
+}
+.admin-scene.first::before{display:none}
+.admin-scene canvas{width:100%;height:100%;position:absolute;inset:0;touch-action:none}
+.admin-scene:not(.first) canvas{cursor:grab}
+.admin-scene canvas:active{cursor:grabbing}
+.admin-scene span{position:absolute;right:13px;top:11px;color:#bfd0df;font-size:13px;pointer-events:none}
+.admin-scene span .icon{margin-right:4px}
+#admin .uniform{position:absolute;top:15px;left:15px;display:grid;gap:10px}
+#admin .uniform button{width:20px;height:20px;border-radius:7px;background:var(--accent);box-shadow:inset 0 2px #fff5,inset 0 -3px #0003}
+#admin .uniform button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
+.admin-name h3{font:400 32px/.9 var(--face)}
+.admin-name span,.admin-rarity,.admin-notice{margin:0;color:#c2d2e6;font-size:15px}
+.admin-rarity select{
+  border-radius:8px;background:#111b2d;padding:5px 8px;cursor:pointer;border:1px solid #e8f4ff25;
+  font:inherit;
+}
+.admin-rarity b{color:white;font:400 24px/1 var(--face);margin-left:auto}
+.admin-grant,.admin-views,.admin-rate,.admin-stages{display:grid;gap:8px;grid-template-columns:2fr 3fr}
+#admin .admin-grant .btn{gap:7px;font-size:clamp(18px,2.4vw,22px);white-space:nowrap}
+.admin-views,.admin-rate{grid-auto-rows:41px}
+.admin-rate{grid-template-columns:1.65fr repeat(3,1fr)}
+.admin-stages{grid-template-columns:repeat(5,1fr);grid-auto-rows:48px}
+.admin-stages svg{width:20px;height:20px}
+#admin .destination{
+  display:grid;place-content:center;justify-items:center;min-height:160px;
+  background:radial-gradient(ellipse at top,color-mix(in srgb,var(--accent) 25%,#182c41),#101927);
+}
+#admin .destination svg{height:clamp(52px,9vh,80px);filter:drop-shadow(0 3px 0 #11192f88)}
+#admin .destination small{margin:6px 0 2px;font-size:20px;color:var(--accent)}
+#admin .destination h3{font:400 clamp(29px,4.7vh,39px)/1 var(--face)}
+#admin .destination strong{margin-top:9px;color:#ccdef0}
+.admin-notice{padding-top:12px;border-top:1px solid #ffffff24;font-size:14px}
+#admin .admin-notice .icon{width:21px;height:21px;color:var(--hot)}
+#admin dialog{width:min(390px,92vw);text-align:center;background:#203049;color:#fff;padding:26px;border:3px solid #0a1326;border-radius:21px;box-shadow:var(--rim)}
+#admin dialog::backdrop{background:#050a16c7;backdrop-filter:blur(7px)}
+#admin dialog p{margin:14px 0 21px}
+@media(min-width:661px) and (max-width:850px){
+  #admin .panel{padding:15px}
+  .admin-body{grid-template-columns:1.08fr 1fr}
+  #admin .clips button{font-size:20px;padding:0 7px;gap:6px}
+  #admin .warp button{font-size:14px}
+  #admin .guns button{font-size:11px}
+  #admin .admin-grant .btn{padding:0 4px;gap:4px}
+  .admin-name span,.admin-rarity{font-size:13px}
+}
+@media(max-width:660px){
+  #admin .panel{padding:13px;width:min(460px,calc(100vw - 22px))}
+  #admin header h2{font-size:clamp(23px,7vw,32px)}
+  #admin .configTabs button{font-size:19px;gap:4px;height:36px}
+  #admin .admin-body{grid-template-columns:1fr}
+  #admin .admin-options{height:auto;max-height:226px;grid-auto-rows:minmax(40px,auto);gap:5px}
+  #admin .admin-options.guns{grid-auto-rows:49px;max-height:217px}
+  #admin .guns button{font-size:11px;min-height:49px}
+  #admin .guns svg{height:26px}
+  #admin .warp button{font-size:13px;padding:1px 5px}
+  #admin .clips button{font-size:21px;gap:6px;padding:0 7px}
+  .admin-scene{min-height:clamp(175px,25vh,245px)}
+  .admin-detail{gap:9px}
+  .admin-name span,.admin-rarity,.admin-notice{font-size:13px}
+  .admin-name h3{font-size:27px}
+  #admin .admin-grant .btn{padding:0 4px;gap:3px}
+  .admin-rate,.admin-views,.admin-stages{grid-auto-rows:39px}
+  #admin .admin-stages button{gap:2px}
+  #admin .btn{height:42px}
+}
+@media(max-width:370px){
+  #admin .configTabs .icon,#admin .clips .icon,#admin .admin-grant .icon,.admin-rarity b,#admin .admin-views .icon{display:none}
+  #admin .admin-rate button{font-size:19px}
+  #admin .guns{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(min-width:661px) and (max-height:610px){
+  #admin .panel{padding:12px 16px}
+  #admin header h2{font-size:27px}
+  #admin .configTabs button{height:31px;font-size:19px}
+  #admin .admin-options{height:300px;gap:6px}
+  #admin .guns button{font-size:11px;min-height:42px}
+  #admin .guns svg{height:22px}
+  .admin-scene{min-height:153px}
+  .admin-detail{gap:8px}
+  .admin-notice{font-size:12px;padding-top:7px}
+  #admin .btn{height:38px}
+  .admin-rate,.admin-views,.admin-stages{grid-auto-rows:36px}
+}
+@media(min-width:661px) and (max-height:475px){
+  #admin .panel{padding:10px 12px;--gap:7px}
+  #admin header{float:left;height:34px}
+  #admin header h2{font-size:23px}
+  #admin .square{position:absolute;right:11px;width:34px;height:34px}
+  #admin .configTabs{margin:0 43px 7px auto;width:55%;padding:3px}
+  #admin .configTabs button{height:28px}
+  #admin .admin-body{clear:both}
+  #admin .admin-options{height:clamp(220px,66vh,285px);grid-auto-rows:minmax(38px,1fr);gap:4px}
+  #admin .guns button{min-height:38px;gap:0}
+  .admin-scene,#admin .destination{min-height:130px}
+  .admin-detail{gap:6px}
+  .admin-name h3{font-size:24px}
+  .admin-rarity select{padding:3px}
+  #admin .admin-notice{margin:0;padding:4px 0 0;line-height:1.15}
+  #admin .admin-grant .btn{height:32px}
+  #admin .admin-views button,.admin-rate button{font-size:19px}
+  #admin .destination svg{height:38px}
+  #admin .uniform{top:12px;left:12px;gap:7px}
+}

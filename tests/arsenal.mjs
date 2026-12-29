@@ -72,6 +72,7 @@ try{
     await route.fulfill({response,body:src+'\nwindow.driver={get game(){return game},input,WEAPONS}\n'})
   })
   await page.reload({waitUntil:'networkidle'})
+  await page.locator('[data-action="slot1"]').click()
   await page.locator('[data-action="sound"]').click()
   await page.locator('[data-action="play"]').click()
   await page.waitForFunction(()=>document.pointerLockElement)

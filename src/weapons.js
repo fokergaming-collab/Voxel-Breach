@@ -1000,7 +1000,7 @@ export function createViewmodel(scene) {
     if (rig.id === 'revolver') rig.cylinder.rotation.z += Math.PI/3
     if (rig.weapon.id === 'shuriken') spin += Math.PI/8
   }
-  function update(dt, { moving = false, sprinting = false, reload = 0, aim = 0, aspect = 16/9, slide:sliding = 0, vertical = 0, slash = 0 } = {}) {
+  function update(dt, { moving = false, sprinting = false, reload = 0, aim = 0, aspect = 16/9, slide:sliding = 0, crouch = 0, vertical = 0, slash = 0 } = {}) {
     if (!rig) return
     const { id, small, group, kick, eye, cylinder, flash, weapon } = rig
     shot += dt
@@ -1008,7 +1008,7 @@ export function createViewmodel(scene) {
     draw = Math.min(1, draw + dt*3.6)
     walk = THREE.MathUtils.damp(walk, moving ? 1 : 0, 13, dt)
     run = THREE.MathUtils.damp(run, sprinting && moving && !aim ? 1 : 0, 11, dt)
-    stride += dt*(8+run*4)*walk
+    stride += dt*(8+run*4-2*crouch)*walk
     const smooth=THREE.MathUtils.smoothstep
     const lift = smooth(reload,0,.235)-smooth(reload,.71,1), lower = (1-draw)**3
     const handling = small ? 1 : id==='minigun' ? .86 : rig.optical ? .92 : .95
@@ -1016,8 +1016,8 @@ export function createViewmodel(scene) {
     const align = 4*hip*(1-hip)
     const recoil = shot>.65 ? 0 : Math.min(1, shot*52) * Math.exp(-Math.max(0, shot-.019) * 19)
     const settle = Math.sin(Math.PI*smooth(shot,.087,.242))*.095
-    const pop = (recoil-settle) * kick * (1-aim*.77)
-    const sway = hip * (.007+run*.006)
+    const pop = (recoil-settle) * kick * (1-aim*.77) * (1-.24*crouch)
+    const sway = hip * (.007+run*.006) * (1-.45*crouch)
     const height = eye*.001
     // Frame the actual barrel tip in the lower right, including extended
     // barrels. The grip stays farther right, and only ADS aligns the sights.
@@ -1045,8 +1045,11 @@ export function createViewmodel(scene) {
       -.029*hip + pop*.125 - lift*roll - run*.16 + Math.sin(stride)*walk*sway*1.6 - .085*align*weight,
       'YXZ',
     )
-    group.rotation.z-=sliding*.27*hip
-    group.position.y-=(sliding*.024+vertical*.0017)*hip
+    // Brace the grip nearer the shoulder without moving the ADS sight line.
+    const brace=crouch*hip*(1-sliding)
+    group.rotation.z+=.055*brace-sliding*.27*hip
+    group.position.x-=.026*brace*Math.min(1,aspect)
+    group.position.y+=.018*brace-(sliding*.024+vertical*.0017)*hip
     if(slash&&!knife)knife=makeKnife(scene)
     if(knife)knife.update(slash,aspect)
     const tuck=THREE.MathUtils.smoothstep(slash,0,.09)-THREE.MathUtils.smoothstep(slash,.402,SLASH_DURATION)

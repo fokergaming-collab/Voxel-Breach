@@ -13,10 +13,11 @@ try{
   await mkdir('test-results',{recursive:true})
   await page.route('**/src/main.js*',async route=>{
     const response=await route.fetch()
-    const source=(await response.text()).replace("if(state==='playing')game.update(dt,input)","if(state==='playing'&&!window.manual)game.update(dt,input)")
+    const source=(await response.text()).replace('function loop(t){','function loop(t){if(window.manual)return;')
     await route.fulfill({response,body:source+'\nwindow.driver={get game(){return game}, get state(){return state},input,activate};\n'})
   })
   await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
+  await click('slot1')
   await click('play')
   await page.waitForFunction(()=>window.driver?.game?.time>.4,null,{timeout:25000})
   const get=()=>page.evaluate(()=>{const {state,game:g}=driver;return {state,stage:g.run.stage,hp:g.run.hp,kills:g.run.kills,xp:g.run.xp,level:g.run.level,alive:g.enemies.list.length,boss:g.boss?.name,clear:g.clear,drop:g.drop,inventory:g.run.inventory.map(i=>i.id)}})

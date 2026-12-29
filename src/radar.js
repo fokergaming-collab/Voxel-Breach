@@ -93,7 +93,7 @@ function special(c,x,z,elite,time){
   rect(c,0,0,size-1.6,size-1.6,.1,elite?'#8a218d':'#d73322')
   c.restore()
 }
-export function radar(g){
+export function radar(g,position=g.pos,yaw=g.yaw){
   const c=document.getElementById('map').getContext('2d')
   c.clearRect(0,0,width,height)
   c.drawImage(base,0,0)
@@ -101,8 +101,8 @@ export function radar(g){
   c.setTransform(...transform)
   c.lineCap=c.lineJoin='round'
   c.save()
-  c.translate(g.pos.x,g.pos.z)
-  c.rotate(-g.yaw)
+  c.translate(position.x,position.z)
+  c.rotate(-yaw)
   const half=Math.min(1.23,Math.atan(Math.tan(g.camera.fov*Math.PI/360)*g.camera.aspect))
   const sector=c.createRadialGradient(0,0,0,0,0,16)
   sector.addColorStop(0,'#28ffebdb')
@@ -131,6 +131,23 @@ export function radar(g){
       c.restore()
     }
   }
+  for(const {to:{x,z},taken} of g.health?.items??[]){
+    if(taken)continue
+    c.save()
+    c.translate(x,z)
+    c.scale(marker,marker)
+    disc(c,0,0,2.46,'#062b24','#77ffb5',.25)
+    for(let i=0;i<2;i++){
+      rect(c,0,0,1.26,3.8,.14,'#35ff86')
+      c.rotate(Math.PI/2)
+    }
+    c.restore()
+  }
+  for(const unit of g.coop?.others??[]){
+    const {x,z}=unit.pos
+    disc(c,x,z,1.98*marker,unit.run.hp?unit.color:'#626c80','#101729',.52*marker)
+    disc(c,x,z,.79*marker,'white')
+  }
   for(const e of g.enemies.list){
     const {x,z}=e.position
     if(e.cfg.standard){
@@ -142,8 +159,8 @@ export function radar(g){
       disc(c,x-.17*marker,z-.28*marker,.65*marker,'#ff9585')
     }
   }
-  c.translate(g.pos.x,g.pos.z)
-  c.rotate(-g.yaw)
+  c.translate(position.x,position.z)
+  c.rotate(-yaw)
   c.scale(marker,marker)
   c.beginPath()
   c.moveTo(0,-3.15);c.lineTo(2.42,2.1);c.lineTo(0,1.32);c.lineTo(-2.42,2.1);c.closePath()

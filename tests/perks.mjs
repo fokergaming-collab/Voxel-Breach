@@ -19,6 +19,7 @@ try {
   })
   await mkdir('test-results',{recursive:true})
   await page.goto(process.argv[2]||process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
+  await page.locator('[data-action="slot1"]').click()
   const sets=await page.evaluate(async()=>{
     const {upgrades,freshRun}=await import('/src/progression.js')
     const run={...freshRun(),stage:3,level:2,pending:1}

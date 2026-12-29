@@ -1,0 +1,265 @@
+import * as T from 'three'
+import {WEAPONS,createViewmodel,SLASH_DURATION} from './weapons.js'
+import {equipDrop,weaponStats,rarities,colors} from './progression.js'
+import {CHAPTER_SIZE,chapterIndex,isEliteLevel,isBossLevel,startsChapter} from './campaign.js'
+import {palettes} from './arena.js'
+import {createTeammate,TEAM_COLORS} from './teammate.js'
+import {lighting} from './objects.js'
+import {weaponIcon,skull,flag,star} from './sprites.js'
+import {icon} from './ui.js'
+import {sfx} from './audio.js'
+import './admin.css'
+
+const tabs=[['guns','Rifle','Broń'],['warp','Scan','Teleport'],['clips','Play','Animacje']]
+const clips=[
+  ['idle','Target','Postawa'],['walk','Footprints','Chód'],['run','ChevronsRight','Sprint'],
+  ['jump','ChevronsUp','Skok'],['crouch','ShieldPlus','Kucanie'],['slide','MoveRight','Wślizg'],
+  ['aim','Focus','Celowanie'],['fire','Crosshair','Strzał'],['reload','RotateCw','Przeładowanie'],['knife','Knife','Cios nożem'],
+]
+const {smoothstep}=T.MathUtils
+const two=n=>String(n).padStart(2,'0')
+const control=(key,label,image,cl='')=>`<button data-admin="${key}" class="${cl}">${icon(image)}${label}</button>`
+
+function grant(game,w,rarity,all){
+  const run=game.run
+  run.sandbox=true
+  function give(g){
+    const current=run.inventory.find(item=>item.id===g.id)
+    equipDrop(run,{...current,id:g.id,rarity:Math.max(current?.rarity??0,rarity)})
+  }
+  if(all)for(const g of WEAPONS)if(g!==w)give(g)
+  give(w)
+  // Keep the new loadout in sync even when a flyover is in progress.
+  game.slash=0
+  game.applyWeapon()
+}
+
+// The preview owns its rig, camera and timeline. Previewing a shot never
+// consumes ammo or dispatches events to the arena.
+let renderer
+function studio(mods){
+  renderer??=new T.WebGLRenderer({alpha:true,antialias:true})
+  const canvas=renderer.domElement
+  canvas.setAttribute('aria-label','Podgląd 3D')
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(32,1,.01,30)
+  lighting(scene)
+  const rim=new T.DirectionalLight(0x94d8ff,3.8)
+  rim.position.set(1,3,-4)
+  const fill=new T.DirectionalLight(0xffffff,1.3)
+  fill.position.set(2,1,6)
+  scene.add(fill,rim)
+  const vm=createViewmodel(scene)
+  let mate,previous,weapon,first,slot,clip,rarity,elapsed=0,shot=0,volley=0
+  let yaw=2.4,lastX
+  canvas.onpointerdown=e=>{
+    canvas.setPointerCapture(e.pointerId)
+    lastX=e.clientX
+  }
+  canvas.onpointermove=e=>{
+    if(!canvas.hasPointerCapture(e.pointerId))return
+    yaw+=(e.clientX-lastX)*.013
+    lastX=e.clientX
+  }
+  function select(g,rank,animation,pov,color){
+    if(first!==pov||slot!==color){
+      mate?.dispose()
+      vm.dispose()
+      mate=pov?null:createTeammate(scene,color,{marker:false})
+    }
+    if(pov&&(!first||g!==weapon||rank!==rarity)){
+      vm.equip(g.id,rank,mods)
+      vm.update(.48)
+    }
+    first=pov
+    slot=color
+    weapon=g
+    rarity=rank
+    if(clip!==animation){
+      elapsed=volley=0
+      clip=animation
+    }
+    previous=undefined
+  }
+  function draw(time,speed){
+    const width=canvas.clientWidth,height=canvas.clientHeight
+    if(!width||!height)return
+    const dt=previous===undefined?0:Math.min(.075,time-previous)*speed
+    previous=time
+    elapsed+=dt
+    const ratio=Math.min(2,devicePixelRatio)
+    if(canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio))
+      renderer.setSize(width*ratio,height*ratio,false)
+    const t=elapsed%2.1
+    const pulse=(rise,fall)=>smoothstep(t,0,rise)-smoothstep(t,fall,fall+rise)
+    const jump=clip==='jump'&&t<.72
+    const cycle=weapon.reload+.58
+    const anim={
+      weapon:weapon.id,rarity,yaw,aspect:width/height,
+      moving:clip==='walk'||clip==='run',sprinting:clip==='run',
+      vy:jump?8.64-24*t:0,feet:jump?t*(8.64-12*t):0,
+      aim:clip==='aim'?pulse(.36,1.19):0,
+      slide:clip==='slide'?pulse(.17,.79):0,
+      crouch:clip==='crouch'?pulse(.31,1.13):0,
+      slash:clip==='knife'&&t<SLASH_DURATION?t/SLASH_DURATION:0,
+      reload:clip==='reload'?Math.min(1,(elapsed%cycle)/weapon.reload):0,
+    }
+    if(clip==='fire'&&dt>0){
+      const current=Math.floor(elapsed/Math.max(.25,weapon.interval))
+      if(current!==volley){
+        volley=current
+        shot++
+        if(first)vm.fire()
+      }
+    }
+    anim.shot=shot
+    camera.aspect=anim.aspect
+    camera.fov=first?60:32
+    camera.updateProjectionMatrix()
+    if(first){
+      camera.position.set(0,0,0)
+      camera.rotation.set(0,0,0)
+      vm.update(dt,{...anim,slash:anim.slash*SLASH_DURATION,vertical:anim.vy})
+    }else{
+      mate.update(dt,anim)
+      const lift=clip==='jump'?.69:0
+      camera.position.set(0,1.53+lift,Math.max(4.4+lift*3,4.33/anim.aspect))
+      camera.lookAt(0,1.02+lift,0)
+    }
+    renderer.render(scene,camera)
+  }
+  function dispose(){
+    mate?.dispose()
+    vm.dispose()
+    canvas.onpointerdown=canvas.onpointermove=null
+    canvas.remove()
+    renderer.renderLists.dispose()
+  }
+  return {canvas,select,draw,dispose}
+}
+
+export function openAdmin(game,{back,resume,teleport}){
+  const {run}=game
+  const root=document.getElementById('admin')
+  const preview=studio(run.mods)
+  let tab='guns',weapon=WEAPONS.find(g=>g.id===game.item.id),rank=game.item.rarity,stage=run.stage
+  let clip='fire',pov=false,color=0,paused=false,speed=1,pending
+  root.innerHTML=`<section class="panel" aria-labelledby="admin-title">
+    <header><h2 id="admin-title">Panel administratora</h2>
+      <button class="square" data-admin="back" aria-label="Wróć">${icon('X')}</button></header>
+    <div class="configTabs">${tabs.map(([key,img,name])=>control(key,name,img)).join('')}</div>
+    <div class="admin-body"><div class="admin-options"></div><div class="admin-detail"></div></div>
+    <p class="admin-notice">${icon('ShieldPlus')}<span>${run.sandbox?'Trening. Z tego zapisu nie można ustanawiać rekordów, zdobywać osiągnięć ani tworzyć pokoi.':
+      'Dodanie broni lub teleport włączy trening i wyłączy rekordy, osiągnięcia oraz tworzenie pokoi z tego zapisu.'}</span></p>
+    <dialog aria-labelledby="admin-confirm"><h3 id="admin-confirm">Włączyć trening?</h3>
+      <p>Z tej rozgrywki nie będzie można ustanawiać rekordów, zdobywać osiągnięć ani tworzyć pokoi. Pozostałe zapisy zachowają te możliwości.</p>
+      <nav>${control('confirm','Włącz trening','Play','btn primary')}${control('cancel','Anuluj','ArrowLeft','btn')}</nav>
+    </dialog>
+  </section>`
+  const find=s=>root.querySelector(s)
+  const options=find('.admin-options'),detail=find('.admin-detail'),dialog=find('dialog')
+  function renderTab(){
+    for(const button of root.querySelectorAll('.configTabs button'))
+      button.setAttribute('aria-pressed',String(button.dataset.admin===tab))
+    options.className='admin-options '+tab
+    if(tab==='guns')options.innerHTML=WEAPONS.map((g,i)=>
+      `<button data-gun="${i}" style="--accent:#${g.color.toString(16).padStart(6,'0')}">
+        ${weaponIcon(g.id)}<span>${g.name}</span></button>`).join('')
+    else if(tab==='warp')options.innerHTML=palettes.map((p,i)=>
+      `<button data-chapter="${i}" style="--accent:${p.mapColors.accent}"><b>${two(i+1)}</b><span>${p.name}</span></button>`).join('')
+    else options.innerHTML=clips.map(([key,img,label])=>control(key,label,img)).join('')
+    renderDetail()
+  }
+  function renderDetail(){
+    const chapter=chapterIndex(stage)
+    for(const [i,button] of [...options.children].entries()){
+      const on=tab==='guns'?weapon===WEAPONS[i]:tab==='warp'?chapter===i:clip===clips[i][0]
+      button.setAttribute('aria-pressed',String(on))
+    }
+    if(tab==='warp'){
+      const p=palettes[chapter]
+      const arenaType=isBossLevel(stage)?'Boss':isEliteLevel(stage)?'Elita':startsChapter(stage)?'Początek etapu':'Walka z falami'
+      detail.innerHTML=`<div class="destination" style="--accent:${p.mapColors.accent}">
+        <div>${isBossLevel(stage)?skull:isEliteLevel(stage)?star:flag}</div>
+        <small>Etap ${two(chapter+1)}</small><h3>${p.name}</h3>
+        <strong>Arena ${stage} · ${arenaType}</strong></div>
+        <div class="admin-stages">${Array.from({length:CHAPTER_SIZE},(_,i)=>{
+          const level=chapter*CHAPTER_SIZE+i+1
+          return `<button data-stage="${level}" aria-pressed="${level===stage}">${level}${isBossLevel(level)?skull:isEliteLevel(level)?star:''}</button>`
+        }).join('')}</div>
+        ${control('go','Teleportuj na arenę '+stage,'Scan','btn primary')}`
+      return
+    }
+    const owned=run.inventory.find(item=>item.id===weapon.id)
+    const selected=Math.max(rank,owned?.rarity??0)
+    const stats=weaponStats(run,{...owned,id:weapon.id,rarity:selected})
+    const first=tab==='clips'&&pov
+    detail.innerHTML=`<div class="admin-scene ${first?'first':''}">
+      ${first?'':`<div class="uniform">${TEAM_COLORS.map((c,i)=>`<button aria-label="Gracz ${i+1}" data-color="${i}" aria-pressed="${i===color}" style="--accent:${c}"></button>`).join('')}</div>`}
+      ${first?'':`<span>${icon('RotateCw')} Przeciągnij</span>`}</div>
+      <div class="admin-name"><h3>${weapon.name}</h3><span>${weapon.type}</span></div>`
+    if(tab==='guns')detail.insertAdjacentHTML('beforeend',`
+      <label class="admin-rarity">Rzadkość<select style="color:${colors[selected]}">
+        ${rarities.map((title,i)=>`<option value="${i}" ${i===selected?'selected':''} ${i<owned?.rarity?'disabled':''}>${title}</option>`).join('')}</select>
+        <b>${icon('Target')} ${stats.damage}${stats.pellets>1?' × '+stats.pellets:''}</b></label>
+      <div class="admin-grant">${control('give','Wyposaż','Rifle','btn primary')}${control('all','Dodaj wszystkie','Plus','btn')}</div>`)
+    else detail.insertAdjacentHTML('beforeend',`
+      <div class="admin-views">${control('player','Postać','Footprints')}${control('hands','Widok gracza','Focus')}</div>
+      <div class="admin-rate">${control('pause',paused?'Odtwórz':'Pauza',paused?'Play':'Pause')}
+        ${[.25,.5,1].map(value=>`<button data-speed="${value}" aria-pressed="${value===speed}">${String(value).replace('.',',')}×</button>`).join('')}</div>`)
+    find('.admin-scene').prepend(preview.canvas)
+    preview.select(weapon,selected,tab==='guns'?'idle':clip,first,color)
+    if(tab==='clips')for(const button of root.querySelectorAll('.admin-views button'))
+      button.setAttribute('aria-pressed',String((button.dataset.admin==='hands')===pov))
+  }
+  function apply(action){
+    if(action==='go')teleport(stage)
+    else{
+      grant(game,weapon,Number(find('.admin-rarity select').value),action==='all')
+      resume()
+    }
+  }
+  root.onchange=e=>{
+    if(e.target.matches('.admin-rarity select')){
+      rank=Number(e.target.value)
+      renderDetail()
+    }
+  }
+  root.onclick=e=>{
+    const button=e.target.closest('button')
+    if(!button)return
+    const {admin,gun,chapter,stage:level,speed:rate,color:tint}=button.dataset
+    sfx('click')
+    if(admin==='back')return back()
+    if(admin==='confirm'){dialog.close();return apply(pending)}
+    if(admin==='cancel')return dialog.close()
+    if(['give','all','go'].includes(admin)){
+      if(run.sandbox)return apply(admin)
+      pending=admin
+      return dialog.showModal()
+    }
+    if(tabs.some(([id])=>id===admin)){tab=admin;return renderTab()}
+    if(gun!==undefined)weapon=WEAPONS[gun]
+    if(chapter!==undefined)stage=Number(chapter)*CHAPTER_SIZE+1
+    if(level!==undefined)stage=Number(level)
+    if(tint!==undefined)color=Number(tint)
+    if(rate!==undefined)speed=Number(rate)
+    if(admin==='pause')paused=!paused
+    if(admin==='hands'||admin==='player')pov=admin==='hands'
+    if(clips.some(([id])=>id===admin)){
+      clip=admin
+      paused=false
+    }
+    renderDetail()
+  }
+  // Close the confirmation first, keeping the in-game menu open.
+  dialog.onkeydown=e=>{if(e.key==='Escape')e.stopPropagation()}
+  renderTab()
+  return {
+    draw(t){if(tab!=='warp')preview.draw(t,paused&&tab==='clips'?0:speed)},
+    dispose(){
+      root.onclick=root.onchange=dialog.onkeydown=null
+      dialog.close()
+      preview.dispose()
+    }
+  }
+}

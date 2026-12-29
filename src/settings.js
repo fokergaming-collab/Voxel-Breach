@@ -10,11 +10,11 @@ const types={plus:'Krzyż',dot:'Kropka',ring:'Okrąg',tee:'Litera T'}
 
 function cross(p){
   const paths=[]
-  if(p.crossShape==='ring')paths.push(`<circle cx="0" cy="0" r="${p.crossGap+p.crossSize*.5}"/>`)
+  if(p.crossShape==='ring')paths.push(`<circle cx="0" cy="0" style="r:calc(${p.crossGap+p.crossSize*.5}px + var(--drift,0px))"/>`)
   if(p.crossShape==='plus'||p.crossShape==='tee'){
     for(const angle of [0,90,180,270]){
       if(angle===270&&p.crossShape==='tee')continue
-      paths.push(`<path d="M${p.crossGap} 0h${p.crossSize}" transform="rotate(${angle})"/>`)
+      paths.push(`<g transform="rotate(${angle})"><path d="M${p.crossGap} 0h${p.crossSize}" style="transform:translateX(var(--drift,0px))"/></g>`)
     }
   }
   const dot=p.crossShape==='dot'?1.5+p.crossSize*.25:1.25

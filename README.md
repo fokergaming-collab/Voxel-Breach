@@ -1,15 +1,31 @@
-# Voxel Breach 1.7.0
+# Voxel Breach 2.0.0
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
-Voxel Breach to jednoosobowa strzelanka roguelike z widokiem z pierwszej osoby. Przejdź przez 100 proceduralnie generowanych aren, pokonaj 10 bossów i wejdź do ostatniego portalu. Gra wymaga przeglądarki z WebGL 2. Ustawienia, rekordy i lista odkrytych broni zostają w tej przeglądarce. Śmierć lub odświeżenie strony kończy bieżącą rozgrywkę.
+Voxel Breach to strzelanka roguelike z widokiem z pierwszej osoby. Graj solo lub zaproś do trzech znajomych. Przejdź przez 100 proceduralnie generowanych aren, pokonaj 10 bossów i wejdź do ostatniego portalu. Gra wymaga przeglądarki z WebGL 2.
+
+## Zapisywanie gry
+
+Przy uruchomieniu wybierz jeden z trzech zapisów myszą, dotykiem albo klawiszem 1, 2 lub 3. W menu wybierz **Graj solo** lub **Kontynuuj**. Numer zapisu w stopce otwiera ponownie wybór pliku. Przycisk **Zresetuj** wymaga potwierdzenia i usuwa tylko wybraną rozgrywkę.
+
+Podczas gry naciśnij **Esc** lub **P**. Przycisk **Zapisz grę** zachowa stan areny, postaci, broni, ulepszeń, apteczek i przeciwników. **Zapisz i wyjdź** przeniesie Cię do menu głównego. Gra zapisuje też postęp co 10 sekund i przy ukryciu karty. Po wczytaniu zapisu z przelotu rozpoczynasz na arenie. Śmierć całej drużyny lub zakończenie kampanii zwalnia miejsce na nową grę. Pliki, ustawienia i statystyki zostają w pamięci tej przeglądarki. Wyczyszczenie danych strony je usuwa.
+
+## Kooperacja online
+
+1. Gospodarz wybiera zapis i otwiera **Kooperacja → Utwórz pokój**. Kliknięcie siedmioznakowego kodu kopiuje go do schowka.
+2. Pozostali gracze wybierają **Kooperacja**, wpisują kod i naciskają **Dołącz**. Gospodarz rozpoczyna grę, gdy wszyscy są w pokoju. Po starcie skład jest zamknięty.
+3. Walczcie razem. Przy dwóch graczach przeciwnicy mają 2× więcej PZ niż solo, przy trzech 3×, a przy czterech 4×. Dotyczy to również posiłków, elit i bossów. Gdy ktoś wychodzi, przeciwnicy zachowują aktualny procent zdrowia.
+4. Każdy ma własny zapas amunicji i zdrowia. Kolor pancerza odpowiada znacznikowi na minimapie. Jeśli sojusznik przetrwa 8 sekund lub oczyści arenę, powalony gracz wraca z połową maksymalnego zdrowia. Każdą apteczkę można podnieść tylko raz.
+5. Gospodarz wybiera ulepszenia i nagrody dla drużyny oraz przeprowadza ją przez portal. Jego pauza zatrzymuje walkę dla wszystkich. Menu gościa pozostawia walkę aktywną. Gospodarz zapisuje kampanię w swoim pliku. Po wyjściu może założyć kolejny pokój z tego zapisu lub kontynuować solo. Zapisy gości pozostają bez zmian.
+
+Pokój działa w przeglądarce gospodarza i zamyka się przy jego wyjściu. Połączenie wykorzystuje WebRTC i publiczną usługę sygnalizacji PeerJS. Graj z zaufanymi znajomymi, ponieważ uczestnicy mogą poznać swój adres IP. Sieci blokujące WebRTC mogą uniemożliwić połączenie. W razie problemu sprawdź kod, połączenie z internetem i czy gospodarz nadal czeka w pokoju.
 
 ## Jak grać
 
 1. **Obejrzyj arenę.** Kamera okrąży Złoty Bazar, przeleci nisko nad aleją i opadnie do pozycji gracza. Zobaczysz też pierwszy poziom każdego kolejnego etapu. Przed walką z bossem poznasz jego imię i wskazówkę, jak uniknąć ataku. Aby pominąć scenę, naciśnij spację lub dotknij ekranu telefonu. Systemowe ograniczenie ruchu łagodzi przeloty. Jeśli wolisz nieruchomy widok, wyłącz **Przeloty nad mapą** w ustawieniach gry. Walka i licznik czasu ruszają dopiero po zapowiedzi.
 2. **Wyeliminuj wrogów.** Zaczynasz z pistoletem Sęp-12. Czerwone punkty na radarze wskazują zwykłych wrogów, fioletowy romb oznacza elitę, a złoto-czerwony oznacza bossa. Posiłki przychodzą falami, a ostatni oddział broni drogi do portalu. Pomarańczowy pierścień wskazuje przeciwnika, który przyspiesza ruch i ataki pobliskich wrogów. Trafiaj w głowy i rdzenie. Złota liczba oznacza obrażenia krytyczne. Omijaj oznaczone pola, schodź z linii strzału i przeskakuj fale uderzeniowe.
 3. **Odbierz ulepszenia po walce.** Za eliminacje zdobywasz EXP. Pierwszy awans wymaga 520 EXP, a każdy kolejny o 70 EXP więcej. Zielony plus przy gwieździe przypomina o czekającym ulepszeniu. Dopiero po pokonaniu ostatniego wroga wybierasz jedną z trzech kart za każdy zdobyty poziom postaci. Zwolnij przycisk strzału i kliknij kartę albo naciśnij 1, 2 lub 3. Cechy postaci mają limity. Celownik, lufa, chwyt i magazynek mają po trzy poziomy i zmieniają wygląd broni.
-4. **Zbieraj apteczki.** Podejdź do zielonego krzyżyka, by odzyskać do 5 PZ. Przy pełnym zdrowiu krzyżyk zostaje na arenie. Szansa na apteczkę wynosi 16% po pokonaniu zwykłego przeciwnika, 50% po elicie i 80% po bossie. Karta „Pierwsza pomoc” zwiększa tę szansę, a „Witalność” podnosi limit zdrowia.
+4. **Zbieraj apteczki.** Zielone plusy na minimapie wskazują apteczki. Podejdź do krzyżyka, by odzyskać do 5 PZ. Znacznik znika po zebraniu. Przy pełnym zdrowiu krzyżyk zostaje na arenie. Szansa na apteczkę wynosi 16% po pokonaniu zwykłego przeciwnika, 50% po elicie i 80% po bossie. Karta „Pierwsza pomoc” zwiększa tę szansę, a „Witalność” podnosi limit zdrowia.
 5. **Przejdź przez portal.** Każdy etap ma własną bramę z ruchomym wirem. Po walce z bossem możesz najpierw otworzyć złotą skrzynię. Przejście uzupełnia amunicję. Stan zdrowia pozostaje taki sam także po bossie, więc przed wyjściem zbierz potrzebne apteczki.
 
 Każdy z dziesięciu przelotów ma własny motyw muzyczny. Wejściom bossów towarzyszą trzy motywy bitewne i świetlne pieczęcie. Pulsujący wykrzyknik wskazuje kierunek zagrożenia podczas szarży, ataków z ziemi i fal uderzeniowych. Pierścień pokazuje czas na unik.
@@ -23,6 +39,7 @@ Flaga pokazuje numer areny, czaszka liczbę pozostałych wrogów ze wszystkich f
 | WASD, Shift | Ruch i sprint |
 | Spacja | Pominięcie zapowiedzi lub skok podczas gry, także na niskie osłony |
 | C | Wślizg w kierunku ruchu lub do przodu. Domyślnie odnawia się po 3,25 s |
+| X | Przytrzymaj, aby kucnąć i ustabilizować broń. Na telefonie dotknij przycisku kucania, aby zmienić postawę |
 | Mysz, LPM, PPM | Obrót, strzał, celowanie |
 | V | Cios nożem, który przerywa przeładowanie i może trafić do trzech wrogów przed tobą |
 | R | Przeładowanie |
@@ -31,7 +48,9 @@ Flaga pokazuje numer areny, czaszka liczbę pozostałych wrogów ze wszystkich f
 | E | Otwarcie skrzyni, podniesienie broni lub przejście przez portal |
 | Q | Zostawienie broni w otwartej skrzyni |
 | 1–3 na ekranie ulepszeń | Wybór karty |
-| Esc lub P | Pauza |
+| Esc lub P | Menu pauzy, zapis i wyjście |
+
+**Celność.** Najmniejszy rozrzut uzyskasz, kucając bez ruchu i celując. Chód, sprint oraz wślizg zwiększają rozrzut wraz z prędkością. Skok utrudnia celowanie najmocniej. Po lądowaniu i po serii strzałów broń stopniowo się stabilizuje. Celownik pokazuje te zmiany. Ulepszenie celności zmniejsza zarówno rozrzut bazowy, jak i odchylenia w ruchu.
 
 **Gra z myszą.** Przytrzymaj LPM, aby prowadzić ogień z broni automatycznej. W przypadku pozostałych modeli klikaj osobno dla każdego strzału. Po przeładowaniu naciśnij przycisk ponownie, żeby zacząć nową serię. W ustawieniach możesz osobno dostosować czułość myszy i czułość podczas celowania. Zakładka **Celownik** pokazuje podgląd celownika z biodra i świetlnego punktu w przybliżeniu.
 
@@ -104,6 +123,8 @@ Testy Playwright wymagają Chrome i działającego serwera deweloperskiego. Domy
 
 ```sh
 node tests/browser.mjs
+node tests/saves.mjs
+node tests/coop.mjs http://127.0.0.1:5187/ 4
 node tests/loop.mjs
 node tests/loop.mjs --skip
 node tests/upgrades.mjs
@@ -119,6 +140,7 @@ node tests/guardians.mjs
 ```
 
 - `browser.mjs` i `touch.mjs` sprawdzają grę na komputerze i urządzeniu dotykowym. Przyjmują również adres działającego wdrożenia jako argument.
+- `saves.mjs` sprawdza pauzę, zapis, wyjście, ponowne wczytanie i reset. `coop.mjs` wymaga internetu. Otwiera osobne konteksty Chrome, sprawdza limit graczy, komunikację przez WebRTC, wspólną walkę oraz rozłączenia. Na lokalnym serwerze Vite dodatkowo wymusza zdarzenia w grze, żeby sprawdzić synchronizację.
 - `loop.mjs` sprawdza pierwszą walkę z bossem, awanse, skrzynię, śmierć i restart. Opcja `--skip` sprawdza pozostawienie broni w skrzyni.
 - `upgrades.mjs` sprawdza awans podczas ciągłego ostrzału, wybór kilku kart po zakończeniu walki i dostęp do portalu.
 - `campaign.mjs` przechodzi przez 100 aren i sprawdza nagrody, zapowiedzi, wejścia bossów oraz zakończenie. W swojej sesji testowej zwiększa obrażenia i przyspiesza symulację.
@@ -128,6 +150,9 @@ node tests/guardians.mjs
 - `presentation.mjs` sprawdza muzykę, pauzę, pomijanie scen oraz zbieranie apteczek. `enemyWarning.mjs`, `perks.mjs` i `closeups.mjs` weryfikują ostrzeżenia, karty oraz wygląd przeładowania, cieni i tkanin.
 
 ## Pliki projektu
+
+- `src/coop.js`, `room.js`, `teammate.js` — pokoje, synchronizacja gry i animowane modele drużyny.
+- `src/saves.js`, `saves.css`, `session.css`, `accuracy.js` — zapisy rozgrywek, wybór pliku, pauza i obliczanie rozrzutu.
 
 - `src/campaign.js`, `arena.js`, `arenaLayout.js`, `arenaDetails.js`, `districts.js`, `regions.js` — harmonogram walk, drogi, osłony, charakterystyczne modele i otoczenie aren.
 - `src/flyover.js`, `bossIntro.js`, `transition.js`, `transition.css` — zapowiedzi etapów, prezentacje bossów i przejścia przez portal.

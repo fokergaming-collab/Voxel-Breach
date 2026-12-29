@@ -8,6 +8,7 @@ import {arenaLayout} from '../src/arenaLayout.js'
 import {createEnemies} from '../src/enemies.js'
 import {freshRun, deal, weaponStats} from '../src/progression.js'
 import {shotPattern} from '../src/arsenal.js'
+import {fireCone} from '../src/accuracy.js'
 import {movement, movePlayer} from '../src/motion.js'
 
 function random(seed){
@@ -40,7 +41,7 @@ function trial(stage,id,upgrades,moving,seed,build){
   const walls=arena.obstacles.map(({x,z,w,h,d})=>
     new Box3(new Vector3(x-w/2,0,z-d/2),new Vector3(x+w/2,h,z+d/2)))
   const player=new Vector3(arena.spawn.x,1.65,arena.spawn.z)
-  const game={pos:player,run,arena,walls,prefs:{shake:false},motion:movement(),yaw:0}
+  const game={pos:player,run,gun,aim:1,arena,walls,prefs:{shake:false},motion:movement(),yaw:0}
   const input={keys:new Set(),aim:true,x:0,z:0}
   let damage=0,kills=0,waves=1,shots=0,oneShots=0
   Math.random=random(seed+71)
@@ -79,8 +80,8 @@ function trial(stage,id,upgrades,moving,seed,build){
           input.x=side
           input.z=player.z>18?-.55:0
         }
-        movePlayer(game,dt,input,()=>{})
       }
+      movePlayer(game,dt,input,()=>{})
       units.update(dt,player)
       delay-=dt
       if(delay>0&&(time<14.5||!moving))continue
@@ -103,8 +104,9 @@ function trial(stage,id,upgrades,moving,seed,build){
       if(shots%4===0)enemy.rig.weak.getWorldPosition(target)
       rotation.setFromUnitVectors(forward,ray.direction.subVectors(target,player).normalize())
       const fresh=enemy.hp===enemy.maxHp
+      const cone=fireCone(game)
       for(let i=0;i<gun.pellets;i++){
-        shotPattern(ray.direction,gun,i,1,gun.mag-ammo).applyQuaternion(rotation)
+        shotPattern(ray.direction,gun,i,1,gun.mag-ammo,cone).applyQuaternion(rotation)
         units.shoot(player,ray.direction,range(),gun.damage*(Math.random()<run.crit?2:1),run.weakBonus)
       }
       if(fresh&&enemy.hp===0)oneShots++

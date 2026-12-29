@@ -16,6 +16,7 @@ try{
     await route.fulfill({response,body:src+'\nwindow.driver={get game(){return game}, get state(){return state},input,WEAPONS};\n'})
   })
   await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
+  await page.locator('[data-action="slot1"]').tap()
   await page.locator('[data-action="sound"]').tap()
   await page.locator('[data-action="play"]').tap()
   await page.evaluate(()=>{
@@ -143,7 +144,7 @@ try{
       g.equip(6)
       advance(.32)
       clearUI()
-      const selectors=['#stageBox','#radar','#experience','#boss','#status','#weapon','.touch-top','#knife','#aim','#shoot','#refill','#jump','#slide']
+      const selectors=['#stageBox','#radar','#experience','#boss','#status','#weapon','.touch-top','#knife','#aim','#shoot','#refill','#jump','#slide','#crouch']
       const boxes=selectors.map(s=>document.querySelector(s).getBoundingClientRect())
       const issues=[]
       boxes.forEach((b,i)=>{

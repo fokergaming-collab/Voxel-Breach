@@ -1,6 +1,7 @@
 import {terrain,radar} from './radar.js'
 import {displayThreat} from './enemyWarning.js'
 import {SLIDE_RECOVERY} from './motion.js'
+import {spreadCone} from './accuracy.js'
 import {$} from './ui.js'
 import {colors} from './progression.js'
 import {startsChapter,isBossLevel,LAST_LEVEL} from './campaign.js'
@@ -138,7 +139,13 @@ export function display(g,input){
   width('exp',r.xp/r.goal)
   $('reload').hidden=!g.reloading
   if(g.reloading)$('reload').querySelector('i').style.transform='scaleX('+(1-g.reloading/w.reload)+')'
-  $('reticle').style.transform='scale('+(1+g.kick*23-g.aim*.35)+')'
+  // Keep the user's centre dot. Project the angular drift into screen pixels,
+  // limiting the resting offset so even a scoped shotgun can show movement.
+  const {radius,drift}=spreadCone(g)
+  const focal=innerHeight/(2*Math.tan(g.camera.fov*Math.PI/360))
+  const restGap=Math.max(2-g.prefs.crossGap,(radius-w.spread/r.precision)*focal)
+  const offset=Math.min(20,restGap+drift*focal)
+  $('reticle').style.setProperty('--drift',offset.toFixed(2)+'px')
   $('reticle').style.opacity=Math.max(0,1-g.aim*1.6)
   $('optic').style.opacity=Math.min(1,Math.max(0,(g.aim-.2)*1.6))
   const {cd,slide}=g.motion
@@ -161,7 +168,11 @@ export function display(g,input){
     const exit=r.stage===LAST_LEVEL?'Ukończ grę':isBossLevel(r.stage)?'Następny etap':'Następny poziom'
     hint=g.nearby?'[E] '+(chest?'Otwórz skrzynię':exit):(chest?'Skrzynia':'Portal')+' • '+d+' m'
   }else if(!input.touch&&r.stage===1&&g.time<6&&!r.kills&&!g.moving&&!g.aim&&!g.slash){
-    hint=g.time<3?'WASD   Ruch     LPM   Strzał     PPM   Celuj':'Spacja   Skok     C   Wślizg     V   Nóż     R   Przeładuj'
+    hint=g.time<3?'WASD   Ruch     LPM   Strzał     PPM   Celuj':'Spacja   Skok     X   Kucnij     C   Wślizg     V   Nóż     R   Przeładuj'
+  }
+  if(g.coop?.guest&&g.clear){
+    $('use').hidden=true
+    hint=g.drop?'Gospodarz wybiera nagrodę':'Gospodarz prowadzi do portalu'
   }
   text('prompt',hint)
   displayThreat(g)

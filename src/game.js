@@ -9,6 +9,7 @@ import {earn,loot,weaponStats,freshRun,nextArena} from './progression.js'
 import {isBossLevel,startsChapter,chapterIndex} from './campaign.js'
 import {beginTransition,updateTransition,endTransition} from './transition.js'
 import {movement,movePlayer} from './motion.js'
+import {fireCone} from './accuracy.js'
 import {sfx,melee as knifeSound,stage as stageSound,playScore,stopScore} from './audio.js'
 import {display,message,pulse,stageIntro,damageText,gainXP,gainHealth} from './hud.js'
 
@@ -59,7 +60,7 @@ export class Game {
     this.seed=Math.floor(Math.random()*2147483647)
     this.load()
   }
-  load(){
+  load(restoring=false){
     this.cleanup()
     const {stage}=this.run
     this.arena=createArena(this.world,stage,this.seed)
@@ -83,18 +84,30 @@ export class Game {
         gainXP(e.xp)
         this.events.kill(e)
       },
-      onDamage:(amount,from)=>{
+      onDamage:(amount,from,victim)=>{
         if(this.clear)return
-        this.run.hp=Math.max(0,this.run.hp-Math.max(1,Math.round(amount*(1-this.run.resistance))))
+        const stats=victim?.run??this.run
+        stats.hp=Math.max(0,stats.hp-Math.max(1,Math.round(amount*(1-this.run.resistance))))
+        if(victim){
+          victim.direction=Math.atan2(from.x-victim.pos.x,victim.pos.z-from.z)
+          return
+        }
         this.injury=.48
         this.direction=Math.atan2(from.x-this.pos.x,this.pos.z-from.z)
         sfx('hurt')
       },
-      onSound:sfx
+      onSound:name=>{
+        sfx(name)
+        this.coop?.sounds.add(name)
+      }
     })
     this.boss=this.enemies.list.find(e=>e.boss||e.elite)
     this.pos.set(this.arena.spawn.x,1.65,this.arena.spawn.z)
     this.yaw=this.pitch=this.aim=this.injury=this.kick=this.time=this.sceneryTime=0
+    this.camera.rotation.set(0,0,0,'YXZ')
+    this.camera.fov=this.prefs.fov
+    this.camera.updateProjectionMatrix()
+    this.sprinting=this.moving=false
     this.motion=movement()
     this.transition=null
     this.knifeCooldown=this.slash=0
@@ -105,6 +118,11 @@ export class Game {
     this.drop=null
     this.equip(this.run.active)
     stageIntro(this)
+    if(restoring)return
+    if(this.coop){
+      this.events.stage()
+      return
+    }
     if(startsChapter(stage)){
       beginTransition(this)
       stageSound()
@@ -123,6 +141,9 @@ export class Game {
   equip(index){
     if(!this.run.inventory[index]||this.opening||this.transition||this.slash||this.choosingSoon)return
     this.run.active=index
+    this.applyWeapon()
+  }
+  applyWeapon(){
     this.gun=weaponStats(this.run)
     this.vm.equip(this.item.id,this.item.rarity,this.run.mods)
     this.events.cancelFire?.()
@@ -157,7 +178,8 @@ export class Game {
     this.slash+=dt
     if(before<SLASH_HIT&&this.slash>=SLASH_HIT){
       this.camera.getWorldDirection(this.ray.direction)
-      const hits=this.enemies.melee(this.pos,this.ray.direction,2.35,Math.round(56*this.run.damage))
+      const hits=this.coop?.guest?this.coop.attack([this.ray.direction.toArray()],true):
+        this.enemies.melee(this.pos,this.ray.direction,2.35,Math.round(56*this.run.damage))
       knifeSound(hits.length>0)
       if(hits.length){
         this.kick=.027
@@ -176,19 +198,24 @@ export class Game {
     sfx('fire',w.id)
     let hit=false,kill=false,crit=false,wall
     const impacts=new Map()
+    const rays=this.coop?.guest?[]:null
+    if(this.coop)this.coop.shot++
+    const cone=fireCone(this)
     for(let i=0;i<w.pellets;i++){
       this.ray.origin.copy(this.pos)
-      shotPattern(this.ray.direction,w,i,this.aim,w.mag-this.item.ammo-1).applyQuaternion(this.camera.quaternion)
+      shotPattern(this.ray.direction,w,i,this.aim,w.mag-this.item.ammo-1,cone).applyQuaternion(this.camera.quaternion)
       let limit=125
       for(const box of this.walls){
         if(this.ray.intersectBox(box,this.point))limit=Math.min(limit,this.pos.distanceTo(this.point))
       }
       const lucky=Math.random()<this.run.crit
-      const result=this.enemies.shoot(this.pos,this.ray.direction,limit,w.damage*(lucky?2:1),this.run.weakBonus)
+      rays?.push(this.ray.direction.toArray())
+      const result=this.enemies.shoot(this.pos,this.ray.direction,limit,w.damage*(lucky?2:1),this.run.weakBonus,!!rays)
       this.ray.at(result?.distance??limit,this.point)
       const contact=this.traces.shot(this.muzzle,this.point,w.id,!!result,this.pos)
+      if(this.coop&&!rays)this.coop.trace(0,this.muzzle,this.point,w.id,!!result)
       if(contact&&(!wall||contact.distance<wall.distance))wall=contact
-      if(result){
+      if(result&&!result.preview){
         const total=impacts.get(result.enemy) || {amount:0,critical:false}
         total.amount+=result.damage
         total.critical ||= lucky||result.headshot
@@ -198,6 +225,7 @@ export class Game {
         crit ||= lucky||result.headshot
       }
     }
+    if(rays)this.coop.attack(rays)
     this.kick=Math.min(.036,this.kick+.009*(w.pellets>1?2:1))
     if(hit){
       for(const [enemy,total] of impacts)damageText(enemy,total)
@@ -227,6 +255,7 @@ export class Game {
     this.walls.push(new T.Box3(new T.Vector3(x-1.03,0,z-1.39),new T.Vector3(x+1.03,1.79,z-.52)))
   }
   interact(){
+    if(this.coop?.guest||this.run.hp<=0)return
     if(!this.nearby||this.opening||this.transition||this.slash)return
     if(this.drop&&!this.nearExit){
       this.events.cancelFire?.()
@@ -237,7 +266,7 @@ export class Game {
       this.moving=this.sprinting=false
       this.startView={yaw:this.yaw,pitch:this.pitch,x:this.pos.x,y:this.pos.y,z:this.pos.z}
       sfx('open')
-    }else if(isBossLevel(this.run.stage)){
+    }else if(isBossLevel(this.run.stage)&&!this.coop){
       beginTransition(this,true)
       sfx('warp')
     }else this.advance()
@@ -248,6 +277,15 @@ export class Game {
   }
   update(dt,input){
     const r=this.run
+    if(this.coop?.waiting){
+      input.tap=input.fire=input.slide=input.jump=false
+      return
+    }
+    if(this.coop&&r.hp<=0){
+      input={keys:new Set(),x:0,z:0}
+      this.events.cancelFire()
+      this.slash=0
+    }
     if(this.transition){
       const leaving=this.transition.leaving
       input.fire=input.tap=input.aim=input.jump=input.slide=false
@@ -312,7 +350,7 @@ export class Game {
           this.shoot()
         }
       }
-      if(!this.clear&&!this.enemies.remaining){
+      if(!this.coop?.guest&&!this.clear&&!this.enemies.remaining){
         this.clear=true
         if(r.pending)this.events.cancelFire()
         this.drop=loot(r,this.discovered)
@@ -329,20 +367,24 @@ export class Game {
           sfx('chestDrop')
         }
       }
-      this.enemies.update(dt,this.pos,this.motion.feet)
-      this.health.update(dt,this.pos,this.motion.feet)
+      if(!this.coop?.guest){
+        this.enemies.update(dt,this.pos,this.motion.feet,this.coop?.others,r.hp>0)
+        this.health.update(dt,this.pos,this.motion.feet,this.coop?.others)
+      }else this.health.update(dt,this.pos,999)
     }
-    this.objects.update(dt,this.time,!!this.opening)
+    this.coop?.tick(dt)
+    this.objects.update(dt,this.time,!!this.opening||!!this.coop?.caseOpening)
     this.traces.update(dt)
     this.sceneryTime+=dt
     this.arena.update(dt,this.sceneryTime)
-    this.vm.update(dt,{slash:this.slash,slide:this.motion.tilt,vertical:this.motion.vy,moving:this.moving,sprinting:this.sprinting,aim:this.aim,aspect:this.camera.aspect,reload:this.reloading?1-this.reloading/this.gun.reload:0})
+    this.vm.update(dt,{slash:this.slash,slide:this.motion.tilt,crouch:this.motion.crouch,vertical:this.motion.vy,moving:this.moving,sprinting:this.sprinting,aim:this.aim,aspect:this.camera.aspect,reload:this.reloading?1-this.reloading/this.gun.reload:0})
     display(this,input)
     this.draw()
-    if(r.hp<=0)this.events.dead()
+    if(this.coop?.guest)return
+    if(r.hp<=0&&!this.coop?.survivors)this.events.dead()
     // Let the last hit land before unlocking the cursor. An arena can bank
     // several upgrades, but it can never display a choice during a fight.
-    else if(this.choosingSoon&&this.clearTime>=.48&&!this.slash)this.events.level()
+    else if(r.hp>0&&this.choosingSoon&&this.clearTime>=.48&&!this.slash)this.events.level()
   }
   draw(){
     const renderer=this.render

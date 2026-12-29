@@ -1,6 +1,13 @@
 import './style.css'
 import './hud.css'
 import './clay.css'
+import './session.css'
+import './saves.css'
+import {slotsPage,resetPage,readSlot,saveSlot,eraseSlot,restoreGame} from './saves.js'
+import {Coop} from './coop.js'
+import {Room,normalizeCode} from './room.js'
+import {openAdmin} from './admin.js'
+import {radar} from './radar.js'
 import {MouseLook,movement} from './motion.js'
 import {defaults,configPage,paintSight} from './settings.js'
 import {lootPage} from './reward.js'
@@ -9,7 +16,7 @@ import {WEAPONS} from './weapons.js'
 import {deal,equipDrop,weaponStats} from './progression.js'
 import {previewer} from './objects.js'
 import {sfx,unlockSound,mix,stopScore,playScore} from './audio.js'
-import { $,initUI,tools,btn,panel,controlsPage,scorePage,armoryPage,cardsPage,pausePage,endPage } from './ui.js'
+import { $,initUI,tools,btn,panel,controlsPage,scorePage,armoryPage,cardsPage,pausePage,endPage,coopPage,lobbyPage } from './ui.js'
 
 function read(key,defaults){
   try{return {...defaults,...JSON.parse(localStorage.getItem('vb1.'+key))}}catch{return defaults}
@@ -37,11 +44,13 @@ const reset=()=>{
   input.keys.clear()
   mouse.reset()
   cancelFire()
-  input.jump=input.slide=input.aim=false
+  input.jump=input.slide=input.aim=input.crouch=false
+  $('crouch').setAttribute('aria-pressed','false')
   input.x=input.z=0
   $('stick').firstChild.style.transform=''
 }
 let game,state='home',returnPage='home',index=0,cards,locked=false,timer,frame=0
+let slot=0,room,admin,lastSave=0,running=false
 let cardPress=null, cardsReadyAt=0
 const auditionTimers=[]
 function stopAudition(){
@@ -52,17 +61,26 @@ const preview=previewer()
 initUI(prefs.muted)
 paintSight(prefs)
 savePrefs()
+show('slots',slotsPage())
 function notice(s){
   $('notice').textContent=s
   clearTimeout(timer)
   timer=setTimeout(()=>$('notice').textContent='',2900)
 }
 function show(next,html=''){
+  admin?.dispose()
+  admin=null
   stopAudition()
   preview.stop()
   reset()
   state=next
   const playing=next==='playing'
+  if(running)game.coop?.pause(playing?'':next==='cards'?'Gospodarz wybiera ulepszenie':next==='loot'?'Gospodarz wybiera broń':'Pauza gospodarza')
+  if(next==='home'){
+    const r=readSlot(slot)?.run
+    document.querySelector('#front [data-action=play] span').textContent=r?'Kontynuuj':'Graj solo'
+    document.querySelector('footer [data-action=slots] span').textContent='Zapis 0'+slot
+  }
   if(!playing)stopScore()
   else playScore(game?.transition||game?.stinger)
   $('menu').hidden=next!=='home'
@@ -92,16 +110,86 @@ function resume(){
   lock()
 }
 function pause(){
-  show('pause',pausePage(game.run,game.arena.name))
+  show('pause',pausePage(game,slot))
+  radar(game,game.transition?.from,game.transition?.yaw)
+  $('pauseMap').getContext('2d').drawImage($('map'),0,0)
 }
 function back(){
+  if(state==='reset'){show('slots',slotsPage(slot));return}
+  if(state==='slots'&&!slot)return
+  if(state==='lobby'||state==='connecting'){closeRoom();activate('coop');return}
   if(returnPage==='pause')pause()
   else show('home')
 }
+function closeRoom(){
+  room?.close()
+  room=null
+  if(game?.coop){
+    game.coop.dispose()
+    game.coop=null
+  }
+}
 function home(){
+  running=false
+  closeRoom()
   game?.cleanup()
   returnPage='home'
   show('home')
+}
+function checkpoint(announce=false){
+  if(!running||game.coop?.guest)return false
+  lastSave=performance.now()
+  const ok=saveSlot(slot,game)
+  if(announce)notice(ok?'Zapisano grę • Zapis 0'+slot:
+    game.run.hp<=0?'Poczekaj na powrót do walki.':'Nie udało się zapisać gry. Sprawdź pamięć przeglądarki.')
+  return ok
+}
+function finish(won){
+  if(!running)return
+  running=false
+  const guest=game.coop?.guest
+  if(!guest){
+    eraseSlot(slot)
+    room?.send({type:'end',won})
+  }
+  const result=endPage(game.run,won,guest)
+  closeRoom()
+  show(won?'won':'dead',result)
+  sfx(won?'level':'death')
+}
+function connect(code){
+  show('connecting',panel('Łączenie…','<p>Trwa nawiązywanie połączenia z pokojem.</p>'))
+  const session=room=new Room(code,{
+    changed(){
+      if(room!==session)return
+      if(!session.playing)show('lobby',lobbyPage(session))
+      else{
+        game.coop.roster()
+        notice('Gracz opuścił drużynę • Trudność ×'+session.members.length)
+        if(state==='pause')pause()
+      }
+    },
+    receive(id,m){
+      if(room!==session)return
+      try{
+        if(!session.playing){
+          if(!session.host&&m.type==='begin')start(m)
+        }else if(!session.host&&m.type==='end')finish(!!m.won)
+        else game.coop.receive(id,m)
+      }catch(error){
+        console.error(error)
+        if(session.host)session.drop(id)
+        else session.fail('lost')
+      }
+    },
+    error(reason){
+      if(room!==session)return
+      if(session.playing)home()
+      else{closeRoom();activate('coop')}
+      notice(reason)
+    }
+  })
+  session.open()
 }
 function level(){
   const r=game.run
@@ -117,27 +205,45 @@ function loot(){
   show('loot',lootPage(weaponStats(game.run,item),item,game.gun))
   preview.show($('preview'),item,game.run.mods)
 }
-function start(){
+function start(packet){
   try{
     if(!game)game=new Game($('world'),prefs,{
       kill(e){
+        if(game.run.sandbox)return
         stats.kills++
         if(e.boss)stats.bosses++
         stats.lvl=Math.max(stats.lvl,game.run.level)
         save()
       },
       stage(){
+        game.coop?.begin()
+        if(game.run.sandbox)return
         stats.best=Math.max(stats.best,game.run.stage)
         save()
       },
       cancelFire,level,loot,
-      won(){show('won',endPage(game.run,true));sfx('level')},
-      dead(){show('dead',endPage(game.run));sfx('death')}
+      won(){finish(true)},
+      dead(){finish(false)}
     })
-    game.start(stats.unlocked)
-    stats.runs++
-    stats.lvl=Math.max(1,stats.lvl)
-    save()
+    const saved=readSlot(slot)
+    if(room?.host&&saved?.run.sandbox){
+      home()
+      notice('Wybierz zapis bez treningu.')
+      return
+    }
+    game.coop=room?new Coop(game,room):null
+    if(packet)game.coop.load(packet)
+    else if(saved){
+      restoreGame(game,saved,stats.unlocked)
+      game.coop?.begin()
+    }else{
+      game.start(stats.unlocked)
+      stats.runs++
+      stats.lvl=Math.max(1,stats.lvl)
+      save()
+    }
+    running=true
+    checkpoint()
     resume()
   }catch(error){
     console.error(error)
@@ -169,16 +275,46 @@ function activate(a){
     return
   }
   if(a!=='play')sfx('click')
+  if(/^slot[123]$/.test(a)&&state==='slots'){
+    if(document.querySelector('[data-action="'+a+'"]').disabled)return
+    slot=Number(a.at(-1))
+    show('home')
+    return
+  }
+  if(/^reset[123]$/.test(a)&&state==='slots'){
+    show('reset',resetPage(Number(a.at(-1))))
+    return
+  }
+  if(/^erase[123]$/.test(a)&&state==='reset'){
+    if(!eraseSlot(Number(a.at(-1))))notice('Nie udało się usunąć zapisu.')
+    show('slots',slotsPage(slot))
+    return
+  }
   if(a.startsWith('card')&&state==='cards'){
     cards[Number(a.slice(4))].select()
     if(game.run.pending){level();return}
     game.equip(game.run.active)
+    game.coop?.updateGear()
+    checkpoint()
     resume()
     return
   }
   if(a.startsWith('view')){armory(Number(a.slice(4)));return}
   switch(a){
     case 'play':start();break
+    case 'slots':show('slots',slotsPage(slot));break
+    case 'coop':show('coop',coopPage(slot,readSlot(slot)?.run));break
+    case 'create':if(!readSlot(slot)?.run.sandbox)connect();break
+    case 'join':{
+      const code=normalizeCode($('roomCode').value)
+      if(code)connect(code)
+      else notice('Wpisz siedmioznakowy kod pokoju.')
+      break
+    }
+    case 'copy':
+      navigator.clipboard?.writeText(room.code).then(()=>notice('Skopiowano kod pokoju.')).catch(()=>notice('Kod pokoju • '+room.code))
+      break
+    case 'launch':if(room?.host&&room.members.length>1)start();break
     case 'controls':show('controls',controlsPage());break
     case 'stats':show('stats',scorePage(stats));break
     case 'settings':case 'general':case 'sight':
@@ -197,7 +333,11 @@ function activate(a){
     case 'next':armory(index+1);break
     case 'prev':armory(index-1);break
     case 'back':back();break
-    case 'leave':show('leave',panel('Zakończyć grę?',`<p>Stracisz broń i ulepszenia z tej rozgrywki. Wyniki pozostaną zapisane.</p><br><nav>${btn('resume','Graj dalej','Play','primary')}${btn('home','Zakończ','DoorOpen')}</nav>`));break
+    case 'save':checkpoint(true);break
+    case 'leave':
+      if(game.coop?.guest||checkpoint(true))home()
+      else show('leave',panel('Wyjść bez zapisu?',`<p>Nie zapisano bieżącej chwili. Wcześniejszy zapis pozostanie bez zmian.</p><br><nav>${btn('resume','Graj dalej','Play','primary')}${btn('home','Wyjdź bez zapisu','DoorOpen')}</nav>`))
+      break
     case 'home':home();break
     case 'pause':pause();break
     case 'resume':resume();break
@@ -207,7 +347,7 @@ function activate(a){
       const r=game.run
       if(a==='take'){
         equipDrop(r,game.drop)
-        if(!stats.unlocked.includes(game.drop.id))stats.unlocked.push(game.drop.id)
+        if(!r.sandbox&&!stats.unlocked.includes(game.drop.id))stats.unlocked.push(game.drop.id)
         save()
       }
       game.claimChest()
@@ -215,6 +355,8 @@ function activate(a){
       game.drop=null
       game.motion=movement()
       game.equip(r.active)
+      game.coop?.updateGear()
+      checkpoint()
       resume()
       if(a==='take')sfx('ready')
       break
@@ -271,7 +413,12 @@ document.addEventListener('pointerlockchange',()=>{
   if(locked&&state!=='playing')document.exitPointerLock()
 })
 window.addEventListener('blur',()=>{if(state==='playing')pause()})
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause()})
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)return
+  if(state==='playing')pause()
+  checkpoint()
+})
+window.addEventListener('pagehide',()=>{checkpoint();room?.close()})
 window.addEventListener('resize',()=>game?.resize())
 window.addEventListener('contextmenu',e=>e.preventDefault())
 document.addEventListener('mousemove',e=>{
@@ -307,6 +454,21 @@ document.addEventListener('keyup',e=>input.keys.delete(e.code))
 document.addEventListener('keydown',e=>{
   const code=e.code
   if(e.repeat)return
+  if(code==='F7'){
+    e.preventDefault()
+    if(state==='admin'){pause();return}
+    if(!running||room||!['playing','pause'].includes(state))return
+    show('admin','<div id="admin"></div>')
+    admin=openAdmin(game,{back:pause,resume,teleport(stage){
+      game.run.sandbox=true
+      game.run.stage=stage
+      game.load()
+      resume()
+    }})
+    return
+  }
+  if(state==='slots'&&/^[1-3]$/.test(e.key)){activate('slot'+e.key);return}
+  if(state==='coop'&&code==='Enter'&&e.target===$('roomCode')){activate('join');return}
   if(state==='playing'){
     if(code==='Space'&&game.transition){
       e.preventDefault()
@@ -325,7 +487,7 @@ document.addEventListener('keydown',e=>{
   }
   if(code==='Escape'){
     if(state==='pause')resume()
-    else if(['settings','stats','arsenal','controls','leave'].includes(state))back()
+    else if(['settings','stats','arsenal','controls','leave','admin','slots','reset','coop','lobby','connecting'].includes(state))back()
   }else if(state==='pause'&&code==='KeyP')resume()
   else if(state==='home'&&code==='Enter'&&document.activeElement===document.body)activate('play')
   else if(state==='arsenal'&&code.startsWith('Arrow'))activate(code==='ArrowLeft'?'prev':'next')
@@ -338,7 +500,7 @@ document.addEventListener('keydown',e=>{
     list[(i+(code==='ArrowDown'||code==='ArrowRight'?1:-1)+list.length)%list.length].focus()
   }
 })
-for(const id of ['look','stick','aim','shoot','refill','use','jump','slide','knife']){
+for(const id of ['look','stick','aim','shoot','refill','use','jump','slide','knife','crouch']){
   const el=$(id)
   let x=0,y=0,pointer
   el.onpointerdown=e=>{
@@ -349,6 +511,10 @@ for(const id of ['look','stick','aim','shoot','refill','use','jump','slide','kni
     if(id==='shoot')trigger()
     if(id==='jump'||id==='slide')input[id]=true
     if(id==='aim')input.aim=!input.aim
+    if(id==='crouch'){
+      input.crouch=!input.crouch
+      el.setAttribute('aria-pressed',String(input.crouch))
+    }
     if(id==='refill')game.reload()
     if(id==='knife')game.melee()
     if(id==='use')game.interact()
@@ -379,5 +545,7 @@ function loop(t){
   if(state==='playing'&&locked)mouse.apply(game,dt)
   if(state==='playing')game.update(dt,input)
   else if(state==='arsenal'||state==='loot')preview.draw(t*.001)
+  else if(state==='admin')admin?.draw(t*.001)
+  if(state==='playing'&&running&&!game.coop?.guest&&t-lastSave>10000)checkpoint()
 }
 requestAnimationFrame(loop)

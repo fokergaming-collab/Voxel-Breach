@@ -59,9 +59,9 @@ export const arsenalById = new Map(WEAPONS.map(w => [w.id, w]))
 
 // Generate one camera-space ray in place. Patterned guns trade some of
 // their single-target accuracy for predictable coverage of a group.
-export function shotPattern(out, weapon, index, aim = 0, volley = 0) {
+export function shotPattern(out, weapon, index, aim = 0, volley = 0, cone) {
   const { pattern, spread, pellets } = weapon
-  const radius = spread * (1 - .63 * aim)
+  const radius = cone?.radius ?? spread * (1 - .63 * aim)
   let x, y
   if (pattern === 'fan') {
     x = 2 * index / (pellets - 1) - 1
@@ -95,5 +95,5 @@ export function shotPattern(out, weapon, index, aim = 0, volley = 0) {
     x = r * Math.cos(theta)
     y = r * Math.sin(theta)
   }
-  return out.set(x * radius, y * radius, -1).normalize()
+  return out.set(x * radius + (cone?.x ?? 0), y * radius + (cone?.y ?? 0), -1).normalize()
 }
