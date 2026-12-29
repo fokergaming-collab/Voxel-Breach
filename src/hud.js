@@ -1,0 +1,164 @@
+import {terrain,radar} from './radar.js'
+import {SLIDE_RECOVERY} from './motion.js'
+import {$} from './ui.js'
+import {colors} from './progression.js'
+import {startsChapter,isBossLevel,LAST_LEVEL} from './campaign.js'
+import {weaponIcon} from './sprites.js'
+const text=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v}
+const describe=(id,v)=>{
+  const el=$(id)
+  if(el.getAttribute('aria-label')!==v)el.setAttribute('aria-label',v)
+}
+const width=(id,ratio)=>$(id).style.transform='scaleX('+Math.min(1,ratio)+')'
+const floats=new Set()
+export const tactics={
+  mortar:'Wybiegnij z czerwonego kręgu',
+  charger:'Uskocz w bok przed szarżą',
+  sniper:'Zejdź z linii strzału',
+  sultan:'Omiń salwę i wybiegnij z kręgu',
+  jade:'Unikaj szarży i kałuż jadu',
+  furnace:'Przeskakuj fale uderzeniowe',
+  admiral:'Schowaj się za osłoną przed salwą',
+  frost:'Unikaj szarży i przeskakuj fale',
+  ronin:'Uważaj na podwójną szarżę',
+  matrix:'Zejdź z linii strzału',
+  ra:'Przeskocz falę i unikaj ostrzału',
+  spore:'Trzymaj się z dala od jadu',
+  abyss:'Wybiegnij z kręgu i przeskocz falę',
+}
+let side=1
+export function damageText(enemy,{amount,critical}){
+  const node=document.createElement('div')
+  node.className='number'+(critical?' critical':'')
+  node.innerHTML='<span>'+Math.round(amount)+'</span>'
+  const p=enemy.position.clone()
+  p.y+=enemy.aimHeight+.16
+  side*=-1
+  node.style.setProperty('--shift',(side*(30+Math.random()*33))+'px')
+  $('hud').append(node)
+  const data={node,p}
+  floats.add(data)
+  setTimeout(()=>{node.remove();floats.delete(data)},850)
+}
+export function message(s){
+  const node=document.createElement('div')
+  node.textContent=s
+  const feed=$('messages')
+  if(feed.childElementCount>=(innerHeight<550?2:4))feed.firstChild.remove()
+  feed.appendChild(node)
+  setTimeout(()=>node.remove(),1800)
+}
+function pop(el,keyframes,ms){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  for(const a of el.getAnimations())a.cancel()
+  el.animate(keyframes,{duration:ms,easing:'ease-out'})
+}
+export function gainXP(amount){
+  const node=$('gain')
+  text('gain','+'+amount)
+  pop(node,[{opacity:1,transform:'translateY(-8px) scale(1.35)'},{opacity:1,offset:.55},{opacity:0,transform:'translateY(12px)'}],740)
+  pop($('badge'),[{transform:'rotate(-10deg) scale(1.22)'},{transform:'rotate(6deg) scale(.96)'},{transform:'none'}],340)
+  pop($('objective'),[{color:'#ff7665',transform:'scale(1.3)'},{color:'#fff',transform:'none'}],280)
+}
+export function pulse(kill,crit){
+  const m=$('marker')
+  m.style.color=kill?'#ff4924':crit?'#ffde28':'#fff'
+  for(const a of m.getAnimations())a.cancel()
+  m.classList.toggle('burst',kill||crit)
+  m.animate([{opacity:1,transform:'rotate(45deg) scale(1.55)'},{opacity:1,transform:'rotate(45deg) scale(.9)',offset:.38},{opacity:0,transform:'rotate(45deg) scale(1.13)'}],{duration:kill?290:185})
+}
+export function stageIntro(g){
+  $('messages').replaceChildren()
+  for(const {node} of floats)node.remove()
+  floats.clear()
+  const stage=g.run.stage
+  text('stage',String(stage).padStart(2,'0'))
+  $('stageLine').setAttribute('aria-label','Poziom gry '+stage+' · '+g.arena.name)
+  terrain(g.arena)
+  for(const a of $('gain').getAnimations())a.cancel()
+  const intro=$('intro')
+  for(const a of intro.getAnimations())a.cancel()
+  if(startsChapter(stage)||g.boss?.boss)return
+  intro.innerHTML='<b>Poziom '+stage+'</b>'+(g.boss?.cfg.hint||tactics[g.boss?.kind]||'Wyeliminuj wrogów')
+  intro.animate([{opacity:0,transform:'translate(-50%,10px)'},{opacity:1,offset:.12},{opacity:1,offset:.68},{opacity:0,transform:'translate(-50%,-6px)'}],g.boss?2600:1500)
+}
+export function display(g,input){
+  const {run:r,gun:w,item,boss,injury,opening}=g
+  $('hud').style.opacity=opening?0:1
+  $('touch').style.visibility=opening?'hidden':''
+  $('danger').style.opacity=injury*1.6+(r.hp/r.maxHp<.25?.18:0)
+  $('damageDir').style.opacity=injury*2
+  if(injury)$('damageDir').style.transform='rotate('+(g.direction+g.yaw)+'rad)'
+  $('boss').hidden=!boss||boss.hp<=0
+  if(!$('boss').hidden){
+    $('boss').classList.toggle('elite',!!boss.elite)
+    const label=$('boss').querySelector('span'),name=(boss.elite?'Elita · ':'Boss · ')+boss.name
+    if(label.textContent!==name)label.textContent=name
+    $('boss').querySelector('i').style.transform='scaleX('+boss.hp/boss.maxHp+')'
+  }
+  if($('hp').textContent!==String(r.hp)){
+    text('hp',r.hp)
+    if(injury)pop($('status'),[{transform:'scale(1.14) rotate(-4deg)'},{transform:'none'}],230)
+  }
+  $('status').classList.toggle('wounded',r.hp<=r.maxHp*.25)
+  $('life').style.clipPath='inset('+((1-r.hp/r.maxHp)*74+12)+'% 0 0)'
+  describe('status','Zdrowie '+r.hp+' z '+r.maxHp)
+  text('level',r.level)
+  $('badge').classList.toggle('pending',r.pending>0)
+  describe('badge','Poziom postaci '+r.level+(r.pending?' · Ulepszenie po walce':''))
+  text('xp',r.xp+' / '+r.goal+' EXP')
+  if($('ammo').textContent!==String(item.ammo)){
+    text('ammo',item.ammo)
+    pop($('ammo'),[{transform:'translateY(-.05em) scale(1.1)'},{transform:'none'}],115)
+  }
+  text('mag','/ '+w.mag)
+  const gun=$('gun')
+  if(gun.dataset.id!==item.id||gun.dataset.rarity!==String(item.rarity)){
+    gun.dataset.id=item.id
+    gun.dataset.rarity=item.rarity
+    gun.setAttribute('aria-label',w.name)
+    gun.style.setProperty('--paint',item.rarity?colors[item.rarity]:'#'+w.color.toString(16).padStart(6,'0'))
+    gun.innerHTML=weaponIcon(item.id)
+    pop(gun,[{transform:'translateX(.5em) rotate(-14deg)',opacity:0},{transform:'none',opacity:1}],220)
+  }
+  $('weapon').classList.toggle('low',item.ammo<=w.mag*.25)
+  width('exp',r.xp/r.goal)
+  $('reload').hidden=!g.reloading
+  if(g.reloading)$('reload').querySelector('i').style.transform='scaleX('+(1-g.reloading/w.reload)+')'
+  $('reticle').style.transform='scale('+(1+g.kick*23-g.aim*.35)+')'
+  $('reticle').style.opacity=Math.max(0,1-g.aim*1.6)
+  $('optic').style.opacity=Math.min(1,Math.max(0,(g.aim-.2)*1.6))
+  const {cd,slide}=g.motion
+  const rest=1-cd/(SLIDE_RECOVERY*r.slideRecovery)
+  $('mobility').style.setProperty('--ready',rest*360+'deg')
+  $('mobility').classList.toggle('cooling',cd>0)
+  $('slide').classList.toggle('cooling',cd>0)
+  $('knife').classList.toggle('cooling',g.knifeCooldown>0)
+  text('slideState',slide>0?'Wślizg':cd>0?(Math.ceil(cd*10)/10).toFixed(1)+' s':'')
+  const remain=g.enemies.list.length
+  const chest=g.drop&&!g.nearExit
+  $('threats').hidden=g.clear
+  text('objective',remain)
+  describe('threats','Pozostali wrogowie '+remain)
+  $('use').hidden=!g.nearby
+  let hint=''
+  if(g.choosingSoon)hint='Arena oczyszczona'
+  else if(g.clear){
+    const d=Math.round(Math.hypot(g.target.x-g.pos.x,g.target.z-g.pos.z))
+    const exit=r.stage===LAST_LEVEL?'Ukończ grę':isBossLevel(r.stage)?'Następny etap':'Następny poziom'
+    hint=g.nearby?'[E] '+(chest?'Otwórz skrzynię':exit):(chest?'Skrzynia':'Portal')+' • '+d+' m'
+  }else if(!input.touch&&r.stage===1&&g.time<6&&!r.kills&&!g.moving&&!g.aim&&!g.slash){
+    hint=g.time<3?'WASD   Ruch     LPM   Strzał     PPM   Celuj':'Spacja   Skok     C   Wślizg     V   Nóż     R   Przeładuj'
+  }
+  text('prompt',hint)
+  radar(g)
+  if(floats.size){
+    g.camera.updateMatrixWorld()
+    for(const {node,p} of floats){
+      const v=g.point.copy(p).project(g.camera)
+      node.hidden=v.z>1||v.z<0
+      node.style.left=(50+50*v.x)+'%'
+      node.style.top=(50-50*v.y)+'%'
+    }
+  }
+}

@@ -1,0 +1,74 @@
+// Receivers share mechanical parts. Each variant specifies the parts, the
+// base sound recording to repitch and the way its projectiles leave the gun.
+// Spread is the half-angle in radians. Damage is per pellet.
+export const WEAPONS = [
+  { id: 'pistol', name: 'Sęp-12', type: 'Pistolet', damage: 24, interval: 0.225, mag: 12, reload: 1.15, spread: 0.009, pellets: 1, auto: false, color: 0xef3035 },
+  { id: 'smg', name: 'Wektor', type: 'Pistolet maszynowy', damage: 14, interval: 0.085, mag: 32, reload: 1.4, spread: 0.021, pellets: 1, auto: true, color: 0xff7034 },
+  { id: 'shotgun', name: 'Młot', type: 'Strzelba', damage: 15, interval: 0.78, mag: 8, reload: 1.9, spread: 0.087, pellets: 9, auto: false, color: 0xde4822 },
+  { id: 'rifle', name: 'Bastion', type: 'Karabin szturmowy', damage: 27, interval: 0.148, mag: 28, reload: 1.62, spread: 0.012, pellets: 1, auto: true, color: 0xf72d30 },
+  { id: 'revolver', name: 'Kobra', type: 'Rewolwer', damage: 66, interval: 0.38, mag: 6, reload: 1.45, spread: 0.006, pellets: 1, auto: false, color: 0xf7a030 },
+  { id: 'marksman', name: 'Feniks', type: 'Karabin wyborowy', damage: 100, interval: 0.638, mag: 8, reload: 1.8, spread: 0.0035, pellets: 1, auto: false, color: 0x7fae6d },
+  { id: 'minigun', name: 'Tajfun', type: 'Karabin obrotowy', damage: 15, interval: 0.065, mag: 70, reload: 2.45, spread: 0.026, pellets: 1, auto: true, color: 0xffbc28 },
+  { id: 'plasma', name: 'Iskra', type: 'Karabin plazmowy', damage: 41, interval: 0.20, mag: 20, reload: 1.56, spread: 0.010, pellets: 1, auto: true, color: 0x37e9e9 },
+  { id: 'railgun', name: 'Widmo', type: 'Działo szynowe', damage: 176, interval: 0.865, mag: 5, reload: 1.98, spread: 0.002, pellets: 1, auto: false, color: 0x9681f5 },
+
+  { id: 'echo', name: 'Echo', type: 'Pistolet z tłumikiem', damage: 21, interval: .12, mag: 18, reload: 1.05, spread: .014, pellets: 1, auto: true, color: 0x49ccb2,
+    frame: 'pistol', pitch: 1.19, kick: .071 },
+  { id: 'hydra', name: 'Hydra', type: 'Rewolwer trójlufowy', damage: 32, interval: .47, mag: 6, reload: 1.55, spread: .026, pellets: 3, auto: false, color: 0xff653e,
+    frame: 'revolver', pitch: .79, pattern: 'triangle', kick: .255 },
+  { id: 'wasp', name: 'Osa', type: 'Dwulufowy PM', damage: 13, interval: .136, mag: 27, reload: 1.34, spread: .017, pellets: 2, auto: true, color: 0xfad231,
+    frame: 'smg', pitch: .82, pattern: 'pair', kick: .079 },
+  { id: 'razor', name: 'Brzytwa', type: 'Strzelba wachlarzowa', damage: 19, interval: .64, mag: 8, reload: 1.88, spread: .105, pellets: 7, auto: false, color: 0xff416b,
+    frame: 'shotgun', pitch: .88, pattern: 'fan' },
+  { id: 'thunder', name: 'Grom', type: 'Strzelba automatyczna', damage: 12, interval: .285, mag: 14, reload: 2.09, spread: .053, pellets: 5, auto: true, color: 0x67a2ff,
+    frame: 'shotgun', pitch: 1.28, pattern: 'ring', kick: .11, drum: true },
+  { id: 'lynx', name: 'Ryś', type: 'Karabinek precyzyjny', damage: 44, interval: .224, mag: 24, reload: 1.45, spread: .0055, pellets: 1, auto: false, color: 0xdfb57b,
+    frame: 'rifle', pitch: .85, kick: .13, optic: true },
+  { id: 'bison', name: 'Żubr', type: 'Karabin bębnowy', damage: 25, interval: .112, mag: 58, reload: 2.56, spread: .022, pellets: 1, auto: true, color: 0xc3ca54,
+    frame: 'rifle', pitch: 1.14, drum: true },
+  { id: 'harpoon', name: 'Harpun', type: 'Kusza magnetyczna', damage: 157, interval: .775, mag: 5, reload: 1.65, spread: .0018, pellets: 1, auto: false, color: 0x34e6a3,
+    frame: 'marksman', sample: 'railgun', pitch: 1.35, kick: .114, energy: true },
+  { id: 'orion', name: 'Orion', type: 'Sztucer dwulufowy', damage: 50, interval: .494, mag: 10, reload: 1.77, spread: .006, pellets: 2, auto: false, color: 0xe58941,
+    frame: 'marksman', pitch: 1.15, pattern: 'pair' },
+  { id: 'viper', name: 'Żmija', type: 'Miotacz igieł', damage: 11, interval: .058, mag: 46, reload: 1.66, spread: .028, pellets: 1, auto: true, color: 0x9fe839,
+    frame: 'smg', sample: 'minigun', pitch: 1.38, kick: .036 },
+  { id: 'cyclone', name: 'Wir', type: 'Działo wirnikowe', damage: 18, interval: .244, mag: 24, reload: 2.38, spread: .034, pellets: 3, auto: true, color: 0xff8a50,
+    frame: 'minigun', pitch: .66, pattern: 'triangle', kick: .096 },
+  { id: 'nova', name: 'Nova', type: 'Projektor pierścieni', damage: 11, interval: .45, mag: 13, reload: 1.96, spread: .058, pellets: 9, auto: false, color: 0xff5abf,
+    frame: 'plasma', pitch: .79, pattern: 'ring', kick: .152 },
+  { id: 'prism', name: 'Pryzmat', type: 'Szyna trójwiązkowa', damage: 48, interval: .68, mag: 7, reload: 1.84, spread: .014, pellets: 3, auto: false, color: 0x58abff,
+    frame: 'railgun', pitch: 1.2, pattern: 'fan', kick: .156 },
+  { id: 'ember', name: 'Żagiew', type: 'Miotacz iskier', damage: 7, interval: .097, mag: 44, reload: 1.89, spread: .065, pellets: 3, auto: true, color: 0xff531e,
+    frame: 'plasma', pitch: 1.48, kick: .045 },
+  { id: 'pulsar', name: 'Pulsar', type: 'Akcelerator impulsowy', damage: 32, interval: .164, mag: 30, reload: 1.6, spread: .011, pellets: 1, auto: true, color: 0xc767fc,
+    frame: 'railgun', sample: 'plasma', pitch: 1.23, kick: .07 },
+]
+export const arsenalById = new Map(WEAPONS.map(w => [w.id, w]))
+
+// Generate one camera-space ray in place. Patterned guns trade some of
+// their single-target accuracy for predictable coverage of a group.
+export function shotPattern(out, weapon, index, aim = 0) {
+  const { pattern, spread, pellets } = weapon
+  const radius = spread * (1 - .63 * aim)
+  let x, y
+  if (pattern === 'fan') {
+    x = 2 * index / (pellets - 1) - 1
+    y = 0
+  } else if (pattern === 'pair') {
+    x = index ? .66 : -.66
+    y = 0
+  } else if (pattern === 'triangle') {
+    x = Math.sin(index * 2 * Math.PI / 3) * .75
+    y = Math.cos(index * 2 * Math.PI / 3) * .75
+  } else if (pattern === 'ring') {
+    // Keep a central shot so aiming at a far-away weak point still pays off.
+    const theta = (index - 1) * 2 * Math.PI / (pellets - 1)
+    x = index ? Math.cos(theta) : 0
+    y = index ? Math.sin(theta) : 0
+  } else {
+    const r = Math.sqrt(Math.random()), theta = Math.random() * Math.PI * 2
+    x = r * Math.cos(theta)
+    y = r * Math.sin(theta)
+  }
+  return out.set(x * radius, y * radius, -1).normalize()
+}

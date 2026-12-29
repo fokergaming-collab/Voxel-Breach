@@ -1,0 +1,7 @@
+.cache
+originals
+test-results
+tests
+node_modules
+dist
+.env*

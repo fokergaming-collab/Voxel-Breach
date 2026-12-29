@@ -1,0 +1,140 @@
+.drop-panel{
+  --rim:color-mix(in srgb,var(--loot) 55%,#283553);
+  --dim:color-mix(in srgb,var(--loot) 15%,#202842);
+  position:relative;
+  width:min(580px,93vw);
+  margin:16px 0;
+  padding:clamp(23px,4.2vh,42px) clamp(13px,3vw,26px) clamp(18px,3vh,28px);
+  text-align:center;
+  font:400 20px/1 var(--face);
+  text-transform:uppercase;
+  background:linear-gradient(180deg,var(--dim),#1b243d 65%,#222c45);
+  border:3px solid var(--rim);
+  border-radius:32px;
+  box-shadow:inset 0 4px 1px #fff3,inset 0 -7px 2px #0e162854,0 6px 0 #10152b,0 12px 0 #090e1f,0 18px 48px #0206179c,0 0 100px color-mix(in srgb,var(--loot) 24%,transparent);
+  animation:drop-pop .42s cubic-bezier(.15,1.42,.38,1) both;
+}
+.drop-panel .drop-medal{
+  position:absolute;
+  left:50%;top:-3px;
+  transform:translate(-50%,-50%) rotate(-2deg);
+  display:flex;
+  align-items:center;
+  gap:1px;
+  background:linear-gradient(color-mix(in srgb,var(--loot),#fff 42%),var(--loot) 65%);
+  border:3px solid #131932;
+  box-shadow:inset 0 2px 0 #fffa,inset 0 -3px 0 #0002,0 3px 0 #10142a66;
+  border-radius:30px;
+  padding:7px 16px;
+  color:#141d36;
+  letter-spacing:1px;
+  font-size:clamp(19px,3vh,25px);
+}
+.drop-medal b{margin:0 6px;font-weight:400}
+.drop-medal svg{fill:currentColor;width:.57em}
+.drop-panel h2{
+  font:400 clamp(44px,7.8vh,76px)/.93 var(--face);
+  color:white;
+  letter-spacing:1.5px;
+  margin:0;
+  text-shadow:0 .058em #14192c,0 .09em var(--rim);
+}
+.drop-type{color:var(--loot);letter-spacing:1.8px;font-size:clamp(17px,2.8vh,24px);margin-top:7px}
+.drop-view{height:clamp(134px,30vh,265px);position:relative;overflow:hidden;isolation:isolate}
+.drop-view:before,.drop-view:after{content:'';position:absolute;inset:0;pointer-events:none}
+.drop-view>div{position:absolute;inset:0;mask-image:linear-gradient(transparent,#000 17%,#000 82%,transparent)}
+.drop-view:before{background:radial-gradient(closest-side,var(--loot),transparent);opacity:.54}
+.drop-view>div:after{
+  content:'';position:absolute;left:0;
+  width:100%;height:auto;aspect-ratio:1;
+  background:repeating-conic-gradient(var(--loot) 0deg 7deg,transparent 7deg 18deg);
+  top:50%;translate:0 -50%;
+  opacity:.22;
+  mask-image:radial-gradient(closest-side,#000,transparent 88%);
+  animation:drop-rays 42s linear infinite;
+  z-index:-1;
+}
+.drop-view canvas{
+  width:100%;height:100%;display:block;position:relative;
+  filter:drop-shadow(0 10px 6px #0910287a);
+  animation:drop-lift .48s cubic-bezier(.2,1.42,.39,.99) both;
+}
+.drop-view i{position:absolute;width:11px;height:11px;animation:drop-sparkle 2.4s ease-in-out infinite;background:var(--loot)}
+.drop-view i:nth-child(odd){background:white;clip-path:polygon(50% 0,62% 35%,100% 50%,62% 65%,50% 100%,38% 65%,0 50%,38% 35%)}
+.drop-view i:nth-child(even){width:6px;height:6px;border-radius:1px}
+.drop-panel p{margin:0 0 9px;color:#c5cde5;font:600 14px/1.2 Barlow,sans-serif;text-transform:none}
+.drop-panel strong{color:white}
+.drop-panel dl{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;
+  padding:13px 0;margin:0;
+  border-radius:19px;
+  background:#10192d;
+  box-shadow:inset 0 4px 2px #050b18af,0 2px 1px #ffffff18;
+}
+.drop-panel dl div+div{border-left:2px solid #26314a}
+.drop-panel dt{font-size:clamp(16px,2.5vh,20px);color:#bfcae4}
+.drop-panel dd{margin:3px 0 0;display:flex;align-items:center;justify-content:center;gap:6px;font-size:clamp(25px,4vh,36px)}
+.drop-panel dd span{font-size:.64em;color:#8192ad}
+.drop-panel dd .gain{color:#7ff0a4}
+.drop-panel dd .loss{color:#ff8572}
+.drop-actions{display:grid;grid-template-columns:4fr 6fr;gap:14px;margin:20px 0 5px}
+.drop-actions button{
+  --depth:#162036;
+  display:flex;align-items:center;justify-content:center;gap:11px;
+  font:400 clamp(24px,4.2vh,33px)/1 var(--face);
+  color:#f3f6ff;
+  text-transform:uppercase;
+  height:clamp(44px,7.4vh,62px);
+  background:linear-gradient(#4b5877,#36435f);
+  border:2px solid #11182a;
+  border-radius:17px;
+  box-shadow:inset 0 3px 1px #fff4,inset 0 -2px 1px #10162a29,0 5px 0 var(--depth),0 7px 0 #0c1123;
+}
+.drop-actions button[data-action="take"]{--depth:#b94511;background:linear-gradient(#ffc441,#ff8520);color:#2c1d16}
+.drop-actions .icon{width:1.1em;height:1.1em}
+.drop-actions kbd{font:400 18px var(--face);background:#0001;border-color:currentColor;color:inherit;padding:1px 5px;opacity:.72;border-radius:6px}
+@media(hover:hover){
+  .drop-actions button:hover{filter:brightness(1.17);transform:translateY(-2px)}
+}
+.drop-actions button:active{transform:translateY(3px);box-shadow:inset 0 3px 2px #0001,0 3px 0 var(--depth)}
+@keyframes drop-pop{from{transform:scale(.82) translateY(28px);opacity:0}}
+@keyframes drop-lift{from{transform:scale(.52) rotate(7deg)}}
+@keyframes drop-rays{to{transform:rotate(360deg)}}
+@keyframes drop-sparkle{
+  0%,100%{opacity:0;transform:translateY(7px) scale(.1)}
+  45%{opacity:.96;transform:translateY(0) scale(1.25) rotate(35deg)}
+  90%{opacity:0;transform:translateY(-15px) scale(.2) rotate(75deg)}
+}
+@media(pointer:coarse),(max-width:500px){
+  .drop-actions kbd{display:none}
+}
+@media(max-width:500px){
+  .drop-panel{padding-inline:11px}
+  .drop-panel h2{font-size:45px}
+  .drop-panel .drop-medal{font-size:18px;padding:7px 12px}
+  .drop-view{height:clamp(138px,24vh,195px)}
+  .drop-panel dd{font-size:25px;flex-direction:column;gap:4px}
+  .drop-panel dt{font-size:15px}
+  .drop-panel p{font-size:13px}
+  .drop-actions{gap:8px}
+  .drop-actions button{font-size:24px}
+}
+@media(max-height:650px){
+  .drop-panel{margin:15px 0 11px;padding:22px 14px 14px}
+  .drop-panel .drop-medal{font-size:17px;padding:4px 12px}
+  .drop-panel h2{font-size:36px}
+  .drop-type{margin-top:4px;font-size:16px}
+  .drop-view{height:29vh}
+  .drop-panel dl{padding:8px 0}
+  .drop-panel p{margin-bottom:5px;font-size:12px}
+  .drop-actions{margin-top:11px}
+  .drop-actions button{height:40px;font-size:24px}
+}
+@media(max-height:430px) and (min-width:520px){
+  .drop-panel{width:min(710px,94vw);display:grid;grid-template-columns:42fr 58fr;column-gap:13px;padding:18px 13px 14px}
+  .drop-panel h2,.drop-panel .drop-type,.drop-view{grid-column:1}
+  .drop-view{height:36vh}
+  .drop-panel p{grid-row:1;grid-column:2;align-self:end}
+  .drop-panel dl{grid-row:2/4;grid-column:2;align-self:start;margin-top:8px}
+  .drop-actions{grid-row:3;grid-column:2;align-self:end;margin-top:77px;gap:7px}
+}

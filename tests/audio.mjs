@@ -1,0 +1,75 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+
+// Run against the Vite dev server. Use the browser's real decoder and mixer,
+// without sending the overlapping test shots to the speakers.
+const url=process.argv[2]||'http://127.0.0.1:5187/'
+const browser=await chromium.launch({channel:'chrome',headless:true})
+try{
+  for(const [sampleRate,offline] of [[44100,false],[48000,false],[48000,true]]){
+    const page=await browser.newPage()
+    if(offline)await page.route('**/audio/*',r=>r.abort())
+    await page.goto(new URL('/mark.svg',url).href)
+    const result=await page.evaluate(async({sampleRate,offline})=>{
+      let context,loaded
+      const decoded=new Promise(resolve=>loaded=resolve)
+      const sources=[]
+      window.AudioContext=class extends OfflineAudioContext {
+        constructor(){
+          super(1,sampleRate*2,sampleRate)
+          context=this
+        }
+        resume(){}
+        async decodeAudioData(bytes){
+          const buffer=await super.decodeAudioData(bytes)
+          if(buffer.duration>7)setTimeout(loaded,0)
+          return buffer
+        }
+        createBufferSource(){
+          const source=super.createBufferSource()
+          sources.push(source)
+          return source
+        }
+      }
+      const audio=await import('/src/audio.js')
+      audio.unlockSound()
+      if(!offline)await Promise.race([decoded,new Promise((_,reject)=>setTimeout(()=>reject(Error('Arsenal load timed out')),5000))])
+      const guns=['pistol','smg','rifle','shotgun','revolver','marksman','minigun','plasma','railgun']
+      for(const gun of guns)audio.sfx('fire',gun)
+      for(const gun of ['pistol','shotgun','plasma']){
+        for(const name of ['reload','insert','ready'])audio.sfx(name,gun)
+      }
+      audio.melee(false)
+      audio.melee(true)
+      audio.stage()
+      audio.sfx('flyby')
+      audio.sfx('flyby')
+      audio.mix(.8,true)
+      audio.sfx('fire','pistol')
+      audio.sfx('flyby')
+      audio.mix(0,false)
+      audio.melee(false)
+      audio.mix(.5,false)
+      const buffers=sources.map(s=>s.buffer)
+      const output=await context.startRendering()
+      return {
+        sizes:buffers.map(b=>Math.round(b.duration*1000)),
+        flyby:sources.slice(-2).map(s=>Math.round(s.buffer.duration*1000/s.playbackRate.value)),
+        valid:[...buffers,output].every(b=>{
+          const data=b.getChannelData(0)
+          return data.every(v=>Number.isFinite(v)&&Math.abs(v)<1)&&data.some(v=>Math.abs(v)>.1)
+        })
+      }
+    },{sampleRate,offline})
+    assert.ok(result.valid)
+    assert.equal(result.sizes.length,23)
+    assert.deepEqual(result.flyby,[280,280])
+    if(!offline)assert.deepEqual(result.sizes.slice(0,-3),[
+      400,200,340,810,590,890,190,370,1070,380,220,180,440,220,180,460,260,180,290,320
+    ])
+    await page.close()
+    console.log(sampleRate,offline?'fallback':'samples','OK')
+  }
+}finally{
+  await browser.close()
+}

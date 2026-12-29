@@ -1,0 +1,845 @@
+import * as THREE from 'three'
+import {chapterIndex,isBossLevel,isEliteLevel,CHAPTER_SIZE,LAST_LEVEL} from './campaign.js'
+import {buildRig,poseInsignia} from './enemyModels.js'
+import {factions} from './bestiary.js'
+
+const clamp = THREE.MathUtils.clamp
+const V3 = THREE.Vector3
+const TAU = Math.PI * 2
+const iron = 0x293449, gold = 0xffac20, white = 0xfff8ea
+
+// Aim heights are local to the root (above the hover offset for flyers).
+const chassis = {
+  drone:   {height:.99, aim:.5, radius:.48, fly:1.77},
+  idol:    {height:1.6, aim:.8, radius:.52, fly:1.5},
+  crab:    {height:1.65, aim:1.15, radius:.55},
+  machine: {height:2.26, aim:1.46, radius:.52},
+  beast:   {height:1.95, aim:1.32, radius:.54},
+  seraph:  {height:4.6, aim:2.35, radius:1.42, fly:1.08},
+}
+const bosses = [
+  {kind:'sultan', name:'Sułtan Mosiądzu', body:'machine', scale:2.04, hp:600, speed:1.95, range:9,
+    shell:0xbb5c12, color:0xffc937, moves:['barrage','mortar','bolt']},
+  {kind:'jade', name:'Jadeitowy Kieł', body:'beast', scale:2.3, hp:1140, speed:4, range:2.6,
+    shell:0x078a70, color:0x65ff63, moves:['dash','venom','fan']},
+  {kind:'furnace', name:'Hutnik Magmy', body:'machine', scale:2.12, hp:1400, speed:2.2, range:7,
+    shell:0xa33314, color:0xff6821, moves:['rain','wave','barrage']},
+  {kind:'admiral', name:'Admirał Głębin', body:'drone', scale:2.42, hp:1570, speed:3.45, range:12,
+    shell:0x234994, color:0x31f4e3, moves:['spiral','laser','burst']},
+  {kind:'frost', name:'Biały Szpon', body:'beast', scale:2.34, hp:1780, speed:4.3, range:2.6,
+    shell:0x93d4ff, color:0x43caff, moves:['dash','wave','burst']},
+  {kind:'ronin', name:'Ronin Sakury', body:'machine', scale:2.05, hp:1990, speed:3.7, range:3.5,
+    shell:0xc3286b, color:0xff8fc6, moves:['dash','dash','barrage','laser']},
+  {kind:'matrix', name:'Matryca-7', body:'seraph', scale:1, hp:2160, speed:3.45, range:13,
+    shell:0xe831d4, color:0x20f4ff, moves:['laser','spiral','rain','burst']},
+  {kind:'ra', name:'Oko Ra', body:'seraph', scale:1.07, hp:2460, speed:3.1, range:10,
+    shell:0xd19a1d, color:0xffcf26, moves:['wave','spiral','storm','bolt']},
+  {kind:'spore', name:'Król Zarodników', body:'beast', scale:2.48, hp:2740, speed:3.65, range:5,
+    shell:0x8c52b2, color:0x49ffcb, moves:['venom','burst','storm','dash']},
+  {kind:'abyss', name:'Władca Otchłani', body:'machine', scale:2.21, hp:3200, speed:3.25, range:7,
+    shell:0x613686, color:0xc96bff, moves:['storm','dash','wave','spiral','laser']},
+]
+
+function encounter(stage,available) {
+  if(!available)return []
+  const chapter=chapterIndex(stage)
+  const boss=isBossLevel(stage), elite=isEliteLevel(stage)
+  const count=boss ? 5+Math.floor(chapter/2) : 8+Math.floor((stage-1)/12)+Math.min(2,Math.floor(stage/4))-Number(elite)
+  const {front,special,captain}=factions[chapter]
+  const units=[]
+  if (boss) units.push({...bosses[chapter],boss:true,xp:145+chapter*10})
+  if (elite) units.push(captain)
+  // Give the pistol a gentle opening. From the second chapter the first
+  // specialist appears on entry, the second on the fourth arena.
+  const local=(stage-1)%CHAPTER_SIZE+1
+  const unlocked=Number(local>=(chapter?1:4))+Number(local>=(chapter?4:7))
+  const interval=boss||elite ? 5 : 4
+  for(let i=units.length;i<Math.min(count,available,16);i++) {
+    const support=unlocked&&i%interval===interval-1
+    units.push(support ? special[(local+Math.floor(i/interval))%unlocked] : front[(i+local-1)%front.length])
+  }
+  return units
+}
+
+// Slab test shared by sight lines, path shortcuts and swept projectile collisions.
+function blocked(walls, a, b, r = 0, flat = false) {
+  const ix = 1 / (b.x-a.x || 1e-10), iz = 1 / (b.z-a.z || 1e-10)
+  for (const o of walls) {
+    const x0 = (o.minX-r-a.x)*ix, x1 = (o.maxX+r-a.x)*ix
+    const z0 = (o.minZ-r-a.z)*iz, z1 = (o.maxZ+r-a.z)*iz
+    const start = Math.max(0, Math.min(x0,x1), Math.min(z0,z1))
+    const end = Math.min(1, Math.max(x0,x1), Math.max(z0,z1))
+    if (start > end) continue
+    if (flat || a.y + (b.y-a.y) * (b.y > a.y ? start : end) <= o.h+r) return true
+  }
+  return false
+}
+
+function resolveWalls(p, walls, bounds, r) {
+  p.x = clamp(p.x, bounds.minX+r, bounds.maxX-r)
+  p.z = clamp(p.z, bounds.minZ+r, bounds.maxZ-r)
+  for (const w of walls) {
+    if (p.x <= w.minX-r || p.x >= w.maxX+r || p.z <= w.minZ-r || p.z >= w.maxZ+r) continue
+    const left = w.minX-r-p.x, right = w.maxX+r-p.x
+    const front = w.minZ-r-p.z, back = w.maxZ+r-p.z
+    const dx = -left < right ? left : right, dz = -front < back ? front : back
+    if (Math.abs(dx) < Math.abs(dz)) p.x+=dx
+    else p.z+=dz
+  }
+}
+
+// Visibility graph at the expanded corners of every obstacle. The graph is
+// static; one reverse shortest-path search serves every enemy of the same size.
+function navigation(walls, bounds, radius) {
+  const nodes = [], margin = radius + .08
+  for (const w of walls) {
+    for (const x of [w.minX-margin, w.maxX+margin]) {
+      for (const z of [w.minZ-margin, w.maxZ+margin]) {
+        const n = { x, z, edges:[], cost:Infinity, done:false }
+        if (x < bounds.minX+radius || x > bounds.maxX-radius ||
+            z < bounds.minZ+radius || z > bounds.maxZ-radius ||
+            blocked(walls,n,n,radius,true)) continue
+        for (const other of nodes) {
+          if (blocked(walls,n,other,radius,true)) continue
+          const d = Math.hypot(n.x-other.x,n.z-other.z)
+          n.edges.push({ target:other, d })
+          other.edges.push({ target:n, d })
+        }
+        nodes.push(n)
+      }
+    }
+  }
+  const goal = { x: Infinity, z: Infinity }
+  let playerX=Infinity, playerZ=Infinity
+  function retarget(player) {
+    playerX = player.x
+    playerZ = player.z
+    goal.x = player.x
+    goal.z = player.z
+    resolveWalls(goal,walls,bounds,radius+.025)
+    for (const n of nodes) {
+      n.done = false
+      n.cost = blocked(walls,n,goal,radius,true) ? Infinity : Math.hypot(n.x-goal.x,n.z-goal.z)
+    }
+    for (;;) {
+      let candidate, min = Infinity
+      for (const n of nodes) if (!n.done && n.cost < min) {
+        candidate = n
+        min = n.cost
+      }
+      if (!candidate) break
+      candidate.done = true
+      for (const {target,d} of candidate.edges) target.cost = Math.min(target.cost,min+d)
+    }
+  }
+  return (p, player) => {
+    if (!blocked(walls,p,player,radius,true)) return player
+    if (Math.hypot(player.x-playerX, player.z-playerZ) > .3) retarget(player)
+    if (!blocked(walls,p,goal,radius,true)) return goal
+    let best = goal, min=Infinity
+    for (const n of nodes) {
+      if (n.cost >= min) continue
+      const d = Math.hypot(p.x-n.x,p.z-n.z)
+      if (d+n.cost < min && !blocked(walls,p,n,radius-.015,true)) {
+        best=n
+        min=d+n.cost
+      }
+    }
+    return best
+  }
+}
+
+function glowTexture() {
+  const data = new Uint8Array(32*32*4)
+  for (let i=0;i<32*32;i++) {
+    const dist = Math.hypot((i%32)-15.5, (i>>5)-15.5)/16
+    data.set([255,255,255,255 * Math.max(0,1-dist*dist)**3],i*4)
+  }
+  const tex = new THREE.DataTexture(data,32,32)
+  tex.magFilter = THREE.LinearFilter
+  tex.needsUpdate = true
+  return tex
+}
+
+export function createEnemies(scene, arena, stage, {onDamage=()=>{}, onKill=()=>{}, onSound=()=>{}} = {}) {
+  const list = [], rounds = [], debris = [], geometry = new Map(), resources = new Set()
+  const root = new THREE.Group()
+  root.name = 'Przeciwnicy'
+  scene.add(root)
+  const keep = resource => { resources.add(resource); return resource }
+  const cube = keep(new THREE.BoxGeometry())
+  const soft = keep(glowTexture())
+  const ground = keep(new THREE.PlaneGeometry())
+  const ring = keep(new THREE.RingGeometry(.94,1,48))
+  const disc = keep(new THREE.CircleGeometry(1,48))
+  const shade = keep(new THREE.MeshBasicMaterial({map:soft,color:0x151025,transparent:true,opacity:.59,depthWrite:false}))
+  const marker = (color,opacity) => keep(new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false}))
+  const danger=marker(0xff3519,.94), countdown=marker(0xffdc5d,.92), fill=marker(0xff340f,.23)
+  const poison=marker(0x84ff12,.62)
+  const walls = arena.obstacles.map(({x,z,w,d,h}) => ({
+    minX:x-w/2, maxX:x+w/2, minZ:z-d/2, maxZ:z+d/2, h,
+  }))
+  const { bounds } = arena
+  const paths = navigation(walls,bounds,.56)
+  const bossPaths = isBossLevel(stage) ? navigation(walls,bounds,1.14) : null
+  const difficulty = (stage-1)/(LAST_LEVEL-1)
+  const damageScale = 1+difficulty*.25
+  const tmp = new V3(), muzzle = new V3(), ray = new THREE.Raycaster(), hits=[]
+  const nowColor = new THREE.Color()
+  let feet=0, lastPlayer=null
+  const playerVelocity=new V3()
+  let time = 0, immunity = 0, nextWarning = 0, disposed = false
+
+  function createUnit(config, spawn, index) {
+    const {kind,boss=false,elite=false,scale=1,body} = config
+    const shape=chassis[body]
+    const cfg = {...config,fly:shape.fly,aim:shape.aim*scale,radius:shape.radius*scale,height:shape.height*scale}
+    const model = new THREE.Group()
+    model.scale.setScalar(scale)
+    const material = keep(new THREE.MeshLambertMaterial({vertexColors:true}))
+    const rig = buildRig(model,cfg,material,cube,geometry,keep)
+    const glint = new THREE.Sprite(keep(new THREE.SpriteMaterial({
+      map:soft, color:cfg.color, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+    })))
+    glint.position.z = rig.glowZ
+    rig.weak.add(glint)
+    const shadow = new THREE.Mesh(ground,shade)
+    shadow.scale.setScalar(cfg.radius*4.8)
+    shadow.rotation.x = -Math.PI/2
+    shadow.position.set(spawn.x,.022,spawn.z)
+    const position = model.position
+    position.set(spawn.x, cfg.fly||0, spawn.z)
+    model.rotation.y = Math.atan2(arena.spawn.x-spawn.x,arena.spawn.z-spawn.z)
+    root.add(model,shadow)
+    const hp = Math.round(cfg.hp*(boss ? 1 : 1+Math.max(0,stage-3)*.0135))
+    list.push({
+      kind, name:cfg.name, boss, elite, xp:cfg.xp, hp, maxHp:hp, radius:cfg.radius,
+      height:cfg.height, aimHeight:cfg.aim, position, model, rig, cfg, shadow, material, glint,
+      phase:index*2.39, stride:0, speed:cfg.speed*(1+difficulty*.2), flash:0, recoil:0,
+      timer: 1.15+(index%5)*.51, charge:0, pattern:0, attack:'', target:new V3(),
+      dash:0, volley:0, nextShot:0,
+    })
+  }
+
+  encounter(stage,arena.enemySpawns.length).forEach((cfg,i)=>createUnit(cfg,arena.enemySpawns[i],i))
+
+  // Trails, bright projectile cores and flying block fragments share two draws.
+  const instance = new THREE.Object3D()
+  function batch(lit) {
+    const material = keep(lit ? new THREE.MeshLambertMaterial() : new THREE.MeshBasicMaterial())
+    const mesh = keep(new THREE.InstancedMesh(cube,material,lit?280:1024))
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    mesh.frustumCulled = false
+    mesh.count = 0
+    root.add(mesh)
+    return mesh
+  }
+  const light = batch(false), pieces = batch(true)
+  function draw(mesh, color) {
+    if(mesh.count>=mesh.instanceMatrix.count)return
+    instance.updateMatrix()
+    mesh.setMatrixAt(mesh.count,instance.matrix)
+    mesh.setColorAt(mesh.count,nowColor.setHex(color))
+    mesh.count++
+  }
+  function burst(p, count, size, tint, spread=0) {
+    for (let i=0;i<count && debris.length<280;i++) {
+      const position = p.clone()
+      if (spread) position.add(tmp.randomDirection().multiplyScalar(spread*Math.random()))
+      const v = new V3().randomDirection().multiplyScalar(1+Math.random()*5)
+      v.y += 1.8
+      debris.push({position,v,color:i%3===0 ? tint : i%2 ? iron : gold,
+        size:size*(.45+Math.random()*.85), life:.16+Math.random()*(spread ? .57 : .13)})
+    }
+  }
+  // Pool the camera-facing impact lights. Fragments and streaks reuse the two
+  // instanced batches, even when all nine pellets land in a single frame.
+  const flashes=[]
+  function impact(point,normal,critical) {
+    let flash=flashes.find(f=>!f.visible)
+    if (!flash&&flashes.length<10) {
+      flash=new THREE.Sprite(keep(new THREE.SpriteMaterial({
+        map:soft,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,
+      })))
+      flashes.push(flash)
+      root.add(flash)
+    }
+    if (flash) {
+      flash.visible=true
+      flash.position.copy(point).addScaledVector(normal,.12)
+      flash.material.color.setHex(critical?0xffbe38:0xfff0cc)
+      flash.material.opacity=1
+      flash.scale.setScalar(critical?1.54:1.04)
+    }
+    for(let i=0;i<(critical?15:9)&&debris.length<280;i++){
+      const v=new V3().randomDirection().multiplyScalar(3+Math.random()*5)
+      v.addScaledVector(normal,3)
+      v.y+=1.3
+      debris.push({position:point.clone(),v,spark:true,color:i%3===0?white:critical?gold:0xff8831,
+        size:.022+Math.random()*.022,life:.09+Math.random()*.14})
+    }
+  }
+  function hurt(amount, source) {
+    if (immunity>0) return
+    immunity = .29
+    onDamage(Math.round(amount*damageScale), source.clone())
+  }
+  function effects(dt,player) {
+    light.count = pieces.count = 0
+    for(const f of flashes)if(f.visible){
+      f.material.opacity=Math.max(0,f.material.opacity-dt*9)
+      f.visible=f.material.opacity>0
+    }
+    updateZones(dt,player)
+    for(const e of list)if(e.charge>0)drawAim(e)
+    for (let i=debris.length-1;i>=0;i--) {
+      const f=debris[i]
+      f.life-=dt
+      if (f.life<=0) { debris.splice(i,1); continue }
+      f.v.y-=14*dt
+      f.position.addScaledVector(f.v,dt)
+      if (f.position.y<.075) {
+        f.v.y = Math.abs(f.v.y)*.45
+        f.position.y=.075
+      }
+      instance.position.copy(f.position)
+      if(f.spark) {
+        const size=f.size*Math.min(1,f.life*12)
+        instance.scale.set(size,size,size*7)
+        instance.quaternion.setFromUnitVectors(forward,tmp.copy(f.v).normalize())
+        draw(light,f.color)
+        continue
+      }
+      instance.scale.setScalar(f.size*Math.min(1,f.life*6))
+      instance.rotation.set(f.life*4,f.life*10,f.life*6)
+      draw(pieces,f.color)
+    }
+    for (let i=rounds.length-1;i>=0;i--) {
+      const shot=rounds[i], p=shot.p
+      shot.life-=dt
+      tmp.copy(p).addScaledVector(shot.v,dt)
+      if (shot.life<=0 || tmp.y<=0 || tmp.x<bounds.minX || tmp.x>bounds.maxX ||
+          tmp.z<bounds.minZ || tmp.z>bounds.maxZ || blocked(walls,p,tmp,shot.r*.6)) {
+        rounds.splice(i,1)
+        burst(p,4,.075,shot.color)
+        continue
+      }
+      // Swept cylinder test keeps fast bullets reliable on slow frames.
+      const dx=tmp.x-p.x, dz=tmp.z-p.z
+      const t=clamp(((player.x-p.x)*dx+(player.z-p.z)*dz)/(dx*dx+dz*dz||1),0,1)
+      const hitHeight=p.y+(tmp.y-p.y)*t
+      if (hitHeight>=feet-shot.r && hitHeight < player.y+.24+shot.r && Math.hypot(p.x+dx*t-player.x,p.z+dz*t-player.z)<.35+shot.r) {
+        rounds.splice(i,1)
+        hurt(shot.damage,shot.source)
+        if (disposed) return
+        continue
+      }
+      p.copy(tmp)
+      instance.position.copy(p)
+      instance.quaternion.copy(shot.q)
+      instance.scale.set(shot.r*1.35,shot.r*1.35,shot.r*5.2)
+      instance.position.addScaledVector(shot.v,-.024)
+      draw(light,shot.color)
+      instance.position.copy(p)
+      instance.scale.setScalar(shot.r*2)
+      draw(light,white)
+      instance.scale.set(shot.r*2.7,shot.r*2.7,shot.r*1.06)
+      draw(light,shot.color)
+    }
+    for (const mesh of [light,pieces]) {
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    }
+  }
+
+  function shoot(origin,dir,maxDistance,damage,weakBonus=0) {
+    ray.set(origin,dir)
+    ray.far=maxDistance
+    let enemy, hit
+    for (const e of list) {
+      if (ray.ray.distanceSqToPoint(e.position)>e.rig.reachSq) continue
+      e.model.updateWorldMatrix(true,true)
+      hits.length=0
+      ray.intersectObjects(e.rig.targets,false,hits)
+      if (hits.length && (!hit || hits[0].distance<hit.distance)) {
+        hit=hits[0]
+        enemy=e
+        ray.far=hit.distance
+      }
+    }
+    if (!hit) return null
+    const headshot = hit.object===enemy.rig.weak
+    return injure(enemy,origin,hit.point,damage*(headshot?1.65*(1+weakBonus):1),headshot)
+  }
+
+  function melee(origin,dir,range,damage) {
+    const candidates=[]
+    const slope=dir.y/Math.max(.001,Math.hypot(dir.x,dir.z))
+    for(const e of list){
+      const p=e.position
+      const flat=Math.hypot(p.x-origin.x,p.z-origin.z)
+      if (flat>range+e.radius) continue
+      // Intersect the front of the body at the height of the swing. A large
+      // boss is hittable at arm's length even if its centre is out of reach.
+      const reach=Math.max(.01,flat-e.radius)
+      const point=origin.clone().lerp(p,reach/(flat||1))
+      point.y=clamp(origin.y+reach*slope,p.y+.1,p.y+e.height-.1)
+      tmp.copy(point).sub(origin)
+      const distance=tmp.length()
+      if(distance>range||tmp.dot(dir)<.69*distance||blocked(walls,origin,point))continue
+      candidates.push({e,point,distance})
+    }
+    return candidates.sort((a,b)=>a.distance-b.distance).slice(0,3)
+      .map(({e,point})=>injure(e,origin,point,damage,false))
+  }
+
+  function injure(enemy,origin,point,damage,headshot) {
+    impact(point,tmp.copy(origin).sub(point).normalize(),headshot)
+    enemy.hp = Math.max(0,enemy.hp-damage)
+    enemy.flash = .115
+    const killed = enemy.hp<=0
+    if (killed) {
+      list.splice(list.indexOf(enemy),1)
+      root.remove(enemy.model,enemy.shadow)
+      for (let i=zones.length-1;i>=0;i--) if(zones[i].owner===enemy) removeZone(i)
+      const center=enemy.position.clone()
+      center.y+=enemy.aimHeight
+      burst(center,
+        enemy.boss ? 82 : 22,enemy.boss ? .39 : .19,enemy.cfg.color,enemy.boss ? 1.8 : .68)
+      if (!list.length) {
+        rounds.length=0
+        light.count=0
+      }
+      onSound(enemy.boss?'bossKill':'kill')
+      onKill(enemy)
+    } else burst(point,5,.068,enemy.cfg.color)
+    return {distance:origin.distanceTo(point),killed,headshot,enemy,damage}
+  }
+
+  const up = new V3(0,1,0), forward = new V3(0,0,1)
+  const zones=[]
+  const windup={slam:.92,dash:.86,laser:1.04,mortar:1.1,rain:1.15,storm:1.28,venom:1.12,wave:1.04,
+    ripple:1.08,acid:1.13,fissure:1.18,vortex:.74,needle:.58,shards:.65,twins:.53}
+  const reach={slash:1.89,dash:13.5,laser:30,ripple:14}
+
+  // The solid perimeter is the actual danger area. The inner circle shrinks
+  // to zero at detonation. Shared materials/geometries survive repeated casts.
+  function zone(e,x,z,radius,type=e.attack) {
+    if(x<bounds.minX||x>bounds.maxX||z<bounds.minZ||z>bounds.maxZ)return
+    const shape=new THREE.Group()
+    const edge=new THREE.Mesh(ring,danger)
+    const clock=new THREE.Mesh(ring,countdown)
+    const area=new THREE.Mesh(disc,fill)
+    shape.add(edge,clock,area)
+    shape.rotation.x=-Math.PI/2
+    shape.scale.setScalar(radius)
+    const base=walls.find(w=>x>=w.minX&&x<=w.maxX&&z>=w.minZ&&z<=w.maxZ)
+    shape.position.set(x,(base?.h||0)+.075,z)
+    root.add(shape)
+    zones.push({owner:e,type,shape,edge,clock,area,radius,active:false,tick:0,age:0})
+  }
+  function removeZone(i) {
+    root.remove(zones[i].shape)
+    zones.splice(i,1)
+  }
+  // Raised ticks keep ground warnings visible at eye level, even if a player
+  // stands directly over the crosshair of an incoming mortar.
+  function perimeter(p,radius,amount,height,color,spin=0) {
+    for(let i=0;i<amount;i++){
+      const a=i*TAU/amount+spin
+      instance.position.set(p.x+Math.sin(a)*radius,p.y+height*.5,p.z+Math.cos(a)*radius)
+      instance.rotation.set(0,a,0)
+      instance.scale.set(i%4===0?.19:.09,height,.12)
+      draw(light,i%4===0?0xffef89:color)
+    }
+  }
+  function updateZones(dt,player) {
+    for(let i=zones.length-1;i>=0;i--){
+      const z=zones[i], e=z.owner, p=z.shape.position
+      const dist=Math.hypot(p.x-player.x,p.z-player.z)
+      if(!z.active){
+        if(e.charge){
+          const left=e.charge/e.duration
+          z.clock.scale.setScalar(left)
+          const wave=z.type==='wave'
+          perimeter(p,wave?z.radius+left*3:z.radius,24,.12+(1-left)*.48,wave?e.cfg.color:0xff5818,left*.45)
+          if(z.type!=='slam'&&z.type!=='wave'){
+            instance.position.copy(p)
+            instance.position.y+=1+left*4
+            instance.rotation.set(0,0,0)
+            instance.scale.set(.075,1.9,.075)
+            draw(light,0xff5818)
+          }
+          continue
+        }
+        z.active=true
+        z.clock.visible=false
+        burst(p,16,.21,e.cfg.color,.48)
+        if(z.type==='wave'){
+          z.area.visible=false
+          z.edge.material=countdown
+        }else{
+          if(dist<z.radius&&feet<p.y+1.12&&player.y>p.y&&!blocked(walls,p,player)){
+            hurt(z.type==='slam'?19:e.boss?15:11,e.position)
+          }
+          if(z.type!=='venom'){
+            removeZone(i)
+            continue
+          }
+          z.area.material=poison
+          z.tick=.62
+        }
+      }
+      z.age+=dt
+      if(z.type==='wave'){
+        const r=z.radius+z.age*10.4
+        z.shape.scale.setScalar(r)
+        perimeter(p,r,52,.48,e.cfg.color)
+        if(!z.hit&&Math.abs(dist-r)<.7&&feet<.67&&!blocked(walls,p,player,0,true)){
+          hurt(16,e.position)
+          z.hit=true
+        }
+        if(r>(e.boss?26:16))removeZone(i)
+      }else{
+        perimeter(p,z.radius,20,.17+.08*Math.sin(z.age*6),0x92ff21,z.age*.5)
+        z.tick-=dt
+        if(z.tick<=0&&dist<z.radius&&feet<p.y+.45&&player.y>p.y&&!blocked(walls,p,player)){
+          hurt(6,e.position)
+          z.tick=.62
+        }
+        if(z.age>(e.boss||e.elite?3.7:2.35))removeZone(i)
+      }
+    }
+  }
+
+  function drawAim(e) {
+    const dash=e.attack==='dash'
+    if(!dash&&e.attack!=='laser')return
+    const charge=1-e.charge/e.duration
+    muzzle.copy(e.position)
+    if(!dash)muzzle.y+=e.aimHeight
+    tmp.copy(e.target).sub(muzzle)
+    const length=tmp.length()
+    instance.position.copy(muzzle).lerp(e.target,.5)
+    if(dash)instance.position.y=.095
+    instance.quaternion.setFromUnitVectors(forward,tmp.normalize())
+    const width=dash?.14:.032+.045*charge
+    instance.scale.set(width,.04,length)
+    draw(light,charge>.78?0xffef64:0xff2615)
+    if(dash){
+      for(const s of [-1,1]){
+        instance.position.copy(muzzle).lerp(e.target,.5)
+        instance.position.y=.095
+        instance.position.x+=s*tmp.z*(e.radius+.3)
+        instance.position.z-=s*tmp.x*(e.radius+.3)
+        draw(light,0xff701d)
+      }
+    }
+  }
+
+  function fire(e,angle,speed,damage) {
+    if (rounds.length>=150) return
+    const v=e.target.clone().sub(muzzle).normalize().applyAxisAngle(up,angle)
+    const q=new THREE.Quaternion().setFromUnitVectors(forward,v)
+    v.multiplyScalar(speed*(1.15+difficulty*.25))
+    rounds.push({p:muzzle.clone(),v,q,color:e.cfg.color,damage,source:e.position.clone(),
+      r:e.boss ? .19 : .118,life:5})
+  }
+
+  function salvo(e) {
+    if(e.attack==='spiral') {
+      for(let i=0;i<16;i++) fire(e,(i+e.volley*.36)*TAU/16,8.5,10)
+    }else if(e.attack==='vortex'){
+      for(let i=0;i<8;i++)fire(e,(i+(e.volley===1?.5:0))*TAU/8,9,7)
+    }else if(e.attack==='needle'){
+      fire(e,0,15,7)
+    }else{
+      for(let i=-1;i<=1;i++)fire(e,i*.18+(1-e.volley)*.13,13,9)
+    }
+    onSound(e.boss?'bossShot':'enemyShot')
+    e.nextShot=e.attack==='needle'?.34:.24
+    e.volley--
+  }
+
+  function strike(e,dist,visible) {
+    e.recoil=1
+    const delay=e.boss?1.15:e.elite?1.58:e.attack==='slash'?1.08:2.1+Math.random()*.95
+    e.timer=delay*(1-.16*difficulty)
+    if(e.boss&&e.hp<e.maxHp*.45)e.timer*=.74
+    if(e.attack==='slash'){
+      if(dist<2.1&&visible&&feet<1.38)hurt(10,e.position)
+      onSound('melee')
+      return
+    }
+    if(e.attack==='dash'){
+      e.dash=e.position.distanceTo(e.target)
+      if(e.kind==='ronin'&&e.pattern%4===1)e.timer=.5
+      onSound('melee')
+      return
+    }
+    if(e.attack==='spiral'||e.attack==='burst'||e.attack==='needle'||e.attack==='vortex'){
+      e.volley=e.attack==='needle'||e.attack==='vortex'?2:3
+      salvo(e)
+      return
+    }
+    if (e.attack==='barrage') {
+      for (let i=-2;i<=2;i++) fire(e,i*.18,10.4,11)
+    } else if (e.attack==='fan') {
+      for (let i=-1;i<=1;i++) fire(e,i*.24,11,e.boss?12:7)
+    } else if (e.attack==='shards'){
+      for(let i=-2;i<=2;i++)fire(e,i*.31,9.5,7)
+    } else if(e.attack==='twins'){
+      // Crossing shots converge at the locked position from two barrels.
+      const yaw=Math.atan2(e.target.x-muzzle.x,e.target.z-muzzle.z)
+      for(const s of [-1,1]){
+        muzzle.x=e.position.x+Math.cos(yaw)*s*.54
+        muzzle.z=e.position.z-Math.sin(yaw)*s*.54
+        fire(e,0,s===1?10:13,7)
+      }
+    } else if (e.attack==='bolt') fire(e,0,15,e.boss?16:10)
+    else if(e.attack==='laser')fire(e,0,39,e.boss?18:13)
+    else if(e.attack==='shot')fire(e,0,e.cfg.fly?10:12,e.cfg.fly?7:8)
+    onSound(e.boss?'bossShot':'enemyShot')
+  }
+
+  function prepare(e,player,dist) {
+    const {moves}=e.cfg
+    const attack=moves[e.pattern%moves.length]
+    if(dist>=(e.boss?33:reach[attack]??22))return
+    // Queue overlapping artillery, laser and charge warnings. This never
+    // holds up a boss, an elite, or a close-range claw attack.
+    const slash=attack==='dash'&&!e.boss&&dist<1.9
+    if(!slash&&windup[attack]>=.8){
+      if(!e.boss&&!e.elite&&time<nextWarning)return
+      nextWarning=time+.55
+    }
+    e.pattern++
+    e.attack=slash?'slash':attack
+    if(e.boss&&dist<3.6&&e.pattern%2===0)e.attack='slam'
+    e.duration = windup[e.attack] || (e.boss ? .66 : .42)
+    e.charge=e.duration
+    e.target.copy(player)
+    e.target.y-=.22
+    if(e.attack==='dash'){
+      const r=e.boss?1.15:.57
+      tmp.copy(player).sub(e.position).setY(0).normalize()
+      e.target.copy(e.position)
+      // Stop the preview and the physical rush at exactly the same cover.
+      for(let d=.25;d<=Math.min(dist+2,e.boss?23:14);d+=.25){
+        e.target.addScaledVector(tmp,.25)
+        const {x,z}=e.target
+        if(x<bounds.minX+r||x>bounds.maxX-r||z<bounds.minZ+r||z>bounds.maxZ-r||
+          blocked(walls,e.target,e.target,r,true)){
+          e.target.addScaledVector(tmp,-.25)
+          break
+        }
+      }
+    }else if(e.attack==='wave'||e.attack==='ripple'){
+      zone(e,e.position.x,e.position.z,1,'wave')
+    }else if(e.attack==='slam'){
+      zone(e,e.position.x,e.position.z,4.35)
+    }else if(e.attack==='acid'||e.attack==='venom'){
+      zone(e,player.x,player.z,e.attack==='acid'?2.35:3.85,'venom')
+    }else if(e.attack==='mortar'){
+      zone(e,player.x,player.z,e.boss?3.2:2.65)
+    }else if(e.attack==='fissure'){
+      tmp.copy(player).sub(e.position).setY(0).normalize()
+      for(let n=-1;n<=1;n++)zone(e,player.x+n*tmp.x*3.85,player.z+n*tmp.z*3.85,2.1)
+    }else if(e.attack==='storm'||e.attack==='rain'){
+      const amount=e.attack==='rain'?3:5
+      zone(e,player.x,player.z,2.7)
+      // The final boss layers a jumpable wave over the marked strikes in
+      // phase two. Both telegraphs commit before either deals damage.
+      if(e.kind==='abyss'&&e.hp<e.maxHp*.45)zone(e,e.position.x,e.position.z,1,'wave')
+      const yaw=Math.atan2(player.x-e.position.x,player.z-e.position.z)
+      for(let i=0;i<amount-1;i++){
+        const a=yaw+Math.PI/2+TAU*i/(amount-1)
+        zone(e,player.x+Math.sin(a)*5.35,player.z+Math.cos(a)*5.35,2.3)
+      }
+    }else if(e.attack!=='laser'&&(e.boss||e.pattern%2===0)){
+      // Commit at wind-up. Changing direction still dodges a predicted volley.
+      const lead=Math.min(.65,dist/19)*(e.boss?1:.75)
+      e.target.addScaledVector(playerVelocity,lead)
+    }
+    if (e.boss||e.elite) onSound('bossCharge')
+  }
+
+  function animate(e,dt,motion,dist,elapsed=time) {
+    const {rig,model,position:p,glint}=e
+    const {body}=e.cfg
+    const charge=e.charge>0 ? 1-e.charge/e.duration : 0
+    e.flash=Math.max(0,e.flash-dt)
+    e.recoil=Math.max(0,e.recoil-dt*4.4)
+    e.stride+=dt*motion*(e.boss?1.3:2.9)
+    const wave=Math.sin(e.stride)*Math.min(1,motion)
+    const idle=Math.sin(elapsed*2.75+e.phase)
+    if(e.boss)poseInsignia(rig,e.kind,idle,charge*.52,e.recoil*.57)
+    e.shadow.position.set(p.x,.024,p.z)
+    if (e.cfg.fly) {
+      p.y=e.cfg.fly+Math.sin(elapsed*2.25+e.phase)*.24
+      model.rotation.z=idle*.073
+      for (let i=0;i<rig.rotors.length;i++) {
+        if (body==='seraph'||body==='idol') rig.rotors[i].rotation.z+=dt*(.73+charge*2)
+        else rig.rotors[i].rotation.y+=dt*(i?39:-39)
+      }
+    } else {
+      const melee=body==='beast'||body==='crab'||e.cfg.range<2
+      const swing=e.attack==='slash'||e.attack==='slam' ? charge*1.63+e.recoil*.73 : 0
+      for (let i=0;i<2;i++) {
+        const step=i?wave:-wave
+        rig.legs[i].rotation.x=step*(body==='crab'?.21:.46)
+        rig.arms[i].rotation.z=0
+        rig.arms[i].rotation.x=(melee ? -.31*step-swing : -.12*step-.13*charge)-e.recoil*.34+idle*.025
+      }
+      model.rotation.z=wave*.044
+      model.rotation.x=e.dash?.28:e.attack==='dash'?-charge*.21:0
+    }
+    rig.weak.rotation.x=clamp(Math.atan2(p.y+e.aimHeight-1.6,dist),-.21,.42)-e.recoil*.17
+    const size=(body==='seraph' ? 1.48 : .65)*(1+charge*1.55)
+    glint.scale.set(size,size*.64,1)
+    glint.material.opacity=.67+.11*idle+charge*.27
+    if (e.flash>0) e.material.emissive.setScalar(e.flash*6)
+    else e.material.emissive.setHex(e.cfg.color).multiplyScalar(.015+charge*.37)
+  }
+
+  // Only pose the boss during its introduction. The simulation clock, first
+  // attack and all projectiles must still start at zero even after a skip.
+  let previewTime=0
+  function previewBoss(dt,progress) {
+    const e=list[0]
+    if(!e?.boss)return
+    previewTime+=dt
+    animate(e,dt,0,10,previewTime)
+    const {smoothstep}=THREE.MathUtils
+    const ready=smoothstep(progress,.06,.39)*(1-smoothstep(progress,.78,1))
+    const flare=smoothstep(progress,.24,.41)*(1-smoothstep(progress,.41,.69))
+    const {rig,glint,cfg}=e
+    poseInsignia(rig,e.kind,Math.sin(previewTime*2.75),ready,flare)
+    if(cfg.fly){
+      e.model.rotation.z+=.11*Math.sin(progress*TAU)*ready
+      if(cfg.body==='seraph')rig.rotors[0].rotation.z+=dt*flare*2.7
+    }else{
+      const beast=cfg.body==='beast'
+      for(let i=0;i<rig.arms.length;i++){
+        const arm=rig.arms[i]
+        arm.rotation.x-=ready*(beast?.83:.44)+flare*(i?.13:.31)
+        arm.rotation.z=(i?1:-1)*ready*(beast?.43:.22)
+      }
+      e.model.rotation.x=-.08*ready+.14*flare
+    }
+    rig.weak.rotation.x+=.22*ready-.44*flare
+    e.material.emissive.setHex(cfg.color).multiplyScalar(.015+.17*flare)
+    glint.scale.multiplyScalar(1+flare*.85)
+    glint.material.opacity=.7+.29*flare
+  }
+
+  function dash(e,player,dt) {
+    const p=e.position
+    const step=Math.min(e.dash,dt*(e.boss?24:19))
+    tmp.copy(e.target).sub(p).normalize()
+    const t=clamp(tmp.x*(player.x-p.x)+tmp.z*(player.z-p.z),0,step)
+    const contact=Math.hypot(p.x+tmp.x*t-player.x,p.z+tmp.z*t-player.z)
+    if(contact<e.radius+.3&&feet<1.17&&!blocked(walls,p,player)){
+      hurt(e.boss?18:12,p)
+      e.dash=0
+    }else e.dash-=step
+    p.addScaledVector(tmp,step)
+    e.model.rotation.y=Math.atan2(tmp.x,tmp.z)
+    burst(p,e.dash?2:11,.16,e.cfg.color)
+  }
+
+  function face(e,dx,dz,dt) {
+    const diff=Math.atan2(dx,dz)-e.model.rotation.y
+    e.model.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*Math.min(1,dt*12)
+  }
+
+  function updateUnit(e,dt,player) {
+    const p=e.position
+    const dx=player.x-p.x, dz=player.z-p.z
+    const dist=Math.hypot(dx,dz)||.001
+    muzzle.copy(p)
+    muzzle.y+=e.aimHeight
+    const visible=!blocked(walls,muzzle,player,.065)
+    const min=e.boss?1.98:1.04
+    const radius=e.boss?1.14:.56
+    e.timer-=dt
+    if(e.dash){
+      dash(e,player,dt)
+      animate(e,dt,9,dist)
+      return
+    }
+    let vx=0, vz=0
+    if(e.volley>0) {
+      e.nextShot-=dt
+      if(e.nextShot<=0)salvo(e)
+    }else if (e.charge>0) {
+      e.charge=Math.max(0,e.charge-dt)
+      if (!e.charge) strike(e,dist,visible)
+    } else {
+      if (!visible || dist>e.cfg.range+(.25*e.cfg.range)) {
+        const target=(e.boss?bossPaths:paths)(p,player)
+        const tx=target.x-p.x, tz=target.z-p.z
+        const speed=Math.min(e.speed,Math.hypot(tx,tz)/dt)
+        const factor=speed/(Math.hypot(tx,tz)||1)
+        vx=tx*factor
+        vz=tz*factor
+      } else if (e.cfg.range>3) {
+        const strafe=Math.sin(time*1.68+e.phase)*e.speed*(e.cfg.fly ? .86 : .41)
+        const retreat=dist<e.cfg.range*.62?-.53*e.speed:0
+        vx=(dz*strafe+dx*retreat)/dist
+        vz=(-dx*strafe+dz*retreat)/dist
+      }
+      if (e.timer<=0 && visible) prepare(e,player,dist)
+    }
+    if(e.charge||e.dash||e.volley){
+      face(e,e.target.x-p.x,e.target.z-p.z,dt)
+      animate(e,dt,0,dist)
+      return
+    }
+    for (const other of list) {
+      if (other===e) continue
+      const x=p.x-other.position.x, z=p.z-other.position.z
+      const gap=e.radius+other.radius+.41
+      const d2=x*x+z*z
+      if (d2>gap*gap || !d2) continue
+      const distance=Math.sqrt(d2)
+      const push=(gap-distance)*(e.boss?1:6)/distance
+      vx+=x*push
+      vz+=z*push
+    }
+    if (dist<min) {
+      const push=Math.min(9,(min-dist)/dt)
+      vx-=dx*push/dist
+      vz-=dz*push/dist
+    }
+    p.x+=vx*dt
+    p.z+=vz*dt
+    resolveWalls(p,walls,bounds,radius+.01)
+    face(e,dx,dz,dt)
+    animate(e,dt,Math.hypot(vx,vz),dist)
+  }
+
+  function update(dt,player,footHeight=0) {
+    if (disposed || dt<=0) return
+    feet=footHeight
+    if(!lastPlayer)lastPlayer=player.clone()
+    tmp.copy(player).sub(lastPlayer)
+    tmp.y=0
+    playerVelocity.lerp(tmp.divideScalar(dt).clampLength(0,10),1-Math.exp(-9*dt))
+    lastPlayer.copy(player)
+    time+=dt
+    immunity=Math.max(0,immunity-dt)
+    for (const e of list) updateUnit(e,dt,player)
+    if (!disposed) effects(dt,player)
+  }
+  function dispose() {
+    if (disposed) return
+    disposed=true
+    scene.remove(root)
+    list.length=rounds.length=debris.length=zones.length=flashes.length=0
+    for (const resource of resources) resource.dispose()
+    resources.clear()
+    geometry.clear()
+  }
+  return {list, update, previewBoss, shoot, melee, dispose}
+}

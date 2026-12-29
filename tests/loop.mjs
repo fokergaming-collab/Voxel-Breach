@@ -1,0 +1,148 @@
+// In-memory test driver, injected into the local Vite response only.
+import {chromium} from 'playwright'
+import {mkdir} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+const page=await browser.newPage({viewport:{width:1152,height:648}})
+const errors=[]
+page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
+page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
+const shot=async n=>page.screenshot({path:'test-results/'+n+'.jpg',quality:92,timeout:14000})
+const click=a=>page.locator('[data-action="'+a+'"]:visible').first().click({timeout:6000})
+try{
+  await mkdir('test-results',{recursive:true})
+  await page.route('**/src/main.js*',async route=>{
+    const response=await route.fetch()
+    const source=(await response.text()).replace("if(state==='playing')game.update(dt,input)","if(state==='playing'&&!window.manual)game.update(dt,input)")
+    await route.fulfill({response,body:source+'\nwindow.driver={get game(){return game}, get state(){return state},input,activate};\n'})
+  })
+  await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
+  await click('play')
+  await page.waitForFunction(()=>window.driver?.game?.time>.4,null,{timeout:25000})
+  const get=()=>page.evaluate(()=>{const {state,game:g}=driver;return {state,stage:g.run.stage,hp:g.run.hp,kills:g.run.kills,xp:g.run.xp,level:g.run.level,alive:g.enemies.list.length,boss:g.boss?.name,clear:g.clear,drop:g.drop,inventory:g.run.inventory.map(i=>i.id)}})
+  await page.evaluate(()=>{
+    window.manual=true
+    const {game:g,input}=driver
+    window.advance=(n=1,shoot=false)=>{
+      const draw=g.draw
+      g.draw=()=>{}
+      try{for(let i=0;i<n&&driver.state==='playing';i++){
+        if(shoot&&g.enemies.list.length){
+          const e=g.enemies.list[0]
+          const offset=e.boss?4.6:2.7
+          for(let j=0;j<12;j++){
+            g.yaw=j*Math.PI/6
+            g.pos.set(e.position.x+Math.sin(g.yaw)*offset,1.65,e.position.z+Math.cos(g.yaw)*offset)
+            const p=g.pos
+            const inside=g.walls.some(b=>b.containsPoint(p))
+            if(!inside&&Math.abs(p.x)<g.arena.bounds.maxX-.5&&Math.abs(p.z)<g.arena.bounds.maxZ-.5)break
+          }
+          g.pitch=Math.atan2(e.position.y+e.aimHeight-g.pos.y,offset)
+          input.tap=true
+        }
+        g.update(.04,input)
+      }}finally{g.draw=draw;draw.call(g)}
+    }
+    const e=g.enemies.list[0]
+    const weak=e.rig.weak.getWorldPosition(g.point)
+    g.pos.set(weak.x,1.65,weak.z+6)
+    g.pitch=Math.atan2(weak.y-g.pos.y,6)
+    g.yaw=0
+    input.tap=true
+    advance(2)
+    for(const a of document.getAnimations())if(a.animationName==='jump'){a.pause();a.currentTime=245}
+  })
+  await shot('hit')
+  assert.match(await page.locator('.number.critical').first().textContent(),/^\d+$/)
+  await page.evaluate(()=>{
+    const g=driver.game,e=g.enemies.list[0]
+    g.pos.set(e.position.x,1.65,e.position.z+2)
+    g.pitch=g.yaw=0
+    advance()
+  })
+  await page.keyboard.press('KeyV')
+  await page.evaluate(()=>advance(5))
+  assert.equal((await get()).kills,0)
+  await shot('knife')
+  await page.evaluate(()=>advance())
+  assert.equal((await get()).kills,1)
+  assert.equal(await page.locator('#ammo').textContent(),'11')
+  await shot('knifeHit')
+  await page.evaluate(()=>advance(10))
+  for(let stage=1;stage<=10;stage++){
+    assert.equal((await get()).stage,stage)
+    if(stage===5)await shot('elite')
+    if(stage===10){
+      await page.evaluate(()=>advance(56))
+      await shot('boss')
+      await page.evaluate(()=>advance(65))
+    }
+    for(let i=0;i<20;i++){
+      const s=await get()
+      if(s.state==='cards'){
+        assert.equal(s.alive,0)
+        assert.ok(s.clear)
+        assert.equal(await page.locator('.cards button').count(),3)
+        await page.waitForTimeout(330)
+        await shot('cards'+stage)
+        await page.keyboard.press('Digit1')
+        await page.evaluate(()=>advance(9))
+        await shot('mods'+stage)
+        continue
+      }
+      if(s.state!=='playing'||s.clear)break
+      await page.evaluate(()=>{if(!driver.game.enemies.list.length)advance();else advance(80,true)})
+    }
+    const s=await get()
+    console.log('Clear',s)
+    assert.equal(s.clear,true)
+    assert.equal(s.state,'playing')
+    assert.equal(Boolean(s.drop),stage===10)
+    if(stage<=2)assert.equal(s.level,1)
+    await page.evaluate(()=>{const g=driver.game;g.yaw=g.pitch=0;g.pos.set(g.target.x,1.65,g.target.z+2.6);advance(20)})
+    if(stage===1||stage===10)await shot('clear'+stage)
+    if(s.drop){
+      await page.keyboard.press('KeyE')
+      await page.evaluate(()=>advance(39))
+      await page.waitForTimeout(300)
+      await shot('opening'+stage)
+      await page.evaluate(()=>advance(25))
+      assert.equal((await get()).state,'loot')
+      await page.waitForTimeout(400)
+      await shot('weapon'+stage)
+      if(process.argv.includes('--skip')){
+        await page.keyboard.press('KeyQ')
+        assert.deepEqual((await get()).inventory,['pistol'])
+      }else{
+        await click('take')
+        assert.equal((await get()).inventory.length,2)
+      }
+      await page.evaluate(()=>{const g=driver.game; g.pos.set(g.arena.exit.x,1.65,g.arena.exit.z+2);advance(15)})
+    }
+    await page.keyboard.press('KeyE')
+    if(stage===10){
+      await page.evaluate(()=>advance(8))
+      await shot('portal')
+      await page.evaluate(()=>advance(35))
+      assert.equal(await page.locator('.chapter-name').textContent(),'Dżungla Jadeitu')
+      await shot('chapter2')
+      await page.evaluate(()=>advance(120))
+    }else await page.evaluate(()=>advance(10))
+  }
+  assert.equal((await get()).stage,11)
+  assert.equal((await get()).level,4)
+  assert.equal((await get()).hp,100)
+  await page.evaluate(()=>{advance(2300)})
+  console.log('Death',await get())
+  assert.equal((await get()).state,'dead')
+  await page.waitForTimeout(300)
+  await shot('dead')
+  await click('play')
+  await page.evaluate(()=>advance(150))
+  const s=await get()
+  assert.equal(s.hp,100)
+  assert.equal(s.stage,1)
+  assert.deepEqual(s.inventory,['pistol'])
+  assert.deepEqual(errors,[])
+  console.log('OK restart, clear, level, boss, loot, death')
+} finally {await browser.close()}

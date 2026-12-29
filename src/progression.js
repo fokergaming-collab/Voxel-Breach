@@ -1,0 +1,116 @@
+import {WEAPONS} from './weapons.js'
+import {isBossLevel,LAST_LEVEL} from './campaign.js'
+
+export const rarities = ['Zwykła','Niepospolita','Rzadka','Epicka','Legendarna']
+export const colors = ['#d4ddeb','#73ec98','#57baff','#c292ff','#ffb737']
+const pick = arr => arr[Math.floor(Math.random()*arr.length)]
+export const stageHasChest = isBossLevel
+
+export function freshRun(){
+  return {
+    stage:1, level:1, xp:0, goal:520, pending:0, kills:0, bosses:0, elapsed:0,
+    hp:100, maxHp:100, regen:0, speed:1, damage:1, rate:1, resistance:0,
+    reload:1, crit:0, capacity:1, precision:1, active:0,
+    sprint:1, jumpHeight:1.55, slideRecovery:1, weakBonus:0,
+    bonuses:{},mods:{scope:0,grip:0,barrel:0,mag:0}, inventory:[{id:'pistol',rarity:0,ammo:WEAPONS[0].mag}]
+  }
+}
+export function earn(run,enemy){
+  run.xp+=enemy.xp
+  run.kills++
+  if(enemy.boss) run.bosses++
+  if(run.kills%3===0)run.hp=Math.min(run.maxHp,run.hp+run.regen)
+  while(run.xp>=run.goal){
+    run.xp-=run.goal
+    run.level++
+    run.goal+=70
+    run.pending++
+  }
+}
+export function nextArena(r){
+  if(r.stage>=LAST_LEVEL)return false
+  r.hp=isBossLevel(r.stage)?r.maxHp:Math.min(r.maxHp,r.hp+16)
+  for(const w of r.inventory)w.ammo=weaponStats(r,w).mag
+  r.stage++
+  return true
+}
+export function weaponStats(r,item=r.inventory[r.active]){
+  const w=WEAPONS.find(w=>w.id===item.id)
+  return {...w,name:item.mk?w.name+' Mk '+(item.mk+1):w.name,
+    damage: Math.round(w.damage*(1+item.rarity*.1+(item.mk||0)*.12)*r.damage),
+    mag: Math.ceil(w.mag*r.capacity),
+    interval: w.interval/r.rate,
+    spread: w.spread*r.precision,
+    reload: w.reload*r.reload
+  }
+}
+function roll(floor=0){
+  const n=Math.random()
+  return Math.max(floor,n<.31?0:n<.66?1:n<.86?2:n<.97?3:4)
+}
+// Prefer unseen models, then higher rarities, then new legendary editions.
+export function loot(r){
+  if(!stageHasChest(r.stage))return null
+  const remaining=WEAPONS.filter(w=>!r.inventory.some(i=>i.id===w.id))
+  if(remaining.length) return {id:pick(remaining).id,rarity:roll(2)}
+  const eligible=r.inventory.filter(i=>i.rarity<4)
+  if(!eligible.length){
+    const min=Math.min(...r.inventory.map(i=>i.mk||0))
+    const w=pick(r.inventory.filter(i=>(i.mk||0)===min))
+    return {id:w.id,rarity:4,mk:min+1}
+  }
+  const w=pick(eligible)
+  return {id:w.id,rarity:roll(Math.max(w.rarity+1,2))}
+}
+export function equipDrop(r,item){
+  const i=r.inventory.findIndex(w=>w.id===item.id)
+  r.active=i<0?r.inventory.length:i
+  r.inventory[r.active]={...item,ammo:weaponStats(r,item).mag}
+}
+// Bonuses are summed in the units printed on each card. Clip the last
+// increment before showing the offer, so its label always matches the gain.
+const upgrades=[
+  ['scope','Celownik','Crosshair',10,45,'Celność broni', (r,n)=>r.precision=100/(100+n)],
+  ['barrel','Lufa wzmacniana','Flame',5,21,'Obrażenia broni', (r,n)=>r.damage=1+(n+(r.bonuses.power||0))/100],
+  ['mag','Magazynek','BatteryCharging',12,50,'Pojemność magazynka',(r,n)=>r.capacity=1+n/100],
+  ['grip','Chwyt taktyczny','Focus',5,21,'Szybkostrzelność',(r,n)=>r.rate=1+n/100],
+  ['hp','Witalność','Cross',10,60,'Maks. zdrowie i leczenie',(r,n,gain)=>{r.maxHp+=gain;r.hp+=gain},' PZ'],
+  ['regen','Wampiryzm','Droplet',1,2,'Leczenie co 3 eliminacje',(r,n)=>r.regen=n,' PZ'],
+  ['speed','Lekki krok','Footprints',4,20,'Prędkość ruchu',(r,n)=>r.speed=1+n/100],
+  ['sprint','Dopalacz','ChevronsRight',6,18,'Prędkość sprintu',(r,n)=>r.sprint=1+n/100],
+  ['jump','Sprężyny','ChevronsUp',7,30,'Wysokość skoku',(r,n)=>r.jumpHeight=1.55*(1+n/100)],
+  ['slide','Ślizgacz','RotateCw',7,30,'Czas odnowienia wślizgu',(r,n)=>r.slideRecovery=1-n/100],
+  ['weak','Snajper','Scan',8,40,'Obrażenia w słabe punkty',(r,n)=>r.weakBonus=n/100],
+  ['reload','Szybkie dłonie','Zap',6,30,'Szybkość przeładowania',(r,n)=>r.reload=1/(1+n/100)],
+  ['crit','Czuły punkt','Scan',3,21,'Szansa na podwójne obrażenia',(r,n)=>r.crit=n/100,' p.p.'],
+  ['armor','Pancerz','ShieldPlus',3,24,'Redukcja obrażeń',(r,n)=>r.resistance=n/100,' p.p.'],
+  ['power','Siła ognia','Target',4,14,'Obrażenia broni',(r,n)=>r.damage=1+(n+(r.bonuses.barrel||0))/100],
+]
+export function deal(r){
+  const allowed=upgrades.filter(([k,,,,cap])=>!(r.mods[k]>=3 || r.bonuses[k]>=cap))
+  const mods=allowed.filter(([k])=>k in r.mods)
+  const cards=[]
+  for(let i=0;i<3&&allowed.length;i++){
+    const choices=i===0&&mods.length?mods:
+      i===1&&r.level===2?allowed.filter(([k])=>k==='speed'):allowed
+    const opt=pick(choices)
+    allowed.splice(allowed.indexOf(opt),1)
+    const [key,name,icon,base,cap,label,apply,suffix='%']=opt
+    const weights=[48,31,15,5,1].map((w,n)=>cards.some(c=>c.rarity===n)?0:w)
+    let ticket=Math.random()*weights.reduce((a,b)=>a+b,0)
+    const rarity=weights.findIndex(w=>(ticket-=w)<0)
+    const current=r.bonuses[key]||0
+    const amount=Math.min(cap-current,Math.round(base*[1,1.12,1.25,1.4,1.6][rarity]))
+    const mod=key in r.mods
+    cards.push({key,name,icon,label,mod,rarity,bonus:(key==='slide'?'−':'+')+amount+suffix,
+      select(){
+        if(mod) r.mods[key]++
+        r.bonuses[key]=current+amount
+        apply(r,current+amount,amount)
+        if(key==='mag') for(const item of r.inventory)item.ammo=weaponStats(r,item).mag
+        r.pending--
+      }
+    })
+  }
+  return cards
+}

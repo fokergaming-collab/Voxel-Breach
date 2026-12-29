@@ -1,0 +1,59 @@
+/* Rounded, double-edged plastic shells with a soft bottom lip. */
+:root{--ink:#121a2a;--hot:#ff9d31;--face:'Jersey 10',sans-serif;--shell:linear-gradient(155deg,#3b4c62 0%,#29354b 60%,#222e42 100%);--rim:inset 0 2px 1px #ffffff42,inset 2px 0 2px #ffffff16,inset -2px -4px 2px #08112047,0 3px 0 #111829,0 6px 12px #0e162a39}
+.panel,.cards button,.btn,.square,kbd,.configTabs,.shapes,.palette button,.dots button:before{border-radius:14px}
+.panel{box-shadow:inset 1px 3px 1px #ffffff25,inset -2px -6px 3px #05081842,0 6px 0 #0d1320,0 24px 80px #0006;background:linear-gradient(145deg,#293950,#152033);border:3px solid #101828;border-radius:26px}
+.btn,.square,.panel>.square{background:var(--shell);border:2px solid #101927;box-shadow:var(--rim)}
+.btn.primary{background:linear-gradient(176deg,#ffb541,#ff8f25 55%,#ff7b12);border:2px solid #512506;box-shadow:inset 0 3px 1px #ffdf85,inset 0 -4px 2px #df5305,0 3px 0 #8e370f,0 6px 14px #100a0338;color:#281b19}
+.btn:active,.square:active{translate:0 2px}
+#front .btn{border-radius:16px}
+#front nav{gap:clamp(8px,1.55vh,20px)}
+.cards button{box-shadow:inset 1px 3px 2px #fff3,inset -1px -5px 1px #050a1f61,0 5px 0 #111629,0 10px 24px #0406166b;border-radius:22px;border-width:2px 2px 5px}
+.cards button>.icon{background:color-mix(in srgb,var(--rarity) 18%,#132033);padding:.52em;stroke-width:2;border-radius:24%;box-shadow:inset 0 3px 2px #fff2,inset 0 -4px 1px #080f265c,0 4px 0 #050e22}
+kbd{border-radius:6px;box-shadow:0 2px #101624}
+#notice{border-radius:14px}
+#hud #reticle,#optic{position:absolute;display:grid;place-items:center;width:84px;height:84px;top:50%;left:50%;translate:-50% -50%;filter:none}
+#optic{opacity:0}
+.optic b{display:block;width:var(--d);height:var(--d);border-radius:50%;background:var(--light);box-shadow:0 0 0 1px #1c1826,0 0 5px 2px var(--light),0 0 12px 3px color-mix(in srgb,var(--light) 61%,transparent)}
+.config{width:min(610px,94vw);padding:24px 30px 28px}
+.config h2{margin-bottom:16px;font-size:38px}
+.configTabs,.shapes{display:flex;gap:4px;padding:4px;background:#101b2c;box-shadow:inset 0 2px 3px #081321,0 1px #ffffff21}
+.configTabs button,.shapes button{flex:1;font:400 23px var(--face);border-radius:11px;color:#c5d0df;padding:6px 0}
+.config button[aria-pressed=true]:not([data-action=paint]){background:linear-gradient(#ffb443,#ff8523);color:#261819;box-shadow:inset 0 2px #ffcf77,inset 0 -3px #cb5516}
+.config button:hover{filter:brightness(1.13)}
+.configFoot,.sliders,.sightDemos{display:grid;grid-template-columns:1fr 1fr;gap:0 26px}
+.configFoot{gap:14px;margin-top:18px}
+.configFoot .btn{font-size:18px;padding:0 14px;height:49px;gap:10px}
+.sliders{margin-top:10px}
+.config .setting{width:100%;min-width:0;font-size:16px;margin:10px 0}
+.config output{font-variant-numeric:tabular-nums}
+.config input[type=range]{appearance:none;height:10px;background:#0f1b30;box-shadow:inset 0 2px 1px #0a111d,0 1px 1px #ffffff30;border-radius:9px;margin:6px 0;touch-action:none;min-width:0}
+.config input[type=range]::-webkit-slider-thumb{appearance:none;background:linear-gradient(#ffd157,#ff8525);border:2px solid #492817;border-radius:50%;width:22px;height:22px;box-shadow:inset 0 2px #fff6,0 2px 1px #11192f}
+.sightDemos{background:linear-gradient(125deg,#637c8e,#2d3e56 55%,#384d5e);margin:12px 0;border-radius:14px;text-align:center;gap:0;box-shadow:inset 0 3px 5px #10162677}
+.sightDemos>div{display:grid;place-items:center;position:relative;padding:4px 0 8px;grid-template-rows:66px auto}
+.sightDemos>div+div{border-left:2px solid #121d303b}
+.sightDemos>div>b{font:400 19px var(--face);text-transform:uppercase;letter-spacing:1px}
+#demoOptic{width:48px;height:48px;border:5px solid #142132;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 10px #0b101f96,0 2px 0 #788899}
+.palette{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:15px}
+.palette div{display:flex;gap:10px}
+.palette button{padding:0;width:25px;height:25px;background:var(--swatch);border:1px solid #142238;box-shadow:inset 0 3px 1px #fff6,inset 0 -3px 2px #18284844}
+.palette button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
+@media(max-height:550px),(max-width:850px) and (orientation:landscape){
+  #front .btn{border-radius:10px}
+  #front nav{gap:6px}
+}
+@media(max-width:580px){
+  .config{padding:15px}
+  .config :is(.sliders,.configFoot){gap:0 12px}
+  .config .setting{font-size:13px;gap:3px}
+  .configFoot .btn,.configTabs button,.shapes button{font-size:17px}
+  .configFoot .btn{font-size:14px;padding:0 10px;gap:6px}
+  .palette{font-size:13px}
+  .palette button{width:21px;height:21px}
+  .palette div{gap:6px}
+  .cards button>.icon{padding:6px}
+}
+@media(max-width:380px){
+  .palette{flex-direction:column;gap:8px;align-items:start}
+  .config .setting{display:flex;flex-flow:row wrap;justify-content:space-between}
+  .config .setting output{font-size:12px}
+}
