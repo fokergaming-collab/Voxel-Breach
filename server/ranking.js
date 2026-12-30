@@ -68,7 +68,7 @@ async function processRequest(req,store,limited){
     if(!result.write||await store.write(version,players))return result
     await delay((10+Math.random()*20)*2**attempt)
   }
-  return fail(503,'unavailable')
+  return { ...fail(503,'unavailable'),reason:'conflict' }
 }
 
 export function rankingHandler(store){
@@ -79,7 +79,10 @@ export function rankingHandler(store){
     catch(error){
       console.error('Ranking unavailable',error.name)
       result=fail(503,'unavailable')
+      result.reason=error.constructor.name
     }
+    if(result.reason&&process.env.VERCEL_ENV==='preview'&&/^[a-zA-Z0-9_]+$/.test(result.reason))
+      res.setHeader('X-Ranking-Status',result.reason)
     if(result.header)res.setHeader('Set-Cookie',result.header)
     res.writeHead(result.status??200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store'})
     res.end(JSON.stringify(result.data))

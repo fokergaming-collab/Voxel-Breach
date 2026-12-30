@@ -7,7 +7,7 @@ const options={access:'private',contentType:'application/json',addRandomSuffix:f
 
 export default rankingHandler({
   async read(){
-    const result=await get(path,{access:'private',useCache:false})
+    const result=await get(path,{access:'private',useCache:false,headers:{'accept-encoding':'identity'}})
     // Seed the first account transaction from the original ranking. Leave
     // the old deployment and its unclaimed-name backup isolated from v2.
     if(!result){
