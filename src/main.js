@@ -263,8 +263,14 @@ function level(){
   cardsReadyAt=performance.now()+240
 }
 function loot(){
-  show('reel','<section class="reel" aria-label="Losowanie broni"></section>')
-  roll=startReel($('screen').firstElementChild,game.drop,game.run,reveal)
+  // Size the WebGL buffer before the spin, while the GPU is idle. Measuring
+  // in the actual panel accounts for the mobile layout and weapon note.
+  const item=game.drop
+  show('reel',lootPage(weaponStats(game.run,item),item,game.gun))
+  preview.warm($('preview'))
+  const screen=$('screen')
+  screen.innerHTML='<section class="reel" aria-label="Losowanie broni"></section>'
+  roll=startReel(screen.firstElementChild,item,game.run,reveal)
 }
 function reveal(){
   const item=game.drop

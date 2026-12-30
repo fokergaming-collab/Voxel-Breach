@@ -49,8 +49,15 @@ export function previewer(){
     release(gun)
     gun=null
   }
+  function warm(target){
+    renderer??=new T.WebGLRenderer({alpha:true,antialias:true})
+    if(target){
+      const ratio=Math.min(2,window.devicePixelRatio)
+      renderer.setSize(target.clientWidth*ratio,target.clientHeight*ratio,false)
+    }
+  }
   function prepare(item,mods){
-    if(!renderer) renderer=new T.WebGLRenderer({alpha:true,antialias:true})
+    warm()
     gun=model(item,mods,2)
     heightFit=2.16*new T.Box3().setFromObject(gun).getSize(new T.Vector3()).y
     scene.add(gun)
@@ -87,9 +94,10 @@ export function previewer(){
     const width=canvas.clientWidth,height=canvas.clientHeight
     if(!width||!height)return
     const ratio=Math.min(2,window.devicePixelRatio)
-    if(fit||canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio)){
+    const resize=canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio)
+    if(fit||resize){
       fit=false
-      renderer.setSize(width*ratio,height*ratio,false)
+      if(resize)renderer.setSize(width*ratio,height*ratio,false)
       camera.aspect=width/height
       camera.updateProjectionMatrix()
       camera.position.z=Math.max(2.02,4.35/camera.aspect,heightFit)
@@ -100,7 +108,7 @@ export function previewer(){
     gun.rotation.set(.16+spin*.32,Math.PI*.5+(reduced ? .18 : turn),-.09-spin*.25,'ZXY')
     renderer.render(scene,camera)
   }
-  return {show,stop,draw,thumbnail}
+  return {show,stop,draw,thumbnail,warm}
 }
 
 export function createObjects(scene,arena){
