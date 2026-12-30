@@ -81,7 +81,7 @@ export class Game {
     this.walls=this.arena.obstacles.concat(this.arena.upperCover??[]).map(({x,z,w,d,h})=>new T.Box3(
       new T.Vector3(x-w/2,0,z-d/2),new T.Vector3(x+w/2,h,z+d/2)))
     this.chestBox=null
-    this.objects=createObjects(this.world,this.arena)
+    this.objects=createObjects(this.world,this.arena,this.prefs)
     this.traces=createBallistics(this.world,this.arena)
     this.health=healthDrops(this.world,this.arena.bounds,this.walls,this.run,gain=>{
       gainHealth(gain)

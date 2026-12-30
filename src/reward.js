@@ -30,7 +30,8 @@ function particles(){
     `<i style="left:${(i*38.3)%98+1}%;top:${(i*23.2)%95+3}%;animation-delay:-${i*.23}s"></i>`).join('')+'</div>'
 }
 
-export function startReel(root,item,run,reveal,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches){
+export function startReel(root,item,run,reveal,reduced=false){
+  root.toggleAttribute('data-calm',reduced)
   const plan=planReel(item,run.stage,reduced)
   const {first,last,start,stop,duration,hold,easing,entries}=plan
   const ticks=reelTicks(plan)
@@ -168,7 +169,7 @@ function crest(rarity){
   </div>`
 }
 
-export function lootPage(w,item,currentGun,showcase=false){
+export function lootPage(w,item,currentGun,showcase=false,calm=false){
   function stat(label,read,value=read){
     const diff=currentGun?Math.round((read(w)-read(currentGun))*10)/10:0
     const change=!currentGun?'':diff===0?'—':(diff>0?'+':'−')+format(Math.abs(diff))
@@ -176,7 +177,7 @@ export function lootPage(w,item,currentGun,showcase=false){
   }
   const stars=Array.from({length:item.rarity+1},(_,i)=>`<i style="--n:${i}">${star}</i>`).join('')
   const shards=Array.from({length:8+item.rarity*5},(_,i)=>`<i style="--angle:${i*137.5}deg;--reach:${25+i%7*4}vmax;animation-delay:${i%5*.03}s"></i>`).join('')
-  return `<section class="drop-panel" data-stars="${item.rarity+1}" aria-label="Nowa broń" style="--loot:${colors[item.rarity]}">
+  return `<section class="drop-panel" ${calm?'data-calm ':''}data-stars="${item.rarity+1}" aria-label="Nowa broń" style="--loot:${colors[item.rarity]}">
     ${particles()}
     <div class="drop-burst" aria-hidden="true">${shards}</div>
     <header>

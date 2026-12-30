@@ -81,7 +81,7 @@ export function previewer(){
     prepare(item,mods)
     const reward=target.closest('.drop-panel')
     rim.color.set(reward?colors[item.rarity]:0x9abbee)
-    reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+    reduced=reward?reward.hasAttribute('data-calm'):matchMedia('(prefers-reduced-motion: reduce)').matches
     reveal=reward&&!reduced?item.rarity+1:0
     startTime=performance.now()*.001
     target.replaceWith(canvas)
@@ -112,7 +112,7 @@ export function previewer(){
   return {show,stop,draw,thumbnail,warm}
 }
 
-export function createObjects(scene,arena){
+export function createObjects(scene,arena,prefs={}){
   const root=new T.Group()
   const portal=createPortal(root,arena)
   scene.add(root)
@@ -126,7 +126,7 @@ export function createObjects(scene,arena){
   }
   function update(dt,t,opening){
     portal.update(dt)
-    chest?.update(dt,opening)
+    chest?.update(dt,opening,prefs.calmChests===true)
   }
   return {clear,dropChest,update,claim(){chest?.claim()},dispose:()=>release(root)}
 }
@@ -251,7 +251,6 @@ function createChest(root,position){
   const hue=new T.Color(0xffb735)
   const white=hue.clone().lerp(new T.Color(0xffffff),.74)
   const texture=falloff()
-  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   function decal(parent,g,color,x,y,z,extra={}){
     const mat=new T.MeshBasicMaterial({color,transparent:true,depthWrite:false,side:T.DoubleSide,...extra})
     mat.forceSinglePass=true
@@ -299,7 +298,7 @@ function createChest(root,position){
 
   // The airborne fragments follow ballistic arcs. Smaller motes spiral up
   // while the player approaches and again after the weapon settles.
-  function animateParticles(t,scatter,charge,out){
+  function animateParticles(t,scatter,charge,out,reduced){
     dots.count=0
     const n=reduced?10:scatter>0?total:26
     for(let i=0;i<n;i++){
@@ -330,7 +329,7 @@ function createChest(root,position){
   }
 
   let age=0,opened=0,claimed=false
-  function update(dt,opening){
+  function update(dt,opening,reduced){
     if(claimed)return
     age+=dt
     if(opening)opened+=dt
@@ -384,7 +383,7 @@ function createChest(root,position){
     burst.material.opacity=.41+flash*.37
     shafts.scale.set(2.25,2.88+.23*pulse,1).multiplyScalar(easeOut(pop))
     shafts.material.opacity=.64
-    animateParticles(age,t-.81,charge,out)
+    animateParticles(age,t-.81,charge,out,reduced)
   }
   function claim(){
     if(claimed)return

@@ -145,4 +145,7 @@ kbd{font:700 15px var(--face);color:#f3f5fc;border:1px solid #ffffff45;padding:3
   #screen{padding:10px}
 }
 @media(pointer:coarse){.mobileInfo{display:block}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Chests have a separate, persistent motion preference in game settings. */
+@media(prefers-reduced-motion:reduce){
+  :not(:where(.reel,.drop-panel,.reel *,.drop-panel *)){animation:none!important;transition:none!important}
+}

@@ -286,7 +286,9 @@ function loot(){spin(game.drop,game.run,false)}
 function spin(item,run,demo){
   // Size the WebGL buffer before the spin, while the GPU is idle. Measuring
   // in the actual panel accounts for the mobile layout and weapon note.
-  const html=lootPage(weaponStats(run,item),item,demo?null:game.gun,demo)
+  // Snapshot the chest setting once for both the strip and its prize.
+  const calm=prefs.calmChests===true
+  const html=lootPage(weaponStats(run,item),item,demo?null:game.gun,demo,calm)
   show(demo?'previewReel':'reel',html)
   preview.warm($('preview'))
   const screen=$('screen')
@@ -295,7 +297,7 @@ function spin(item,run,demo){
     show(demo?'showcase':'loot',html)
     preview.show($('preview'),item,run.mods)
     stopPreview=startDropEffects($('preview'))
-  })
+  },calm)
 }
 function start(packet){
   try{

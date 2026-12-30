@@ -10,6 +10,13 @@ export function mountReelEffects(root,reduced){
     emitter.className='reel-emitter '+edge
     emitter.innerHTML='<div class="reel-rail"></div><div class="reel-arc"></div><div class="reel-arc"></div><div class="reel-flare"></div>'
     const flare=emitter.lastElementChild
+    // Hot fragments carried away from each catch by the fast strip.
+    // One bank per edge, faded out before the last few individual clicks.
+    const jets=document.createElement('div')
+    jets.className='reel-jets'
+    jets.innerHTML=Array.from({length:10},(_,i)=>
+      `<i style="--lift:${3+i*7%11}vh;--length:${5+i*3%8}vw;animation-delay:-${i*.137}s"></i>`).join('')
+    emitter.append(jets)
     frame.append(emitter)
     emitters.push(emitter)
     flashes.push(flare.animate([{opacity:1},{opacity:0}],{duration:225,easing:'ease-out'}))

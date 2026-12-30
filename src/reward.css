@@ -56,6 +56,26 @@
 }
 .reel-emitter.top{top:2px}
 .reel-emitter.bottom{bottom:2px;transform:scaleY(-1)}
+.reel-jets{
+  position:absolute;left:50%;top:0;pointer-events:none;
+  animation:jet-power var(--spin-time) linear both;
+}
+.reel-jets i{
+  position:absolute;left:0;top:0;height:clamp(2px,.012em,4px);width:var(--length);
+  background:linear-gradient(90deg,white,currentColor 17%,transparent);
+  transform-origin:left;animation:jet-trail .62s linear infinite;
+}
+.reel-jets i:nth-child(3n){color:#57e8ff;animation-duration:.46s}
+.reel-jets i:nth-child(even){height:2px;animation-duration:.54s}
+@keyframes jet-power{
+  0%,35%{opacity:1}55%{opacity:.6}75%,100%{opacity:0}
+}
+@keyframes jet-trail{
+  0%{transform:translate(0,0) scaleX(.04);opacity:1}
+  20%{opacity:.88}
+  100%{transform:translate(-58vw,calc(-1 * var(--lift))) scaleX(1.42);opacity:0}
+}
+.reel.locked .reel-jets{display:none}
 .reel-rail,.reel-arc{position:absolute;inset-inline:0;top:0}
 .reel-rail:before,.reel-rail:after{
   content:'';position:absolute;width:50%;height:4px;
@@ -545,8 +565,12 @@
 .reel-card .reel-art{width:100%;aspect-ratio:2/1;min-width:0}
 .reel-card .reel-art svg{width:80%;height:100%;--paint:var(--tint)}
 .reel header{white-space:nowrap}
-@media(prefers-reduced-motion:reduce){
-  .reel .drop-dust,.reel-trails,.reel-sparks,.reel-emitter,.drop-panel .drop-dust,.drop-panel .drop-burst{display:none}
-  .reel-frame:before,.reel-frame:after,.reel.locked .focus .reel-card:after,.drop-medal:after,.drop-view:after{display:none}
-  .reel:before,.reel-frame:before,.reel-frame:after,.reel-window:before,.drop-view:before,.drop-panel:before,.drop-panel:after{animation:none!important}
+:is(.reel,.drop-panel)[data-calm] :is(.drop-dust,.reel-trails,.reel-sparks,.reel-emitter,.drop-burst),
+.reel[data-calm] .reel-frame::before,.reel[data-calm] .reel-frame::after,
+.reel[data-calm] .focus .reel-card::after,.drop-panel[data-calm] .drop-medal::after,
+.drop-panel[data-calm] .drop-view::after{display:none}
+:is(.reel,.drop-panel)[data-calm],:is(.reel,.drop-panel)[data-calm] *,
+:is(.reel,.drop-panel)[data-calm]::before,:is(.reel,.drop-panel)[data-calm]::after,
+:is(.reel,.drop-panel)[data-calm] *::before,:is(.reel,.drop-panel)[data-calm] *::after{
+  animation:none!important;transition:none!important
 }

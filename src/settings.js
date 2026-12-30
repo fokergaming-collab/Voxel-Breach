@@ -3,7 +3,7 @@ import {$,panel,btn} from './ui.js'
 export const defaults={
   volume:62, muted:false, musicMuted:false, menuVolume:65, menuPaused:false, scoreVolume:100,
   sensitivity:50, adsSensitivity:58, fov:64,
-  shadows:true, shake:true, flyovers:true, crossShape:'plus', crossColor:'#ffffff', crossSize:8,
+  shadows:true, shake:true, flyovers:true, calmChests:false, crossShape:'plus', crossColor:'#ffffff', crossSize:8,
   crossGap:5, crossWidth:2, crossEdge:true, dotColor:'#ff3547', dotSize:5,
 }
 // In 2.4 the speaker was the only source of muted=true. Carry its state
@@ -55,7 +55,8 @@ export function configPage(p,scope=false){
     ${range('menuVolume','Muzyka menu',0,100,'%')}
     ${range('scoreVolume','Muzyka zapowiedzi',0,100,'%')}
     ${toggle('shadows','Miękkie cienie')}${toggle('shake','Wstrząsy kamery')}
-    ${toggle('flyovers','Przeloty nad mapą')}${toggle('musicMuted','Wycisz muzykę')}</div>`
+    ${toggle('flyovers','Przeloty nad mapą')}${toggle('musicMuted','Wycisz muzykę')}
+    ${toggle('calmChests','Ogranicz animacje skrzyń')}</div>`
   const sight=`<div class="sightDemos"><div><span id="demoSight">${cross(p)}</span><b>Z biodra</b></div>
     <div><span id="demoOptic" class="optic">${dot(p)}</span><b>Przybliżenie</b></div></div>
     <div class="shapes">${Object.entries(types).map(([v,n])=>`<button data-action="shape" value="${v}" aria-pressed="${v===p.crossShape}">${n}</button>`).join('')}</div>

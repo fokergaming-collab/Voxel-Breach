@@ -34,7 +34,7 @@ try{
   await page.waitForSelector('.reel')
   assert.ok(await page.locator('.reel-art i').count()>=187)
   // Measure the strip itself, including direction and any CSS transforms.
-  async function checkSpin(){
+  async function checkSpin(calm=false){
     const {positions,duration,delay,offset,crossingError}=await page.locator('.reel-track').evaluate(async track=>{
       const {reelTicks}=await import('/src/reel.js')
       const spin=track.getAnimations()[0],time=spin.currentTime
@@ -59,7 +59,7 @@ try{
     })
     assert.ok(crossingError<1,crossingError)
     assert.equal(delay,0)
-    assert.equal(duration,await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)?5400:8400)
+    assert.equal(duration,calm?5400:8400)
     const speeds=positions.slice(1).map((x,i)=>positions[i]-x)
     assert.ok(speeds.every((v,i)=>v>0&&(!i||v<speeds[i-1])))
     assert.ok(speeds[0]>speeds[30]*3&&speeds[30]>speeds[59]*20)
@@ -103,11 +103,12 @@ try{
   await page.evaluate(()=>{
     const saved=Math.random
     try{
+      driver.game.prefs.calmChests=true
       Math.random=()=>.875
       driver.loot()
     }finally{Math.random=saved}
   })
-  const reducedOffset=await checkSpin()
+  const reducedOffset=await checkSpin(true)
   assert.ok(Math.abs(reducedOffset+.33)<.005,reducedOffset)
   assert.equal(await page.evaluate(()=>driver.state),'reel')
   await page.waitForFunction(()=>!!document.querySelector('.reel.locked'))
@@ -121,6 +122,7 @@ try{
   const expected=await page.evaluate(async()=>{
     const {loot,rarityIndex}=await import('/src/progression.js')
     const g=driver.game
+    g.prefs.calmChests=false
     g.run.stage=20
     g.run.luck=.4
     g.drop=loot(g.run,null,null,()=>.99999999)

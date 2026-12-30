@@ -3,7 +3,7 @@ import {colors} from './rarity.js'
 
 const tau=Math.PI*2
 const accent=['#b5cbe6','#25fbd9','#4deaff','#f861ff','#ff6925','#fa1664','#49ebff']
-const count=[12,22,32,46,65,84,108]
+const count=[24,32,40,52,68,88,108]
 const ease=x=>1-(1-x)**3
 
 // Keep the effect centred on the model even in landscape split view. One
@@ -12,7 +12,7 @@ export function startDropEffects(preview){
   const panel=preview.closest('.drop-panel')
   const tier=Number(panel.dataset.stars)-1
   sfx('reward',tier)
-  const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const quiet=panel.hasAttribute('data-calm')
   const canvas=document.createElement('canvas')
   canvas.className='prize-fx'
   canvas.ariaHidden='true'
@@ -139,7 +139,7 @@ export function startDropEffects(preview){
       }
     }
     wave(t/.86,.83+power*1.1,tint)
-    if(tier>=2)wave((t-.18)/.98,1.41,edge)
+    wave((t-.18)/.98,1.12+.32*power,edge)
     if(tier>=4)wave((t-.45)/1.22,2.1,'white')
     if(tier>=5)wave((t-1.15)/1.25,2.3,tint)
     for(let i=0;i<total;i++){
@@ -170,12 +170,28 @@ export function startDropEffects(preview){
         else ctx.fillRect(x,y,p.size*.69,p.size*.69)
       }
     }
-    // A rotating belt of faceted crystal motes around the silhouette.
-    if(tier>=2){
-      const n=2*tier+4
+    // Short, tapering trails let the motion read even between bursts.
+    // Keep the near side below the model and clear of the controls.
+    if(t>.18){
+      const n=2*(tier+2)
+      ctx.save()
+      ctx.rotate(-.12)
+      ctx.scale(.83*r,.32*r)
+      for(let i=0;i<2+tier;i++){
+        const a=t*(1.15+.09*tier)+i*tau/(tier+2)
+        ctx.strokeStyle=i%2?tint:edge
+        for(let j=0;j<6;j++){
+          ctx.globalAlpha=(1-j/6)*.66
+          ctx.lineWidth=.015-.0018*j
+          ctx.beginPath()
+          ctx.arc(0,0,1,a-(j+1)*.056,a-j*.056)
+          ctx.stroke()
+        }
+      }
+      ctx.restore()
       for(let i=0;i<n;i++){
-        const a=t*.64+i*tau/n,depth=(1+Math.sin(a))*.5
-        const x=Math.cos(a)*r*.83,y=Math.sin(a)*r*.31-.12*x
+        const a=t*(1.15+.09*tier)+i*tau/n,depth=(1+Math.sin(a))*.5
+        const x=Math.cos(a)*r*.83,y=Math.sin(a)*r*.32-.12*x
         ctx.globalAlpha=Math.min(1,t*2)*(.16+.65*depth)
         ctx.fillStyle=i%2?edge:'white'
         glint(x,y,(2+tier*.46)*(1+depth*.7))

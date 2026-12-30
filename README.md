@@ -1,4 +1,4 @@
-# Voxel Breach 2.8.0
+# Voxel Breach 2.8.1
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
@@ -212,7 +212,7 @@ Przy strzelaniu z biodra broń trzymasz z prawej strony. Przycelowanie ustawia p
 
 W grze solo otwórz **F7 → Teleport**, wybierz etap i kliknij **Skrzynia bez walki**, aby przetestować nagrodę po bossie na arenach 10, 20, aż do 100. Wrogowie są już pokonani. Test nie nadpisuje kampanii ani statystyk.
 
-Po otwarciu wieka taśma przesuwa się przez 8,4 sekundy. Pod wskaźnikiem przechodzi 178–183 kart. Po zatrzymaniu widzisz wyróżnioną kartę przez 0,9 sekundy, a potem model 3D. Wskaźnik może trafić zarówno blisko środka, jak i tuż przy krawędzi karty. Przy systemowym ograniczeniu ruchu taśma pokonuje krótszą drogę bez smug i rozbłysków. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania.
+Po otwarciu wieka taśma przesuwa się przez 8,4 sekundy. Pod wskaźnikiem przechodzi 178–183 kart. Po zatrzymaniu widzisz wyróżnioną kartę przez 0,9 sekundy, a potem model 3D. Wskaźnik może trafić zarówno blisko środka, jak i tuż przy krawędzi karty. Od wersji 2.8.1 skrzynie w grze i podgląd w panelu administratora mają własne ustawienie ruchu. Domyślnie pełne efekty działają także przy systemowym ograniczeniu animacji. Włącz **Ustawienia → Gra → Ogranicz animacje skrzyń**, aby skrócić taśmę i wyłączyć smugi, rozbłyski oraz ruch nagrody. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania.
 
 Skrzynia oferuje model, którego nie masz w bieżącym ekwipunku. Nieodkryte modele dostają mnożnik wagi ×1,5. Wcześniejsze odkrycia pozostają w puli, o ile nie ma ich w bieżącym ekwipunku. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki w danej przeglądarce.
 
