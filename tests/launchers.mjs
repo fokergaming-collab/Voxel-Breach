@@ -19,12 +19,13 @@ try{
   await page.goto(url,{waitUntil:'networkidle'})
   for(const a of ['slot1','sound','play'])await page.locator('[data-action="'+a+'"]').first().click()
   await page.waitForFunction(()=>window.driver.game?.run)
-  await page.evaluate(()=>{
+  await page.evaluate(async()=>{
     const {game:g,WEAPONS,input}=driver
+    const {weaponRarity}=await import('/src/rarity.js')
     g.seed=9831
     g.run.stage=2
     g.load(true)
-    g.run.inventory=WEAPONS.map(w=>({id:w.id,rarity:2,ammo:w.mag}))
+    g.run.inventory=WEAPONS.map(w=>({id:w.id,rarity:weaponRarity(w.id),ammo:w.mag}))
     g.run.mods={barrel:2,grip:2,mag:2,scope:2}
     g.enemies.update=()=>{}
     const draw=g.draw.bind(g)
@@ -48,7 +49,8 @@ try{
       g.shoot()
     }
   })
-  for(const [id,n] of [['tesla',2],['mortar',22],['saw',11],['vortex',25]]){
+  for(const [id,n] of [['tesla',2],['mortar',22],['saw',11],['vortex',25],
+    ['quasar',3],['seraph',3],['judgement',4]]){
     await page.evaluate(([id,n])=>{setupGun(id);advance(n)},[id,n])
     await page.screenshot({path:'test-results/launcher-'+id+'.jpg',quality:92,animations:'disabled'})
     const hp=await page.evaluate(()=>{

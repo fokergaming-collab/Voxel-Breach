@@ -39,11 +39,24 @@ const loads={
   frost:    [0x88dcff,.005,.126],
   shuriken: [0xff9ecf,.006,.105],
   eclipse:  [0xff254f,.01,.159],
+  rook:     [0xffe6bc,.006,.097],
+  jackal:   [0xffad59,.006,.118],
+  talon:    [0xb6f558,.004,.119],
+  spark:    [0x7ae1ee,.008,.137],
+  phantom:  [0xb693ff,.012,.159],
+  trident:  [0x3cffe2,.009,.181],
+  dragon:   [0xff6a30,.006,.126],
+  aurora:   [0x65ffe3,.008,.141],
+  reaper:   [0xff315f,.009,.103],
+  quasar:   [0xff67e4,.019,.182],
+  seraph:   [0xffc942,.017,.19],
+  judgement:[0x74f4ff,.025,.22],
 }
 const V=T.Vector3, forward=new V(0,0,1)
 const hot=new T.Color(0xfff6c6), white=new T.Color(0xffffff)
 const amber=new T.Color(0xffab22),fire=new T.Color(0xff5311),soot=new T.Color(0x413837)
 const smoke=new T.Color(0xc3b9ab),iron=new T.Color(0x31403c)
+const sun=new T.Color(0xffc942),sky=new T.Color(0x74f4ff)
 
 // One batch of blocks and one of soft, additive halos. Per-instance alpha
 // lets a dozen overlapping impacts fade independently in just two draws.
@@ -187,6 +200,32 @@ export function createBallistics(scene,arena) {
     return f
   }
 
+  // Two strands of motes wind around the shot's own axis. Leave the first
+  // metre clear of the player's sights, even for long, near-vertical rays.
+  function starlight(distance,orbital){
+    tangent.set(0,1,0)
+    if(Math.abs(dir.y)>.95)tangent.set(1,0,0)
+    tangent.cross(dir).normalize()
+    bitangent.crossVectors(tangent,dir)
+    const count=Math.min(orbital&&dir.y<-.999?14:20,Math.floor(distance*1.6))
+    for(let i=0;i<count;i++){
+      const progress=i/count
+      const a=i*.65
+      const radius=Math.min(.42,.09+distance*(1-progress)*.042)
+      const f=emit('mote',end,i%2?sun:sky,.032+radius*.16,.17+.05*progress)
+      f.p.addScaledVector(dir,-i*(distance-1)/count)
+      f.v.copy(tangent).multiplyScalar(Math.cos(a)).addScaledVector(bitangent,Math.sin(a))
+        .multiplyScalar((i%2?-1:1)*radius*(orbital?1.22:.86))
+    }
+    if(orbital&&dir.y<-.999)emit('crown',end,sun,.84,.225)
+    emit('bloom',end,orbital?sky:sun,1.84,.19)
+    for(let i=0;i<(orbital?11:5);i++){
+      const f=emit('spark',end,i%2?tint:hot,.043,.15+Math.random()*.07)
+      f.v.randomDirection().multiplyScalar(5+Math.random()*5)
+      f.v.y+=3
+    }
+  }
+
   function shot(start,target,gunId,hitEnemy,origin=start){
     if(disposed)return
     end.copy(target)
@@ -220,6 +259,16 @@ export function createBallistics(scene,arena) {
       const beam=emit('beam',start,tint,width,duration)
       beam.length=d
       beam.v.copy(dir)
+      if(gunId==='judgement'&&dir.y<-.999)beam.size=.073
+      if(gunId==='seraph'&&hitEnemy&&d<7)beam.size=.038
+      if((gunId==='seraph'||gunId==='judgement')&&(hitEnemy||wall))
+        starlight(d,gunId==='judgement')
+      if(hitEnemy&&(gunId==='dragon'||gunId==='reaper')){
+        for(let i=0;i<3;i++){
+          const spark=emit('spark',end,i?tint:hot,.028,.13+Math.random()*.08)
+          spark.v.randomDirection().multiplyScalar(5).addScaledVector(dir,-2)
+        }
+      }
       // Share one soft muzzle bloom across an entire shotgun blast. The
       // sharply faceted inner flame is already attached to the viewmodel.
       if(!muzzle){
@@ -345,16 +394,47 @@ export function createBallistics(scene,arena) {
         craters.add(end,normal,.32,surfaceColor.multiplyScalar(.47))
     }
   }
-  function blast(id,p){
+  function blast(id,p,origin){
     if(disposed)return
-    if(!['mortar','vortex','anvil','plasma','ember','saw'].includes(id))return
-    const radius={mortar:5,vortex:6,anvil:4,plasma:2.8,ember:.45,saw:.83}[id]
+    if(id==='seraph'||id==='judgement'){
+      const orbital=id==='judgement'
+      const color=orbital?sky:sun
+      if(orbital){
+        const pillar=emit('beam',p,sky,.143,.43)
+        pillar.length=19
+        pillar.v.set(0,1,0)
+        emit('crown',p,sun,1.5,.51)
+      }else{
+        const wings=emit('wings',p,sun,1.94,.27)
+        wings.angle=origin?Math.atan2(origin.x-p.x,origin.z-p.z):0
+      }
+      // Alternating rings collapse onto the central column as the outer
+      // shockwave expands. Everything shares the standard instance pool.
+      for(let i=0;i<2;i++){
+        tmp.copy(p)
+        tmp.y+=i*(orbital?1.78:.53)
+        const wave=emit('wave',tmp,i?hot:color,(orbital?4.8:1.75)*(i?.51:1),orbital?.53:.31)
+        wave.inward=!!i
+      }
+      emit('bloom',p,color,orbital?4:2.5,.29)
+      emit('bloom',p,hot,orbital?3:1.5,.17)
+      const n=orbital?24:12
+      for(let i=0;i<n;i++){
+        const a=i*Math.PI*2/n
+        const f=emit('spark',p,i%2?color:hot,.055,.23+Math.random()*.18)
+        f.v.set(Math.sin(a),i%2?.28:1,Math.cos(a)).multiplyScalar(orbital?11:6)
+      }
+      return
+    }
+    const radius={mortar:5,vortex:6,anvil:4,plasma:2.8,ember:.45,saw:.83,quasar:3.5,aurora:3}[id]
+    if(!radius)return
     if(id==='mortar')return detonate(p,radius)
     tint.setHex(loads[id][0])
     emit('bloom',p,tint,radius*1.14,.24)
     if(radius>1){
-      const ring=emit('wave',p,tint,radius,id==='vortex'?.32:.27)
+      const ring=emit('wave',p,tint,radius,id==='vortex'?.32:id==='aurora'?.16:.27)
       ring.inward=id==='vortex'
+      if(id==='quasar')emit('wave',p,hot,1.8,.33).inward=true
     }
     for(let i=0;i<Math.ceil(4*radius);i++){
       const s=emit('spark',p,i%3?tint:hot,.058,.22+Math.random()*.22)
@@ -362,8 +442,7 @@ export function createBallistics(scene,arena) {
       s.v.y+=4
     }
   }
-  function ring(p,r,color,alpha,spin,teeth=false){
-    const n=teeth?12:24
+  function ring(p,r,color,alpha,spin,teeth=false,n=teeth?12:24){
     const tilt=teeth?.39:0
     for(let i=0;i<n;i++){
       const a=i*Math.PI*2/n+spin
@@ -465,6 +544,37 @@ export function createBallistics(scene,arena) {
       if(f.type==='wave'){
         const s=f.inward?1-t:1-(1-t)**3
         ring(f.p,f.size*s,f.color,(1-t)*.83,0)
+      }else if(f.type==='crown'){
+        const r=f.size*(.65+.35*Math.sin(t*Math.PI))
+        tmp.copy(f.p)
+        tmp.y+=1.34+t*3.1
+        ring(tmp,r,f.color,1-t,t*2,false,12)
+        for(let i=0;i<6;i++){
+          const a=t*2+Math.PI*i/3
+          obj.position.copy(tmp)
+          obj.position.x+=Math.sin(a)*r
+          obj.position.z+=Math.cos(a)*r
+          obj.rotation.set(0,a,.74)
+          obj.scale.setScalar(.146*f.size)
+          blocks.draw(obj,f.color,1-t*t)
+        }
+      }else if(f.type==='wings'){
+        // Twin fans of tapered feathers echo the pistol's ivory vanes.
+        // Face the shooter even when looking down on a short target.
+        for(let i=0;i<6;i++){
+          const side=i<3?-1:1,rank=i%3
+          const span=f.size*(.9-rank*.14)*(1-(1-t)**6)
+          obj.position.copy(f.p)
+          obj.rotation.set(0,f.angle,0)
+          obj.translateX(side*(.21+span*.54))
+          obj.translateY(.15+span*(.75-rank*.28)+t*.85)
+          obj.rotateZ(side*(.72-rank*.22+t*.25))
+          obj.rotateY(side*Math.PI*.5)
+          obj.scale.set(.12,.22,span*1.38)
+          blocks.draw(obj,f.color,.75*(1-t*t),.15)
+          obj.scale.set(.15,.11,span*1.32)
+          blocks.draw(obj,hot,.96*(1-t*t),.13)
+        }
       }else if(f.type==='flame'){
         const burst=1-(1-t)**4
         obj.position.addScaledVector(f.v,burst)
@@ -483,6 +593,11 @@ export function createBallistics(scene,arena) {
         blocks.draw(obj,f.color,.52*Math.sin(Math.PI*t)*(1-t))
       }else if(f.type==='beam'){
         trace(f,t)
+      }else if(f.type==='mote'){
+        obj.position.addScaledVector(f.v,.5+2*t)
+        obj.rotation.set(t*5,t*8,t*3)
+        obj.scale.setScalar(f.size*(1-t*t))
+        blocks.draw(obj,f.color,1-t*t)
       }else if(f.type==='flash'){
         const depth=f.length*(1-t*t)
         obj.quaternion.setFromUnitVectors(forward,f.v)

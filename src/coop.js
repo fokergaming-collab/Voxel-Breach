@@ -45,7 +45,7 @@ function validPose(p,g,run){
     (!run||run.inventory.some(i=>i.id===p.weapon&&i.rarity===p.rarity))
 }
 function validWeapon(w){
-  return arsenalById.has(w?.id)&&Number.isInteger(w.rarity)&&w.rarity>=0&&w.rarity<=4&&
+  return arsenalById.has(w?.id)&&Number.isInteger(w.rarity)&&w.rarity>=0&&w.rarity<=6&&
     (w.mk===undefined||Number.isSafeInteger(w.mk)&&w.mk>=0)
 }
 function validRun(r){
@@ -77,7 +77,6 @@ export class Coop {
     this.others=[]
     $('team').replaceChildren()
     $('teamNotice').textContent=''
-    $('pauseHint').lastChild.textContent=' Pauza'
   }
   roster(){
     const {g,room}=this
@@ -97,7 +96,6 @@ export class Coop {
   }
   begin(restored=false){
     const {g,room}=this
-    $('pauseHint').lastChild.textContent=' Menu'
     this.tracers.length=0
     this.sounds.clear()
     this.roster()
@@ -299,7 +297,7 @@ export class Coop {
         if(!vec(origin)||!vec(end)||!arsenalById.has(weapon))continue
         const a=new Vector3().fromArray(origin),b=new Vector3().fromArray(end)
         if(id===-1){
-          g.traces.blast(weapon,b)
+          g.traces.blast(weapon,b,a)
           g.impactSound(weapon,b)
         }else if(weapon==='tesla')g.traces.arc(a,b)
         else if(id!==room.id)g.traces.shot(a,b,weapon,!!hit)
@@ -340,14 +338,14 @@ export class Coop {
     if(!Array.isArray(rays)||rays.length!==(knife?1:w.pellets)||!rays.every(vec))return
     const key=knife?'knifeAt':'fireAt',now=performance.now()
     if(now<unit[key])return
-    unit[key]=now+(knife?.78:firingDelay(r,w))*800
+    unit[key]=now+(knife?.78*(1-(r.skills?.edge||0)/100):firingDelay(r,w))*800
     if(!knife&&active(r,'assassin'))r.ability.left=0
     const hits=[]
     for(const a of rays){
       const dir=new Vector3().fromArray(a)
       if(Math.abs(dir.lengthSq()-1)>.01)continue
       dir.normalize()
-      if(knife)hits.push(...g.enemies.melee(unit.pos,dir,2.35,r))
+      if(knife)hits.push(...g.enemies.melee(unit.pos,dir,2.35*(1+(r.skills?.lunge||0)/100),r))
       else g.ordnance.fire(unit,w,dir,unit.pos,hits)
     }
     if(hits.length)g.reportHits(unit.id,hits,knife)

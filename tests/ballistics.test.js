@@ -138,6 +138,27 @@ test('launcher gas, shell trail, fireball and smoke stay in the shared batches a
   fx.dispose()
 })
 
+test('orbital pillars and solar bursts fit in the two pooled batches and fade out completely',()=>{
+  const {fx,root,blocks,glow}=range()
+  for(const id of ['seraph','judgement']){
+    const p=new Vector3(1,.9,-2)
+    fx.shot(start,p,id,true)
+    fx.blast(id,p)
+    for(let i=0;i<5;i++){
+      const q=p.clone().add(new Vector3(i+1,0,1))
+      fx.shot(id==='seraph'?p:q.clone().add(new Vector3(0,15,0)),q,id,true)
+    }
+    fx.update(.016)
+    assert.ok(blocks.count>70&&blocks.count<blocks.instanceMatrix.count)
+    assert.ok(glow.count>2&&glow.count<glow.instanceMatrix.count)
+    for(const mesh of [blocks,glow])assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
+    assert.equal(root.children.length,2)
+    fx.update(.55)
+    assert.equal(root.visible,false)
+  }
+  fx.dispose()
+})
+
 test('crater relief and old impacts survive burst pool rollover, then release on arena disposal',()=>{
   const {scene,fx}=range()
   const marks=scene.getObjectByName('Przestrzeliny')

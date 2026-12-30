@@ -5,7 +5,7 @@ import {MathUtils,Scene,Vector3} from 'three'
 import {arenaLayout} from '../src/arenaLayout.js'
 import {createEnemies} from '../src/enemies.js'
 import {normalizeCode,roomCode} from '../src/room.js'
-import {freshRun,loot,weaponStats} from '../src/progression.js'
+import {freshRun,loot,weaponStats,weaponRarity} from '../src/progression.js'
 
 test('arena 5 grants distinct automatic weapons and consumes each guest choice once',async t=>{
   // The co-op HUD also imports stylesheets, which have no role in the protocol.
@@ -23,7 +23,8 @@ test('arena 5 grants distinct automatic weapons and consumes each guest choice o
   const offers=[drop,...host.others.map(p=>messages.get(p.id).drop)]
   assert.equal(new Set(offers.map(item=>item.id)).size,4)
   for(const item of offers){
-    assert.ok(item.rarity>=2)
+    assert.equal(item.rarity,weaponRarity(item.id))
+    assert.equal(item.chance,item.odds.find(w=>w.id===item.id).chance)
     assert.ok(weaponStats(run,item).auto)
     assert.notEqual(item.id,'echo')
   }

@@ -1,8 +1,9 @@
-import {WEAPONS} from './weapons.js'
+import {WEAPONS} from './arsenal.js'
 import {isBossLevel,LAST_LEVEL} from './campaign.js'
+import {bonus,weaponFamily,heal} from './skills.js'
+import {weaponRarity} from './rarity.js'
+export {rarities,colors,weaponRarity,rarityIndex} from './rarity.js'
 
-export const rarities = ['Zwykła','Niepospolita','Rzadka','Epicka','Legendarna']
-export const colors = ['#d4ddeb','#73ec98','#57baff','#c292ff','#ffb737']
 const pick = (arr,random=Math.random) => arr[Math.floor(random()*arr.length)]
 export const isStarterChest = stage => stage===5
 export const stageHasChest = stage => isStarterChest(stage)||isBossLevel(stage)
@@ -24,7 +25,9 @@ export function earn(run,enemy){
   // Use simulation time, so pausing or saving a solo run freezes the window.
   run.streak=run.elapsed<run.streakUntil?run.streak+1:1
   run.streakUntil=run.elapsed+STREAK_WINDOW
-  run.xp+=enemy.xp
+  const s=run.skills
+  const gain=Math.round(enemy.xp*(1+((s?.xp||0)+(enemy.boss?s?.bossXP||0:enemy.elite?s?.eliteXP||0:0))/100))
+  run.xp+=gain
   run.kills++
   if(enemy.boss) run.bosses++
   while(run.xp>=run.goal){
@@ -33,51 +36,64 @@ export function earn(run,enemy){
     run.goal+=70
     run.pending++
   }
+  return gain
 }
 export function nextArena(r){
   if(r.stage>=LAST_LEVEL)return false
   for(const w of r.inventory)w.ammo=weaponStats(r,w).mag
   r.streak=r.streakUntil=0
+  heal(r,r.skills?.rest)
   r.stage++
   return true
 }
 export function weaponStats(r,item=r.inventory[r.active]){
   const w=WEAPONS.find(w=>w.id===item.id)
+  const family=r.skills?.[weaponFamily(w)]||0
+  const relic=item.rarity>=4?r.skills?.relic||0:0
   return {...w,name:item.mk?w.name+' Mk '+(item.mk+1):w.name,
-    damage: Math.round(w.damage*(1+item.rarity*.1+(item.mk||0)*.12)*r.damage),
+    damage: Math.round(w.damage*(1+item.rarity*.1+(item.mk||0)*.12)*r.damage*(1+(family+relic)/100)),
     mag: Math.ceil(w.mag*r.capacity),
     interval: w.interval/r.rate,
     spread: w.spread*r.precision,
     reload: w.reload*r.reload*(r.classId==='engineer'?.85:1)
   }
 }
-function roll(floor=0){
-  const n=Math.random()
-  return Math.max(floor,n<.31?0:n<.66?1:n<.86?2:n<.97?3:4)
-}
-// Prefer unseen models, then higher rarities, then new legendary editions.
-export function loot(r,discovered,offered){
-  if(!stageHasChest(r.stage))return null
+// One eligible edition per weapon. Bosses all draw from the full roster,
+// excluding equipped weapons and, when possible, the squad's other offers.
+function editions(r,offered){
   const models=chestWeapons(r.stage)
   const remaining=models.filter(w=>!r.inventory.some(i=>i.id===w.id))
   if(remaining.length){
     const distinct=remaining.filter(w=>!offered?.has(w.id))
     const pool=distinct.length?distinct:remaining
-    const unseen=pool.filter(w=>!discovered?.has(w.id))
-    // Introduce one new firing mechanic after the first boss. Once the four
-    // are discovered, the entire remaining pool has equal priority again.
-    const showcase=r.stage===10?unseen.filter(w=>['tesla','mortar','saw','vortex'].includes(w.id)):[]
-    return {id:pick(showcase.length?showcase:unseen.length?unseen:pool).id,rarity:roll(2)}
+    return pool.map(({id})=>({id,rarity:weaponRarity(id)}))
   }
   const owned=r.inventory.filter(i=>models.some(w=>w.id===i.id))
-  const eligible=owned.filter(i=>i.rarity<4)
-  if(!eligible.length){
-    const min=Math.min(...owned.map(i=>i.mk||0))
-    const w=pick(owned.filter(i=>(i.mk||0)===min))
-    return {id:w.id,rarity:4,mk:min+1}
-  }
-  const w=pick(eligible)
-  return {id:w.id,rarity:roll(Math.max(w.rarity+1,2))}
+  const min=Math.min(...owned.map(i=>i.mk||0))
+  return owned.filter(i=>(i.mk||0)===min).map(({id,rarity})=>
+    ({id,rarity:Math.max(rarity,weaponRarity(id)),mk:min+1}))
+}
+// Per model. The number of available models differs substantially by tier.
+const baseWeight=[180,120,70,25,9,3,1]
+export function chestOdds(r,discovered,offered){
+  if(!stageHasChest(r.stage))return []
+  const pool=editions(r,offered)
+  const luck=Number.isFinite(r.luck)?Math.max(0,Math.min(.4,r.luck)):0
+  // A near-complete collection should still have to roll for its last Divine.
+  const weights=pool.map(({id,rarity,mk})=>baseWeight[rarity]*(1+luck)**rarity*
+    (discovered&&!mk&&!discovered.has(id)?1.5:1)*
+    (rarity>=4?1+(r.skills?.rare||0)/100:1)*(rarity>=5?1+(r.skills?.divine||0)/100:1))
+  const total=weights.reduce((sum,w)=>sum+w,0)
+  return pool.map((item,i)=>({...item,chance:weights[i]/total}))
+}
+// Freeze the exact pool with the drop. Taking a perk, resuming a save or
+// opening the chest on a guest machine must not change its probabilities.
+export function loot(r,discovered,offered,random=Math.random){
+  const odds=chestOdds(r,discovered,offered)
+  if(!odds.length)return null
+  let ticket=random()
+  const winner=odds.find(item=>(ticket-=item.chance)<0)??odds.at(-1)
+  return {...winner,odds}
 }
 export function selectWeapon(r,index){
   if(index!==r.active)r.previous=r.active
@@ -86,13 +102,14 @@ export function selectWeapon(r,index){
 export function equipDrop(r,item){
   const i=r.inventory.findIndex(w=>w.id===item.id)
   selectWeapon(r,i<0?r.inventory.length:i)
-  r.inventory[r.active]={...item,ammo:weaponStats(r,item).mag}
+  const {odds,chance,...weapon}=item
+  r.inventory[r.active]={...weapon,ammo:weaponStats(r,item).mag}
 }
 // Bonuses are summed in the units printed on each card. Clip the last
 // increment before showing the offer, so its label always matches the gain.
 const upgrades=[
   ['scope','Celownik','Crosshair',10,45,'Celność broni', (r,n)=>r.precision=100/(100+n)],
-  ['barrel','Lufa wzmacniana','Flame',5,21,'Obrażenia broni', (r,n)=>r.damage=1+(n+(r.bonuses.power||0))/100],
+  ['barrel','Lufa wzmacniana','Flame',5,21,'Obrażenia broni', (r,n)=>r.damage=1+(n+bonus(r,'power'))/100],
   ['mag','Magazynek','BatteryCharging',12,50,'Pojemność magazynka',(r,n)=>r.capacity=1+n/100],
   ['grip','Chwyt taktyczny','Focus',5,21,'Szybkostrzelność',(r,n)=>r.rate=1+n/100],
   ['hp','Witalność','Cross',10,60,'Maksymalne zdrowie',(r,n,gain)=>r.maxHp+=gain,' PZ'],
@@ -105,7 +122,7 @@ const upgrades=[
   ['reload','Szybkie dłonie','Zap',6,30,'Szybkość przeładowania',(r,n)=>r.reload=1/(1+n/100)],
   ['crit','Czuły punkt','Scan',3,21,'Szansa na podwójne obrażenia',(r,n)=>r.crit=n/100,' p.p.'],
   ['armor','Pancerz','ShieldPlus',3,24,'Redukcja obrażeń',(r,n)=>r.resistance=n/100,' p.p.'],
-  ['power','Siła ognia','Target',4,14,'Obrażenia broni',(r,n)=>r.damage=1+(n+(r.bonuses.barrel||0))/100],
+  ['power','Siła ognia','Target',4,14,'Obrażenia broni',(r,n)=>r.damage=1+(n+bonus(r,'barrel'))/100],
   ['charge','Kondensator','TimerReset',7,21,'Czas odnowy mocy klasy'],
   ['boost','Biostymulant','Syringe',2,5,'Leczenie z apteczki',null,' PZ'],
   ['magnet','Magnes','Magnet',30,90,'Zasięg zbierania apteczek'],
@@ -114,6 +131,24 @@ const upgrades=[
   ['gyro','Żyroskop','Orbit',20,60,'Dodatkowy rozrzut w ruchu i skoku'],
 ]
 const reductions=new Set(['slide','charge','guard','gyro'])
+// Rebuild from the two independent ledgers. Reopening a save cannot
+// stack permanent boosts, heal lost HP or reload a half-empty magazine.
+export function applySkills(r,skills){
+  const before=r.skills??{}
+  const hpChange=(skills.hp||0)-(before.hp||0)
+  r.maxHp+=hpChange
+  r.hp=Math.min(r.maxHp,Math.max(1,r.hp+hpChange))
+  const oldCaps=r.inventory.map(item=>weaponStats(r,item).mag)
+  r.skills=skills
+  r.luck=(skills.luck||0)/100
+  for(const [key,,,,,,apply] of upgrades){
+    if(key!=='hp'&&apply&&(before[key]||skills[key]))apply(r,bonus(r,key))
+  }
+  r.inventory.forEach((item,i)=>{
+    const cap=weaponStats(r,item).mag
+    item.ammo=Math.min(item.ammo===oldCaps[i]?cap:item.ammo,cap)
+  })
+}
 function cardDetails(option,rarity,r){
   const [key,name,icon,base,cap,label,apply,suffix='%']=option
   const current=r.bonuses[key]||0
@@ -123,7 +158,7 @@ function cardDetails(option,rarity,r){
     select(){
       if(mod)r.mods[key]++
       r.bonuses[key]=current+amount
-      apply?.(r,current+amount,amount)
+      apply?.(r,bonus(r,key),amount)
       if(key==='mag')for(const item of r.inventory)item.ammo=weaponStats(r,item).mag
       r.pending--
     }
@@ -138,7 +173,7 @@ export function deal(r,random=Math.random){
       i===1&&r.level===2?allowed.filter(([k])=>k==='speed'):allowed
     const opt=pick(choices,random)
     allowed.splice(allowed.indexOf(opt),1)
-    const weights=[48,31,15,5,1].map((w,n)=>cards.some(c=>c.rarity===n)?0:w)
+    const weights=[48,31,15,5,1].map((w,n)=>cards.some(c=>c.rarity===n)?0:n>=3?w*(1+(r.skills?.card||0)/100):w)
     let ticket=random()*weights.reduce((a,b)=>a+b,0)
     const rarity=weights.findIndex(w=>(ticket-=w)<0)
     cards.push(cardDetails(opt,rarity,r))

@@ -1,10 +1,11 @@
+import {bonus} from './skills.js'
 import * as T from 'three'
 
 const {clamp,smoothstep}=T.MathUtils
 const tau=2*Math.PI
 
 export function healthChance(run,enemy){
-  return (enemy.boss?.8:enemy.elite?.5:.16)+(run.bonuses.regen||0)/100
+  return (enemy.boss?.8:enemy.elite?.5:.16)+bonus(run,'regen')/100
 }
 
 // All pickups in this arena share the same bevels, lighting and particles.
@@ -100,10 +101,11 @@ export function healthDrops(world,bounds,walls,run,onPickup){
   }
   function take(p,pos,height,recipient){
     const {to}=p
-    const reach=1.36*(1+(recipient.bonuses?.magnet||0)/100)
+    const reach=1.36*(1+bonus(recipient,'magnet')/100)
     if(recipient.hp<=0||recipient.hp>=recipient.maxHp||height>=1.32||
       Math.hypot(pos.x-to.x,pos.z-to.z)>=reach||!visible(eye.set(pos.x,.56,pos.z),to))return false
-    const amount=(recipient.classId==='medic'?8:5)+(recipient.bonuses?.boost||0)
+    const amount=(recipient.classId==='medic'?8:5)+bonus(recipient,'boost')+
+      (recipient.hp<recipient.maxHp/2?recipient.skills?.stim||0:0)
     const gain=Math.min(amount,recipient.maxHp-recipient.hp)
     recipient.hp+=gain
     p.taken=.001

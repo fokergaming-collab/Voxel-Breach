@@ -10,7 +10,8 @@ import {createBallistics} from './ballistics.js'
 import {healthDrops} from './healthDrops.js'
 import {createViewmodel,shotPattern,SLASH_HIT,SLASH_DURATION} from './weapons.js'
 import {createObjects,lighting} from './objects.js'
-import {earn,loot,weaponStats,freshRun,nextArena,selectWeapon,isStarterChest} from './progression.js'
+import {heal,mitigateFatal} from './skills.js'
+import {applySkills,earn,loot,weaponStats,freshRun,nextArena,selectWeapon,isStarterChest} from './progression.js'
 import {isBossLevel,startsChapter,chapterIndex} from './campaign.js'
 import {beginTransition,updateTransition,endTransition} from './transition.js'
 import {movement,movePlayer} from './motion.js'
@@ -60,8 +61,9 @@ export class Game {
     this.vm.dispose()
     this.ordnance=this.enemies=this.arena=this.objects=this.traces=this.health=null
   }
-  start(discovered=[],classId){
+  start(discovered=[],classId,skills={}){
     this.run=freshRun()
+    applySkills(this.run,skills)
     setClass(this.run,classId)
     beginRevenge(this.run)
     this.discovered=new Set(discovered)
@@ -90,11 +92,15 @@ export class Game {
       onWave:(n,total,priority)=>message('Fala '+n+'/'+total+(priority?' • '+priority+' wzmacnia oddział!':'')),
       onKill:(e,attacker)=>{
         const before=this.run.pending
-        earn(this.run,e)
+        const xp=earn(this.run,e)
+        const owner=attacker??this.run
+        const beforeHp=owner.hp
+        heal(owner,e.boss?owner.skills?.feast:e.elite?owner.skills?.vamp:0)
+        if(owner===this.run&&owner.hp>beforeHp)gainHealth(owner.hp-beforeHp)
         this.run.teamStreak=!!this.coop
         this.health.spawn(e,undefined,attacker)
         if(this.run.pending>before)message('Awans! Wybór po walce')
-        gainXP(e.xp)
+        gainXP(xp)
         if(e.revenge&&!this.run.sandbox){
           winRevenge(e.revenge)
           this.coop?.room.send({type:'revenge',stage:this.run.stage,revenge:e.revenge})
@@ -105,7 +111,9 @@ export class Game {
         if(this.clear)return
         const stats=victim?.run??this.run
         if(stats.hp<=0||active(stats,'titan'))return
-        stats.hp=Math.max(0,stats.hp-damageTaken(stats,amount))
+        const revived=stats.revived
+        stats.hp=mitigateFatal(stats,damageTaken(stats,amount))
+        if(!victim&&!revived&&stats.revived){message('Drugie życie!');sfx('heal')}
         if(!stats.hp)this.lastKiller=killer
         if(victim){
           victim.direction=Math.atan2(from.x-victim.pos.x,victim.pos.z-from.z)
@@ -177,7 +185,7 @@ export class Game {
     this.gun=weaponStats(this.run)
     this.vm.equip(this.item.id,this.item.rarity,this.run.mods,this.run.classId)
     this.events.cancelFire?.()
-    this.cooldown=.17
+    this.cooldown=.17*(1-(this.run.skills?.swap||0)/100)
     this.reloading=0
     this.aim=0
     this.aiming=false
@@ -200,7 +208,7 @@ export class Game {
     if(this.transition||this.opening||this.knifeCooldown||this.choosingSoon)return
     this.events.cancelFire()
     this.reloading=0
-    this.knifeCooldown=.78
+    this.knifeCooldown=.78*(1-(this.run.skills?.edge||0)/100)
     this.slash=.001
   }
   swing(dt){
@@ -209,7 +217,7 @@ export class Game {
     if(before<SLASH_HIT&&this.slash>=SLASH_HIT){
       this.camera.getWorldDirection(this.ray.direction)
       const hits=this.coop?.guest?this.coop.attack([this.ray.direction.toArray()],true):
-        this.enemies.melee(this.pos,this.ray.direction,2.35,this.run)
+        this.enemies.melee(this.pos,this.ray.direction,2.35*(1+(this.run.skills?.lunge||0)/100),this.run)
       knifeSound(hits.length>0)
       if(hits.length){
         this.kick=.027
@@ -247,7 +255,7 @@ export class Game {
     else if(wall)sfx(wall.cue,undefined,wall.distance)
   }
   impactSound(id,p){
-    if(['mortar','saw','vortex'].includes(id))sfx('impact',id,p.distanceTo(this.pos))
+    if(['mortar','saw','vortex','judgement'].includes(id))sfx('impact',id,p.distanceTo(this.pos))
   }
   reportHits(owner,hits,knife=false){
     const impacts=new Map()
@@ -377,7 +385,7 @@ export class Game {
     const aiming=input.aim&&!this.opening&&!this.reloading&&!this.slash&&!this.choosingSoon
     if(aiming&&!this.aiming)sfx('aim',this.gun.id)
     this.aiming=aiming
-    this.aim=damp(this.aim,aiming?1:0,16,dt)
+    this.aim=damp(this.aim,aiming?1:0,16*(1+(r.skills?.focus||0)/100),dt)
     if(this.opening){
       this.opening=Math.min(1.24,this.opening+dt)
       const a=T.MathUtils.smoothstep(this.opening,0,.4)

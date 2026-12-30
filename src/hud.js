@@ -6,7 +6,8 @@ import {displayThreat} from './enemyWarning.js'
 import {SLIDE_RECOVERY} from './motion.js'
 import {spreadCone} from './accuracy.js'
 import {$} from './ui.js'
-import {colors,STREAK_WINDOW} from './progression.js'
+import {bonus} from './skills.js'
+import {colors,rarities,STREAK_WINDOW} from './progression.js'
 import {startsChapter,isBossLevel,LAST_LEVEL} from './campaign.js'
 import {weaponIcon} from './sprites.js'
 const text=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v}
@@ -141,9 +142,9 @@ export function display(g,input){
     if(injury)pop($('status'),[{transform:'scale(1.14) rotate(-4deg)'},{transform:'none'}],230)
   }
   $('status').classList.toggle('wounded',wounded(r))
-  $('status').classList.toggle('guarded',wounded(r)&&!!r.bonuses.guard)
+  $('status').classList.toggle('guarded',wounded(r)&&!!bonus(r,'guard'))
   $('life').style.clipPath='inset('+((1-r.hp/r.maxHp)*74+12)+'% 0 0)'
-  describe('status','Zdrowie '+r.hp+' z '+r.maxHp+(wounded(r)&&r.bonuses.guard?' · Ostatni bastion −'+r.bonuses.guard+'% obrażeń':''))
+  describe('status','Zdrowie '+r.hp+' z '+r.maxHp+(wounded(r)&&bonus(r,'guard')?' · Ostatni bastion −'+bonus(r,'guard')+'% obrażeń':''))
   text('level',r.level)
   $('badge').classList.toggle('pending',r.pending>0)
   describe('badge','Poziom postaci '+r.level+(r.pending?' · Ulepszenie po walce':''))
@@ -158,9 +159,9 @@ export function display(g,input){
   if(gun.dataset.id!==item.id||gun.dataset.rarity!==String(item.rarity)){
     gun.dataset.id=item.id
     gun.dataset.rarity=item.rarity
-    gun.setAttribute('aria-label',w.name)
+    gun.setAttribute('aria-label',w.name+' · '+rarities[item.rarity])
     gun.style.setProperty('--paint',item.rarity?colors[item.rarity]:'#'+w.color.toString(16).padStart(6,'0'))
-    gun.innerHTML=weaponIcon(item.id)
+    gun.innerHTML=weaponIcon(item.id)+'<b class="gun-tier">'+'★'.repeat(item.rarity+1)+'</b>'
     pop(gun,[{transform:'translateX(.5em) rotate(-14deg)',opacity:0},{transform:'none',opacity:1}],220)
   }
   $('weapon').classList.toggle('low',item.ammo<=w.mag*.25)
@@ -192,7 +193,7 @@ export function display(g,input){
   streak.hidden=!inStreak(r)
   if(!streak.hidden){
     const label=streak.querySelector('span')
-    const boost=r.bonuses.momentum?' +'+r.bonuses.momentum+'%':''
+    const boost=bonus(r,'momentum')?' +'+bonus(r,'momentum')+'%':''
     const count='×'+r.streak+boost
     if(label.textContent!==count){
       label.textContent=count

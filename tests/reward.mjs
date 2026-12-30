@@ -32,7 +32,7 @@ try{
     if(driver.state!=='reel')throw Error('Unexpected screen '+driver.state)
   })
   await page.waitForSelector('.reel')
-  assert.ok(await page.locator('.reel-art i').count()>=69)
+  assert.ok(await page.locator('.reel-art i').count()>=187)
   // Measure the strip itself, including direction and any CSS transforms.
   async function checkSpin(){
     const {positions,duration,delay,offset,crossingError}=await page.locator('.reel-track').evaluate(async track=>{
@@ -59,7 +59,7 @@ try{
     })
     assert.ok(crossingError<1,crossingError)
     assert.equal(delay,0)
-    assert.equal(duration,5400)
+    assert.equal(duration,await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)?5400:8400)
     const speeds=positions.slice(1).map((x,i)=>positions[i]-x)
     assert.ok(speeds.every((v,i)=>v>0&&(!i||v<speeds[i-1])))
     assert.ok(speeds[0]>speeds[30]*3&&speeds[30]>speeds[59]*20)
@@ -115,6 +115,43 @@ try{
   await page.waitForSelector('.drop-panel')
   await page.keyboard.press('KeyE')
   assert.equal(await page.evaluate(()=>driver.game.item.id),'vortex')
+  // Select a real 7★ interval with a high luck profile, and check that all
+  // three views agree (draw, animated cards and final equipment choice).
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  const expected=await page.evaluate(async()=>{
+    const {loot,rarityIndex}=await import('/src/progression.js')
+    const g=driver.game
+    g.run.stage=20
+    g.run.luck=.4
+    g.drop=loot(g.run,null,null,()=>.99999999)
+    driver.loot()
+    return rarityIndex(g.drop.id)
+  })
+  assert.ok((await page.locator('.reel-card .drop-chance').allTextContents()).every(t=>/^1 na [\d ]+$/.test(t)))
+  await page.waitForFunction(()=>!!document.querySelector('.reel.locked'))
+  assert.equal(await page.locator('.focus .drop-chance strong').textContent(),expected)
+  await shot('reel-divine')
+  await page.waitForSelector('.drop-panel')
+  await page.waitForTimeout(1200)
+  assert.equal(await page.locator('.prize-fx').count(),1)
+  assert.ok(await page.locator('.prize-fx').evaluate(c=>c.width>500&&c.height>300))
+  assert.equal(await page.locator('.drop-medal b').textContent(),'Divine')
+  assert.equal(await page.locator('.drop-medal svg').count(),7)
+  assert.equal(await page.locator('.drop-odds strong').textContent(),expected)
+  assert.equal(expected,'1 na 50 000 000')
+  assert.doesNotMatch(await page.locator('.drop-odds').textContent(),/%/)
+  for(const [width,height] of [[1280,720],[320,568],[568,320],[390,844]]){
+    await page.setViewportSize({width,height})
+    await page.waitForTimeout(200)
+    await shot('divine-'+width)
+    assert.ok(await page.locator('.drop-panel').evaluate(panel=>[...panel.querySelectorAll('button,h2,canvas,.weapon-note,.drop-odds strong')].every(el=>{
+      const r=el.getBoundingClientRect()
+      return r.width>0&&r.height>0&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth
+    })))
+  }
+  await page.keyboard.press('KeyE')
+  assert.equal(await page.evaluate(()=>driver.game.item.id),'judgement')
+  assert.equal(await page.locator('.prize-fx').count(),0)
   assert.deepEqual(errors,[])
   console.log('Reel, resize, result and equipment OK')
 }finally{await browser.close()}

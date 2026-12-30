@@ -4,7 +4,8 @@ import * as THREE from 'three'
 import {WEAPONS,createWeaponModel} from '../src/weapons.js'
 import {createArena} from '../src/arena.js'
 import {createEnemies} from '../src/enemies.js'
-import {freshRun,earn,deal,loot,stageHasChest,equipDrop,weaponStats,nextArena,selectWeapon} from '../src/progression.js'
+import {freshRun,earn,deal,loot,chestOdds,stageHasChest,equipDrop,weaponStats,nextArena,selectWeapon} from '../src/progression.js'
+import {weaponRarity} from '../src/rarity.js'
 import {isEliteLevel,isBossLevel,startsChapter,chapterIndex} from '../src/campaign.js'
 
 test('a streak follows simulation time, expires and resets on the next arena',()=>{
@@ -111,7 +112,7 @@ test('all drops are unique and the original pistol can be re-equipped',()=>{
     const key=[item.id,item.rarity,item.mk].join('/')
     assert.ok(!seen.has(key))
     seen.add(key)
-    assert.ok(item.rarity>=2)
+    assert.equal(item.rarity,weaponRarity(item.id))
     if(r.inventory.length<WEAPONS.length)assert.ok(!r.inventory.some(w=>w.id===item.id))
     equipDrop(r,item)
     assert.equal(weaponStats(r).id,item.id)
@@ -122,29 +123,50 @@ test('all drops are unique and the original pistol can be re-equipped',()=>{
   assert.equal(weaponStats(r,r.inventory[0]).id,'pistol')
 })
 
-test('new runs favor undiscovered guns without duplicating equipped ones',()=>{
-  const r=freshRun()
-  r.stage=10
-  const discovered=new Set(WEAPONS.slice(0,-1).map(w=>w.id))
-  const drop=loot(r,discovered)
-  assert.equal(drop.id,WEAPONS.at(-1).id)
-  equipDrop(r,drop)
-  const next=loot(r,discovered)
-  assert.ok(!r.inventory.some(w=>w.id===next.id))
+test('discovery boosts a missing Divine by half its weight without forcing it to drop',()=>{
+  const r={...freshRun(),stage:20}
+  const discovered=new Set(WEAPONS.map(w=>w.id))
+  discovered.delete('judgement')
+  const odds=chestOdds(r,discovered)
+  const weight=id=>odds.find(w=>w.id===id).chance
+  assert.ok(Math.abs(weight('judgement')/weight('seraph')-1.5)<1e-10)
+  assert.ok(weight('judgement')<.001)
+  assert.equal(odds.length,WEAPONS.length-1)
+  assert.ok(!odds.some(w=>w.id==='pistol'))
 })
 
-test('the first boss chest can showcase all new attacks without duplicates',()=>{
-  const r=freshRun(), offered=new Set()
-  r.stage=5
-  const showcase=new Set(['tesla','mortar','saw','vortex'])
-  const discovered=new Set(WEAPONS.map(w=>w.id).filter(id=>!showcase.has(id)))
-  const starter=loot(r,discovered)
-  assert.ok(!showcase.has(starter.id))
+test('first boss uses normal boss odds and co-op offers stay distinct',()=>{
+  const r={...freshRun(),stage:5}
+  const starter=loot(r,null,null,()=>0)
+  assert.ok(weaponStats(r,starter).auto)
   equipDrop(r,starter)
   r.stage=10
-  for(let i=0;i<4;i++)offered.add(loot(r,null,offered).id)
-  assert.deepEqual(offered,showcase)
-  assert.ok(!offered.has(loot(r,offered).id))
+  const odds=chestOdds(r)
+  assert.deepEqual(odds,chestOdds({...r,stage:20}))
+  assert.equal(odds.length,WEAPONS.length-r.inventory.length)
+  const offered=new Set()
+  for(let i=0;i<4;i++){
+    const item=loot(r,null,offered,()=>0)
+    assert.ok(!item.odds.some(w=>offered.has(w.id)))
+    offered.add(item.id)
+  }
+  assert.equal(offered.size,4)
+})
+
+test('high-tier drops stay rare even with every Fortune skill',()=>{
+  const r={...freshRun(),stage:20}
+  const chance=(pool,stars)=>pool.reduce((sum,w)=>sum+(w.rarity+1>=stars?w.chance:0),0)
+  const normal=chestOdds(r)
+  const lucky=chestOdds({...r,luck:.4,skills:{rare:30,divine:75}})
+  assert.ok(chance(chestOdds({...r,stage:5}),4)<.15)
+  for(const [stars,low,high,luckyLow,luckyHigh] of [
+    [4,.14,.16,.27,.30],
+    [5,.02,.03,.08,.10],
+    [7,.0005,.001,.005,.01]
+  ]){
+    assert.ok(chance(normal,stars)>low&&chance(normal,stars)<high)
+    assert.ok(chance(lucky,stars)>luckyLow&&chance(lucky,stars)<luckyHigh)
+  }
 })
 
 test('every weapon gets a physical modification for each mod slot',()=>{

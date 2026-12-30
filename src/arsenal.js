@@ -10,7 +10,7 @@ export const WEAPONS = [
   { id: 'marksman', name: 'Feniks', type: 'Karabin wyborowy', damage: 100, interval: 0.638, mag: 8, reload: 1.8, spread: 0.0059, pellets: 1, auto: false, color: 0x7fae6d },
   { id: 'minigun', name: 'Tajfun', type: 'Karabin obrotowy', damage: 15, interval: 0.065, mag: 70, reload: 2.45, spread: 0.0442, pellets: 1, auto: true, color: 0xffbc28 },
   { id: 'plasma', effect: 'Plazma razi także cele w promieniu 2,8 m', name: 'Iskra', type: 'Karabin plazmowy', damage: 41, interval: 0.20, mag: 20, reload: 1.56, spread: 0.017, pellets: 1, auto: true, color: 0x37e9e9 },
-  { id: 'railgun', effect: 'Wiązka przebija do 4 przeciwników', name: 'Widmo', type: 'Działo szynowe', damage: 176, interval: 0.865, mag: 5, reload: 1.98, spread: 0.0034, pellets: 1, auto: false, color: 0x9681f5 },
+  { id: 'railgun', effect: 'Wiązka przebija do 4 przeciwników', name: 'Widmo', type: 'Działo szynowe', damage: 176, interval: 0.865, mag: 5, reload: 1.98, spread: 0.0034, pellets: 1, auto: false, color: 0x9681f5, pierce: 4 },
 
   { id: 'echo', name: 'Echo', type: 'Pistolet z tłumikiem', damage: 21, interval: .12, mag: 18, reload: 1.05, spread: 0.0238, pellets: 1, auto: true, color: 0x49ccb2,
     frame: 'pistol', pitch: 1.19, kick: .071 },
@@ -27,7 +27,7 @@ export const WEAPONS = [
   { id: 'bison', name: 'Żubr', type: 'Karabin bębnowy', damage: 25, interval: .112, mag: 58, reload: 2.56, spread: 0.0374, pellets: 1, auto: true, color: 0xc3ca54,
     frame: 'rifle', pitch: 1.14, drum: true },
   { id: 'harpoon', effect: 'Bełt przebija pierwszy cel i trafia kolejny', name: 'Harpun', type: 'Kusza magnetyczna', damage: 157, interval: .775, mag: 5, reload: 1.65, spread: 0.0031, pellets: 1, auto: false, color: 0x34e6a3,
-    frame: 'marksman', sample: 'railgun', pitch: 1.35, kick: .114, energy: true },
+    frame: 'marksman', sample: 'railgun', pitch: 1.35, kick: .114, energy: true, pierce: 2 },
   { id: 'orion', name: 'Orion', type: 'Sztucer dwulufowy', damage: 50, interval: .494, mag: 10, reload: 1.77, spread: 0.0077, pellets: 2, auto: false, color: 0xe58941,
     frame: 'marksman', pitch: 1.15, pattern: 'pair' },
   { id: 'viper', name: 'Żmija', type: 'Miotacz igieł', damage: 11, interval: .058, mag: 46, reload: 1.66, spread: 0.0476, pellets: 1, auto: true, color: 0x9fe839,
@@ -62,6 +62,31 @@ export const WEAPONS = [
     frame: 'rifle', kick: .123, effect: 'Tarcza tnie w obie strony i wraca do ciebie' },
   { id: 'vortex', name: 'Osobliwość', type: 'Projektor grawitacyjny', damage: 195, interval: 1.16, mag: 4, reload: 2.43, spread: 0.0068, pellets: 1, auto: false, color: 0xb879ff,
     frame: 'railgun', kick: .182, effect: 'Wir ściąga wrogów i zadaje 3 impulsy obrażeń' },
+
+  { id: 'rook', name: 'Gawron', type: 'Pistolet kompaktowy', damage: 18, interval: .142, mag: 20, reload: .91, spread: .021, pellets: 1, auto: false, color: 0x9caeca,
+    frame: 'pistol', kick: .085 },
+  { id: 'jackal', name: 'Szakal', type: 'Pistolet dwulufowy', damage: 23, interval: .264, mag: 11, reload: 1.17, spread: .026, pellets: 2, auto: false, color: 0xf6a863,
+    frame: 'pistol', pattern: 'pair', kick: .144, effect: 'Para pocisków z obu luf za jeden nabój' },
+  { id: 'talon', name: 'Szpon', type: 'Pistolet igłowy', damage: 14, interval: .282, mag: 12, reload: 1.28, spread: .047, pellets: 4, auto: false, color: 0xb6f558,
+    frame: 'pistol', pattern: 'ring', kick: .105, effect: 'Trzy igły otaczają centralny pocisk' },
+  { id: 'spark', name: 'Błysk', type: 'Karabinek precyzyjny', damage: 53, interval: .314, mag: 16, reload: 1.43, spread: .0056, pellets: 1, auto: false, color: 0x7ae1ee,
+    frame: 'rifle', optic: true, kick: .109, effect: 'Dodatkowe 50% obrażeń w słabe punkty' },
+  { id: 'phantom', name: 'Upiór', type: 'Pistolet fazowy', damage: 33, interval: .18, mag: 15, reload: 1.21, spread: .016, pellets: 1, auto: true, color: 0xb693ff,
+    frame: 'pistol', energy: true, kick: .078, pierce: 2, effect: 'Pocisk przenika dwa cele bez utraty mocy' },
+  { id: 'trident', name: 'Trójząb', type: 'Karabin szynowy', damage: 42, interval: .621, mag: 9, reload: 1.82, spread: .022, pellets: 3, auto: false, color: 0x3cffe2,
+    frame: 'railgun', pattern: 'column', pierce: 2, kick: .161, effect: 'Trzy wiązki w pionie przebijają po dwa cele' },
+  { id: 'dragon', name: 'Smok', type: 'Strzelba zapalająca', damage: 15, interval: .735, mag: 7, reload: 1.98, spread: .086, pellets: 9, auto: false, color: 0xff6a30,
+    frame: 'shotgun', kick: .218, effect: 'Każdy trafiony cel płonie przez sekundę' },
+  { id: 'aurora', name: 'Zorza', type: 'Karabin kriogeniczny', damage: 28, interval: .134, mag: 31, reload: 1.7, spread: .018, pellets: 1, auto: true, color: 0x65ffe3,
+    frame: 'plasma', kick: .069, effect: 'Trafienie spowalnia wrogów w promieniu 3 m' },
+  { id: 'reaper', name: 'Żniwiarz', type: 'Działo obrotowe', damage: 16, interval: .059, mag: 86, reload: 2.45, spread: .031, pellets: 1, auto: true, color: 0xff315f,
+    frame: 'minigun', kick: .045, pierce: 2, effect: 'Przeciwpancerne pociski przebijają dwa cele' },
+  { id: 'quasar', name: 'Kwazar', type: 'Rewolwer gwiezdny', damage: 115, interval: .444, mag: 6, reload: 1.46, spread: .0063, pellets: 1, auto: false, color: 0xff67e4,
+    frame: 'revolver', energy: true, kick: .211, pierce: 3, effect: 'Przebija trzy cele i wybucha w promieniu 3,5 m' },
+  { id: 'seraph', name: 'Serafin', type: 'Pistolet słoneczny', damage: 86, interval: .294, mag: 13, reload: 1.22, spread: .0075, pellets: 1, auto: true, color: 0xffc942,
+    frame: 'pistol', energy: true, kick: .139, effect: 'Promień rozszczepia się na trzy pobliskie cele' },
+  { id: 'judgement', name: 'Sąd Ostateczny', type: 'Działo orbitalne', damage: 340, interval: 1.04, mag: 5, reload: 2.16, spread: .0024, pellets: 1, auto: false, color: 0x74f4ff,
+    frame: 'railgun', kick: .249, effect: 'Filary światła rażą do pięciu celów wokół trafienia' },
 ]
 export const arsenalById = new Map(WEAPONS.map(w => [w.id, w]))
 
@@ -83,6 +108,9 @@ export function shotPattern(out, weapon, index, aim = 0, volley = 0, cone) {
   } else if (pattern === 'stack') {
     x = 0
     y = index ? 1 : -1
+  } else if (pattern === 'column') {
+    x = 0
+    y = index - 1
   } else if (pattern === 'claws') {
     x = [-1, -.24, .24, 1][index]
     y = 0

@@ -1,12 +1,13 @@
 import * as THREE from 'three'
 import { WEAPONS, arsenalById } from './arsenal.js'
 import { specialFront, spinDisc } from './specialWeapons.js'
+import { fitBreachKit, divineFront } from './breachWeapons.js'
 import { classArmor } from './classArmor.js'
 import { equippedSkin } from './mastery.js'
 import { applyFinish } from './weaponFinish.js'
 export { WEAPONS, shotPattern } from './arsenal.js'
 
-const TRIM = [0x807b7b, 0x58dd79, 0x519cff, 0xb265ff, 0xffc442]
+const TRIM = [0x807b7b, 0x58dd79, 0x519cff, 0xb265ff, 0xffc442, 0xff547e, 0xfff2ac]
 const DARK = 0x202335, STEEL = 0x414961, EDGE = 0x71819b, BLACK = 0x10121e
 const SILVER = 0xbfcfdb, BRASS = 0xe7a350
 const LEATHER = 0x60391c, HIDE = 0x86512b, SEAM = 0x392215, SKIN = 0xffb188
@@ -355,7 +356,7 @@ function fitVariant(weapon, front, body, bolt, rotor, hot) {
       tube(DARK,0,0,-644,37,37,23,8)
       tube(BRASS,0,0,-662,38,13,24,8)
       return -688
-    default: return front
+    default: return fitBreachKit(weapon,body,bolt,rotor,hot) ?? front
   }
 }
 
@@ -389,10 +390,10 @@ function fitBarrel(part,weapon,front,rank) {
     case 'samum':
       for(const y of [-44,12])bore(0,y,26)
       break
-    case 'wasp': case 'orion':
+    case 'wasp': case 'orion': case 'jackal':
       for(const s of [-1,1])bore(s*25,1,22)
       break
-    case 'shotgun': case 'thunder':
+    case 'shotgun': case 'thunder': case 'dragon':
       for(const s of [-1,1])bore(s*31,3,31)
       break
     case 'razor':
@@ -404,15 +405,22 @@ function fitBarrel(part,weapon,front,rank) {
     case 'prism':
       for(const x of [-43,0,43])bore(x,1,20)
       break
+    case 'trident':
+      for(const y of [-42,0,42])bore(0,y,18)
+      break
+    case 'talon':
+      bore(0,0,14)
+      for(let i=0;i<3;i++)bore(33*Math.sin(i*2*Math.PI/3),33*Math.cos(i*2*Math.PI/3),15)
+      break
     case 'frost':
       for(let i=-2;i<=2;i++)bore(33*i,0,15,front+19*Math.abs(i))
       for(const x of [-50,50])for(const y of [-29,29])bore(x,y,13,-655)
       break
-    case 'minigun': case 'cyclone': {
-      const count=weapon.id==='minigun'?6:3, spread=count===6?51:64
+    case 'minigun': case 'cyclone': case 'reaper': {
+      const count=weapon.id==='minigun'?6:weapon.id==='reaper'?8:3, spread=count===6?51:64
       for(let i=0;i<count;i++){
         const a=i*2*Math.PI/count
-        bore(Math.sin(a)*spread,Math.cos(a)*spread,count===6?24:35)
+        bore(Math.sin(a)*spread,Math.cos(a)*spread,count===6?24:count===8?21:35)
       }
       break
     }
@@ -478,7 +486,7 @@ function buildGun(id, rarity, mods = {}) {
     for (let n = 0; n < 6; n++) box(DARK, 0, 44, -30 - n*29, 47, 12, 18, 3)
   }
 
-  const special=specialFront(weapon,body,bolt,rotor,hot)
+  const special=specialFront(weapon,body,bolt,rotor,hot) ?? divineFront(weapon,body,bolt,rotor,hot)
   if(special) {
     front=special.front
     hold=special.hold
@@ -553,7 +561,7 @@ function buildGun(id, rarity, mods = {}) {
       tube(STEEL, 0, 0, -168, 92, 160)
       tube(DARK, 0, 0, -206, 99, 48)
       tube(accent, 0, 0, -223, 101, 12)
-      if(weapon.id!=='cyclone'){
+      if(weapon.id!=='cyclone'&&weapon.id!=='reaper'){
         for (let i = 0; i < 6; i++) rotor.tube(DARK, 51*Math.sin(i*Math.PI/3), 51*Math.cos(i*Math.PI/3), -403, 25, 350, 16, 8)
         for (const z of [-321, -520]) {
           rotor.tube(STEEL, 0, 0, z, 82, 43)
@@ -600,6 +608,10 @@ function buildGun(id, rarity, mods = {}) {
   if(weapon.id==='anvil')railHeight=84
   if(weapon.id==='shuriken')railHeight=106
   if(weapon.id==='eclipse')railHeight=88
+  if(weapon.id==='trident')railHeight=78
+  if(weapon.id==='aurora'||weapon.id==='dragon')railHeight=83
+  if(weapon.id==='reaper')railHeight=103
+  if(weapon.id==='quasar')railHeight=75
 
   // Visible edges, recessed panels and hardware also read in first person.
   // Keep the slide's cuts, rear plate and extractor on the moving mesh.
@@ -856,7 +868,16 @@ function addArms(rig) {
 function addFlash(rig) {
   const fx = batch(), tint = rig.energy ? rig.accent : 0xff9b35
   const {id}=rig.weapon
-  if(id==='tesla') {
+  if(id==='seraph'||id==='judgement'||id==='quasar') {
+    const gold=id==='quasar'?0xffcffd:0xffe289
+    for(let i=0;i<3;i++)fx.tube(i===1?gold:tint,0,0,-38-i*72,69+i*31,12,56+i*31,12)
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,x=Math.sin(a),y=Math.cos(a)
+      const reach=i%2?155:254
+      fx.segment(i%2?tint:gold,[48*x,48*y,-85],[reach*x,reach*y,-132],18,19,4)
+    }
+    fx.tube(0xfffaf0,0,0,-163,29,312,0,8)
+  } else if(id==='tesla') {
     for(let i=0;i<5;i++){
       const a=i*2*Math.PI/5,x=Math.sin(a),y=Math.cos(a)
       fx.segment(0xe5ffff,[0,0,0],[83*x,83*y,-87],12,14,2)
@@ -984,7 +1005,8 @@ function handleWeapon(rig, reload, shot, recoil) {
   arm.scale.z=armAxis.length()/500
   arm.quaternion.setFromUnitVectors(Z,armAxis.normalize())
   if(lights&&rig.energy) {
-    const recuperate=weapon.id==='vortex'?.72:weapon.id==='tesla'?.28:0
+    const recuperate=weapon.id==='vortex'?.72:weapon.id==='tesla'?.28:
+      weapon.id==='judgement'?.95:weapon.id==='seraph'?.27:weapon.id==='quasar'?.42:0
     const fade=recuperate?.73*(1-smooth(shot,.06,recuperate)):0
     const charge=1-.76*drop+2.6*recoil-fade*(1-drop)
     lights.material.color.setRGB(charge,charge,charge)
@@ -1211,6 +1233,10 @@ export function createViewmodel(scene) {
       if(rig.barrelKit)rig.barrelKit.rotation.z=cylinder.rotation.z
     } else if (weapon.id === 'shuriken') {
       cylinder.rotation.z = spin - (1 - smooth(shot,0,.13)) * Math.PI/8
+    } else if (weapon.id === 'seraph'||weapon.id === 'judgement') {
+      const pulse=1-smooth(shot,.03,weapon.interval*.85)
+      cylinder.rotation.z+=dt*(weapon.id==='seraph'?1:-1)*(.78+13*pulse)
+      cylinder.position.z=43*pulse
     } else if (weapon.id === 'tesla') {
       cylinder.rotation.z+=dt*(2+29*(1-smooth(shot,0,.28)))
     } else if (weapon.id === 'vortex') {

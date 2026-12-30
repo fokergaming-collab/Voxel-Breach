@@ -1,3 +1,4 @@
+import {bonus} from './skills.js'
 export const classes=[
   {id:'titan',name:'Tytan',color:'#55b3ff',skill:'Bastion',cd:24,duration:4,
     effect:'Tarcza pochłania wszystkie obrażenia przez 4 s.',passive:'Stalowy pancerz',bonus:'Otrzymujesz o 10% mniej obrażeń.'},
@@ -22,20 +23,22 @@ export const selectedClass=stats=>{
   return available(c,stats)?c:classes[0]
 }
 export const active=(run,id)=>run.classId===id&&run.ability?.left>0
-export const cooldown=(r,c)=>c.cd*(1-(r.bonuses.charge||0)/100)
+export const cooldown=(r,c)=>c.cd*(1-bonus(r,'charge')/100)
 export const firingDelay=(r,w)=>active(r,'berserker')?w.interval/2:w.interval
 export const inStreak=r=>r.streak>=2&&r.elapsed<r.streakUntil
 export const wounded=r=>r.hp<=r.maxHp*.25
 // The host tracks the team's streak, but only the shooter's cards apply.
 export function adjustedDamage(r,w,team=r){
   const fury=r.classId==='berserker'&&r.hp<r.maxHp*.5?1.2:1
-  const momentum=inStreak(team)?1+(r.bonuses.momentum||0)/100:1
+  const momentum=inStreak(team)?1+bonus(r,'momentum')/100:1
   return fury===1&&momentum===1?w:{...w,damage:Math.round(w.damage*fury*momentum)}
 }
 export function damageTaken(r,amount){
   const armor=r.classId==='titan'?.9:1
-  const guard=wounded(r)?1-(r.bonuses.guard||0)/100:1
-  return Math.max(1,Math.round(amount*armor*(1-r.resistance)*guard))
+  const guard=wounded(r)?1-bonus(r,'guard')/100:1
+  const shell=r.hp===r.maxHp?1-(r.skills?.shell||0)/100:1
+  const aura=r.ability?.left>0?1-(r.skills?.aura||0)/100:1
+  return Math.max(1,Math.round(amount*armor*(1-r.resistance)*guard*shell*aura))
 }
 
 // Only plain simulation data goes in saves and network frames.

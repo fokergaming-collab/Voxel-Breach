@@ -599,7 +599,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
       candidates.push({e,point,distance})
     }
     const bonus=attacker?.classId==='assassin'?(attacker.ability?.left>0?2:1.25):1
-    const fraction=(.5-.003*Math.max(0,stage-50))*bonus
+    const fraction=(.5-.003*Math.max(0,stage-50))*bonus*(1+(attacker?.skills?.blade||0)/100)
     return candidates.sort((a,b)=>a.distance-b.distance).slice(0,3)
       .map(({e,point,headshot})=>{
         const critical=!!headshot||Math.random()<(attacker?.crit??0)
@@ -611,6 +611,14 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
   function injure(enemy,origin,point,damage,headshot,attacker) {
     impact(point,tmp.copy(origin).sub(point).normalize(),headshot)
     const before=enemy.hp
+    const s=attacker?.skills
+    if(s){
+      const distance=origin.distanceTo(point)
+      const target=enemy.boss?s.boss:enemy.elite?s.elite:0
+      const range=distance>22?s.far:distance<6?s.close:0
+      const opening=before===enemy.maxHp?s.opener:before<=enemy.maxHp*.2?s.execute:0
+      damage*=1+((target||0)+(range||0)+(opening||0))/100
+    }
     enemy.hp = Math.max(0,enemy.hp-damage)
     enemy.flash = .115
     const killed = enemy.hp<=0

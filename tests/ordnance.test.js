@@ -124,3 +124,59 @@ test('frost chills, a refresh does not stack burns, and plasma splashes only nei
   fire('plasma')
   assert.deepEqual(hits.map(h=>h.enemy.id),[a.id,b.id])
 })
+
+test('celestial attacks hit distinct visible targets and send their secondary rays back to the shooter',t=>{
+  const {a,b,c,fire,g,hits,sounds}=range(t)
+  const events=[]
+  g.coop={trace(...event){events.push(event)}}
+  g.walls.push(new Box3(new V(3,0,-2),new V(4,5,2)))
+  fire('seraph',{...g,id:2})
+  assert.deepEqual(hits.map(h=>h.enemy.id),[a.id,b.id])
+  assert.equal(c.hp,c.maxHp)
+  assert.deepEqual(events.map(([id])=>id),[2,-1,-2])
+  assert.ok(events[0][2].equals(events[2][1]))
+  hits.length=events.length=g.walls.length=0
+  for(const [i,e] of g.enemies.list.filter(e=>![a,b,c].includes(e)).entries())
+    e.position.set(-2-i,0,-1)
+  fire('judgement')
+  assert.equal(hits.length,6)
+  assert.equal(new Set(hits.map(h=>h.enemy.id)).size,6)
+  assert.deepEqual(sounds,['seraph','judgement'])
+  for(const [id,p,q] of events.slice(2)){
+    assert.equal(id,-2)
+    assert.ok(p.y>q.y&&p.x===q.x&&p.z===q.z)
+  }
+})
+
+test('ice spreads within line of sight and fire remembers its source after loading',t=>{
+  const {a,b,c,g,fire,ord,advance,hits}=range(t)
+  fire('aurora')
+  assert.ok(a.chill>1&&b.chill>1&&!c.chill)
+  fire('dragon')
+  fire('dragon')
+  const next=createOrdnance(g)
+  next.restore(JSON.parse(JSON.stringify(ord.snapshot())))
+  assert.equal(next.snapshot().burns[0][4],'dragon')
+  hits.length=0
+  advance(62,next)
+  assert.equal(hits.length,3)
+})
+
+test('critical power affects every pierced enemy, phantom keeps full damage, quasar skips direct hits in splash',t=>{
+  const {a,b,c,g,fire,hits}=range(t)
+  b.position.set(0,0,-2)
+  c.position.set(2,0,-2)
+  g.run.crit=1
+  g.run.skills={critPower:40}
+  fire('phantom')
+  assert.deepEqual(hits.map(h=>h.enemy.id),[a.id,b.id])
+  assert.ok(hits.every(h=>h.headshot))
+  const boosted=hits.map(h=>h.damage)
+  g.run.crit=0
+  hits.length=0
+  fire('phantom')
+  hits.forEach((h,i)=>assert.ok(Math.abs(boosted[i]-h.damage*2.4)<1e-5))
+  hits.length=0
+  fire('quasar')
+  assert.deepEqual(hits.map(h=>h.enemy.id),[a.id,b.id,c.id])
+})

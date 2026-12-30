@@ -5,6 +5,8 @@ import './session.css'
 import './saves.css'
 import './classes.css'
 import './revenge.css'
+import {skillPage,mountSkills} from './skillTree.js'
+import {skillProfile,skillValues,earnedPoints} from './skills.js'
 import {loseRevenge,diamonds,ownedClasses,purchaseClass} from './revenge.js'
 import {classMenu} from './classMenu.js'
 import {CLASS_PRICE,classes,selectedClass,available,classFor,setClass} from './classes.js'
@@ -18,19 +20,20 @@ import {openAdmin} from './admin.js'
 import {radar,paintKey} from './radar.js'
 import {MouseLook,movement} from './motion.js'
 import {migrateSound,defaults,configPage,paintSight} from './settings.js'
-import {lootPage,startReel} from './reward.js'
+import {lootPage,startReel,startDropEffects} from './reward.js'
+import {equippedSkin} from './mastery.js'
 import {Game} from './game.js'
 import {WEAPONS} from './weapons.js'
-import {deal,equipDrop,weaponStats} from './progression.js'
+import {freshRun,deal,equipDrop,weaponStats,applySkills,weaponRarity} from './progression.js'
 import {previewer} from './objects.js'
 import {sfx,unlockSound,mix,stopScore,playScore,menuMusic,musicSpectrum} from './audio.js'
-import { $,initUI,tools,btn,panel,controlsPage,scorePage,armoryPage,cardsPage,pausePage,endPage,coopPage,lobbyPage } from './ui.js'
+import { $,initUI,tools,btn,panel,controlsPage,scorePage,catalogWeapons,armoryPage,cardsPage,pausePage,endPage,coopPage,lobbyPage } from './ui.js'
 
 function read(key,defaults){
   try{return {...defaults,...JSON.parse(localStorage.getItem('vb1.'+key))}}catch{return defaults}
 }
 function persist(key,obj){
-  try{localStorage.setItem('vb1.'+key,JSON.stringify(obj))}catch{}
+  try{localStorage.setItem('vb1.'+key,JSON.stringify(obj));return true}catch{return false}
 }
 const stats=read('stats',{runs:0,best:0,lvl:0,bosses:0,kills:0,streak:0,unlocked:['pistol']})
 const prefs=migrateSound(read('settings',defaults))
@@ -43,7 +46,11 @@ const trigger=()=>{
 }
 stats.classes=ownedClasses(stats)
 stats.newClasses=Array.isArray(stats.newClasses)?stats.newClasses.filter(id=>stats.classes.includes(id)):[]
-function save(){persist('stats',stats)}
+function save(){return persist('stats',stats)}
+function saveProgress(previous){
+  const gained=earnedPoints(stats)-previous
+  if(save()&&gained>0)notice('+'+gained+' pkt umiejętności')
+}
 function showBalance(){
   const amount=diamonds()
   $('wallet').querySelector('b').textContent=amount.toLocaleString('pl-PL')
@@ -68,13 +75,8 @@ const reset=()=>{
 let game,state='home',returnPage='home',index=0,cards,locked=false,timer,frame=0
 let slot=0,room,admin,lastSave=0,running=false
 let cardPress=null, cardsReadyAt=0
-const auditionTimers=[]
-function stopAudition(){
-  for(const id of auditionTimers)clearTimeout(id)
-  auditionTimers.length=0
-}
 const preview=previewer()
-let roll,stopPreview,chosen,confirmPurchase
+let roll,stopPreview,chosen,confirmPurchase,previewGun
 initUI(prefs.musicMuted)
 const bars=document.querySelectorAll('#theme .meter i')
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -87,7 +89,7 @@ function updateMusic(){
   button.title=(paused?'Włącz':'Wstrzymaj')+' muzykę menu „Sygnał z Bazaru”'
   button.setAttribute('aria-label',button.title)
   const active=slot&&returnPage==='home'&&!document.hidden&&!paused&&!prefs.musicMuted&&!prefs.muted&&prefs.volume
-  menuMusic(active?prefs.menuVolume/100*(state==='arsenal' ? .2 : 1):0)
+  menuMusic(active?prefs.menuVolume/100:0)
 }
 function updateMeter(t){
   if(t-meterTime<50||reducedMotion.matches)return
@@ -110,7 +112,6 @@ function show(next,html=''){
   stopPreview=null
   admin?.dispose()
   admin=null
-  stopAudition()
   preview.stop()
   roll?.cancel()
   roll=null
@@ -121,6 +122,9 @@ function show(next,html=''){
   if(next==='home'){
     const r=readSlot(slot)?.run
     showBalance()
+    const points=skillProfile(stats).points
+    $('skillPoints').textContent=points
+    $('skillPoints').hidden=!points
     const c=selectedClass(stats)
     const button=document.querySelector('#front [data-action=classes]')
     button.style.setProperty('--tone',c.color)
@@ -262,21 +266,36 @@ function level(){
   cardPress=null
   cardsReadyAt=performance.now()+240
 }
-function loot(){
+function adminPanel(selected){
+  previewGun=selected
+  show('admin','<div id="admin"></div>')
+  admin=openAdmin(game,{back:pause,resume,selected,showcase,teleport(stage){
+    game.run.sandbox=true
+    game.run.stage=stage
+    game.load()
+    resume()
+  }})
+}
+function showcase(weapon){
+  if(!['admin','showcase'].includes(state)||!running||room)return
+  previewGun=weapon
+  const {id}=weapon
+  spin({id,rarity:weaponRarity(id),skin:equippedSkin(id)},{...freshRun(),stage:20,showcase:true,mods:game.run.mods},true)
+}
+function loot(){spin(game.drop,game.run,false)}
+function spin(item,run,demo){
   // Size the WebGL buffer before the spin, while the GPU is idle. Measuring
   // in the actual panel accounts for the mobile layout and weapon note.
-  const item=game.drop
-  show('reel',lootPage(weaponStats(game.run,item),item,game.gun))
+  const html=lootPage(weaponStats(run,item),item,demo?null:game.gun,demo)
+  show(demo?'previewReel':'reel',html)
   preview.warm($('preview'))
   const screen=$('screen')
-  screen.innerHTML='<section class="reel" aria-label="Losowanie broni"></section>'
-  roll=startReel(screen.firstElementChild,item,game.run,reveal)
-}
-function reveal(){
-  const item=game.drop
-  sfx('reward',item.rarity)
-  show('loot',lootPage(weaponStats(game.run,item),item,game.gun))
-  preview.show($('preview'),item,game.run.mods)
+  screen.innerHTML=`<section class="reel" aria-label="${demo?'Podgląd losowania':'Losowanie broni'}"></section>`
+  roll=startReel(screen.firstElementChild,item,run,()=>{
+    show(demo?'showcase':'loot',html)
+    preview.show($('preview'),item,run.mods)
+    stopPreview=startDropEffects($('preview'))
+  })
 }
 function start(packet){
   try{
@@ -286,18 +305,20 @@ function start(packet){
         save()
       },
       teamProgress(team){
+        const previous=earnedPoints(stats)
         stats.bosses+=Math.max(0,team.bosses-game.run.bosses)
         stats.kills+=Math.max(0,team.kills-game.run.kills)
         stats.lvl=Math.max(stats.lvl,team.level)
-        save()
+        saveProgress(previous)
       },
       kill(e){
         if(game.run.sandbox)return
+        const previous=earnedPoints(stats)
         stats.kills++
         if(!game.coop)stats.streak=Math.max(stats.streak,game.run.streak)
         if(e.boss)stats.bosses++
         stats.lvl=Math.max(stats.lvl,game.run.level)
-        save()
+        saveProgress(previous)
       },
       stage(){
         game.coop?.begin()
@@ -320,11 +341,12 @@ function start(packet){
     if(packet)game.coop.load(packet)
     else if(saved){
       setClass(saved.run,classId)
+      applySkills(saved.run,skillValues(stats))
       restoreGame(game,saved,stats.unlocked)
       if(Boolean(game.run.teamStreak)!==Boolean(game.coop))game.run.streak=game.run.streakUntil=0
       game.coop?.begin(true)
     }else{
-      game.start(stats.unlocked,classId)
+      game.start(stats.unlocked,classId,skillValues(stats))
       stats.runs++
       stats.lvl=Math.max(1,stats.lvl)
       save()
@@ -339,14 +361,31 @@ function start(packet){
   }
 }
 const fittings={scope:0,barrel:0,grip:0,mag:0}
+let weaponFilter='',weaponSort='rarity'
+function stepCatalog(dir){
+  const list=catalogWeapons(weaponFilter,weaponSort)
+  const i=(list.indexOf(WEAPONS[index])+dir+list.length)%list.length
+  armory(WEAPONS.indexOf(list[i]))
+}
 function armory(i){
   index=(i+WEAPONS.length)%WEAPONS.length
-  show('arsenal',armoryPage(index,stats,fittings))
+  show('arsenal',armoryPage(index,stats,fittings,weaponFilter,weaponSort))
+  $('weaponSort').onchange=e=>{
+    weaponSort=e.target.value
+    armory(WEAPONS.indexOf(catalogWeapons(weaponFilter,weaponSort)[0]))
+    $('weaponSort').focus()
+  }
+  $('weaponFilter').onchange=e=>{
+    weaponFilter=e.target.value
+    const list=catalogWeapons(weaponFilter,weaponSort)
+    armory(list.includes(WEAPONS[index])?index:WEAPONS.indexOf(list[0]))
+    $('weaponFilter').focus()
+  }
   mountMastery(WEAPONS[index].id,previewWeapon)
   previewWeapon()
 }
 function previewWeapon(skin=Number(document.querySelector('.gun-bench')?.dataset.finish)||0){
-  try{preview.show($('preview'),{id:WEAPONS[index].id,rarity:0,skin},fittings)}
+  try{preview.show($('preview'),{id:WEAPONS[index].id,rarity:weaponRarity(WEAPONS[index].id),skin},fittings)}
   catch{notice('Podgląd 3D wymaga WebGL 2.')}
 }
 function cycle(dir){
@@ -364,7 +403,7 @@ function browseClasses(c,confirm=false){
 function activate(a){
   unlockSound()
   if(a==='reveal'){
-    if(state==='reel')reveal()
+    roll?.reveal()
     return
   }
   if(a.startsWith('fit-')&&state==='arsenal'){
@@ -372,18 +411,8 @@ function activate(a){
     if(!Object.hasOwn(fittings,key))return
     fittings[key]=(fittings[key]+1)%4
     document.querySelector('[data-action="'+a+'"] b').textContent=fittings[key]
-    sfx(fittings[key]?'insert':'reload',WEAPONS[index].id)
+    sfx('click')
     previewWeapon()
-    return
-  }
-  if(a.startsWith('listen-')&&state==='arsenal'){
-    stopAudition()
-    const w=WEAPONS[index], name=a.slice(7)
-    sfx(name,w.id)
-    if(name==='reload'){
-      auditionTimers.push(setTimeout(()=>sfx('insert',w.id),w.reload*720),
-        setTimeout(()=>sfx('ready',w.id),w.reload*1000))
-    }
     return
   }
   if(a!=='play')sfx('click')
@@ -439,6 +468,10 @@ function activate(a){
   if(a.startsWith('view')){armory(Number(a.slice(4)));return}
   switch(a){
     case 'wallet':browseClasses(classes.find(c=>!available(c,stats))??selectedClass(stats));break
+    case 'skills':
+      show('skills',skillPage())
+      mountSkills(stats,save,notice)
+      break
     case 'classes':browseClasses(stats.newClasses?.length?classFor(stats.newClasses[0]):selectedClass(stats));break
     case 'play':start();break
     case 'slots':show('slots',slotsPage(slot));break
@@ -468,9 +501,11 @@ function activate(a){
       paintSight(prefs)
       show('settings',configPage(prefs,scope))
       break
-    case 'arsenal':armory(0);break
-    case 'next':armory(index+1);break
-    case 'prev':armory(index-1);break
+    case 'showcase':if(state==='showcase')showcase(previewGun);break
+    case 'catalog':if(state==='showcase')adminPanel(previewGun);break
+    case 'arsenal':weaponFilter='';weaponSort='rarity';armory(WEAPONS.indexOf(catalogWeapons()[0]));break
+    case 'next':stepCatalog(1);break
+    case 'prev':stepCatalog(-1);break
     case 'back':back();break
     case 'save':checkpoint(true);break
     case 'leave':
@@ -608,20 +643,19 @@ document.addEventListener('wheel',e=>{
 document.addEventListener('keyup',e=>input.keys.delete(e.code))
 document.addEventListener('keydown',e=>{
   const code=e.code
+  if(roll&&code==='Space'){
+    e.preventDefault()
+    if(!e.repeat)activate('reveal')
+    return
+  }
   if(e.repeat)return
-  if(state==='reel'&&code==='Space'){e.preventDefault();activate('reveal');return}
   if(code==='F7'){
     e.preventDefault()
+    if(state==='previewReel'||state==='showcase'){adminPanel(previewGun);return}
     if(state==='admin'){pause();return}
     if(!running||room||!['playing','pause'].includes(state))return
     checkpoint()
-    show('admin','<div id="admin"></div>')
-    admin=openAdmin(game,{back:pause,resume,teleport(stage){
-      game.run.sandbox=true
-      game.run.stage=stage
-      game.load()
-      resume()
-    }})
+    adminPanel()
     return
   }
   if(state==='slots'&&/^[1-3]$/.test(e.key)){activate('slot'+e.key);return}
@@ -645,15 +679,16 @@ document.addEventListener('keydown',e=>{
     return
   }
   if(code==='Escape'){
-    if(state==='pause')resume()
-    else if(['classes','settings','stats','arsenal','controls','leave','admin','slots','reset','coop','lobby','connecting'].includes(state))back()
+    if(state==='showcase'||state==='previewReel')adminPanel(previewGun)
+    else if(state==='pause')resume()
+    else if(['skills','classes','settings','stats','arsenal','controls','leave','admin','slots','reset','coop','lobby','connecting'].includes(state))back()
   }else if(state==='pause'&&code==='KeyP')resume()
   else if(state==='home'&&code==='Enter'&&document.activeElement===document.body)activate('play')
   else if(state==='classes'&&code.startsWith('Arrow')){
     e.preventDefault()
     browseClasses(classes[(classes.indexOf(chosen)+(['ArrowLeft','ArrowUp'].includes(code)?-1:1)+classes.length)%classes.length])
   }
-  else if(state==='arsenal'&&code.startsWith('Arrow'))activate(code==='ArrowLeft'?'prev':'next')
+  else if(state==='arsenal'&&code.startsWith('Arrow')&&!(e.target instanceof HTMLSelectElement))activate(code==='ArrowLeft'?'prev':'next')
   else if(state==='cards'&&/^[1-3]$/.test(e.key)&&performance.now()>=cardsReadyAt)activate('card'+(Number(e.key)-1))
   else if(state==='loot'&&code==='KeyE')activate('take')
   else if(state==='loot'&&code==='KeyQ')activate('skip')
@@ -713,8 +748,8 @@ function loop(t){
     // Local menus release the controls while the host keeps simulating.
     game.update(dt,input,true)
   }
-  if(state==='reel')roll.update()
-  if(state==='arsenal'||state==='loot')preview.draw(t*.001)
+  roll?.update()
+  if(state==='arsenal'||state==='loot'||state==='showcase')preview.draw(t*.001)
   else if(state==='admin')admin?.draw(t*.001)
   if(running&&(state==='playing'||room?.host)&&t-lastSave>10000)checkpoint()
 }

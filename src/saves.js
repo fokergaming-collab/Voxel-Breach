@@ -28,7 +28,7 @@ export function snapshotGame(g){
 }
 
 function validWeapon(w){
-  return WEAPONS.some(g=>g.id===w?.id)&&Number.isInteger(w.rarity)&&w.rarity>=0&&w.rarity<=4&&
+  return WEAPONS.some(g=>g.id===w?.id)&&Number.isInteger(w.rarity)&&w.rarity>=0&&w.rarity<=6&&
     (w.mk===undefined||Number.isSafeInteger(w.mk)&&w.mk>=0)
 }
 const vector=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite)

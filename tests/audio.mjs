@@ -23,7 +23,7 @@ try{
         async decodeAudioData(bytes){
           const sprite=new DataView(bytes).getUint32(0)===0x52494646 // RIFF
           const buffer=await super.decodeAudioData(bytes)
-          if(sprite&&++sprites===5)setTimeout(loaded,0)
+          if(sprite&&++sprites===6)setTimeout(loaded,0)
           return buffer
         }
         createBufferSource(){
@@ -54,11 +54,15 @@ try{
       const baseCount=sources.length
       const {WEAPONS}=await import('/src/arsenal.js')
       let launch
+      const {forgeSounds}=await import('/src/forgeSounds.js')
+      const {vaultSounds}=await import('/src/vaultSounds.js')
+      const forge={}
       for(const w of WEAPONS){
         audio.sfx('aim',w.id)
         if(w.frame)for(const action of ['fire','reload','insert','ready']){
           const source=audio.sfx(action,w.id)
           if(action==='fire'&&w.id==='mortar')launch=source
+          if(action==='fire'&&forgeSounds['fire:'+w.id])forge['fire:'+w.id]=source.buffer
         }
       }
       const custom=sources.slice(baseCount)
@@ -68,17 +72,33 @@ try{
       }
       const impact=audio.sfx('impact','mortar',8)
       for(const gun of ['saw','vortex'])audio.sfx('impact',gun,8)
+      forge['impact:judgement']=audio.sfx('impact','judgement',8).buffer
+      const first=audio.sfx('skill',1),max=audio.sfx('skill',10)
+      forge.skill=first.buffer
       for(const name of ['bossImpact','bossCharge','kill','reel','tick','reelCharge','lockIn'])audio.sfx(name)
-      for(let i=0;i<5;i++)audio.sfx('reward',i)
+      for(let i=0;i<7;i++)audio.sfx('reward',i)
       const buffers=sources.map(s=>s.buffer)
-      const reel=buffers.slice(-9).map(b=>Math.round(b.duration*1000))
+      const reel=buffers.slice(-11).map(b=>Math.round(b.duration*1000))
+      const tickTimes=[10,28,47,63,90,1821,5261,7831]
+      const spin=elapsed=>{
+        const idx=sources.length
+        const stop=audio.reelAudio(8400,tickTimes,elapsed)
+        const lengths=sources.slice(idx).map(s=>Math.round(s.buffer.duration*1000))
+        stop()
+        return lengths
+      }
+      const full=spin(0),resume=spin(3600)
       const boots=['walk','walk','sprint','sprint'].map((gait,i)=>{
         Object.defineProperty(context,'currentTime',{configurable:true,value:.34*(i+1)})
         return audio.sfx('step',gait).buffer
       })
       const output=await context.startRendering()
       return {
-        reel,
+        reel,full,resume,
+        measured:['reel','tick','reelCharge','lockIn',...Array.from({length:7},(_,i)=>'prize:'+i)].map(key=>vaultSounds[key]),
+        forge:Object.entries(forge).every(([key,buffer])=>offline||Math.round(buffer.duration*1000)===forgeSounds[key]),
+        forgeCount:new Set(Object.values(forge)).size,
+        upgrade:first.buffer===max.buffer&&first.playbackRate.value<max.playbackRate.value,
         boots:boots.map(b=>Math.round(b.duration*1000)),
         feet:new Set(boots).size,
         sizes:buffers.slice(0,baseCount).map(b=>Math.round(b.duration*1000)),
@@ -97,16 +117,20 @@ try{
     assert.ok(result.valid)
     assert.deepEqual(result.boots,Array(4).fill(offline?174:240))
     assert.equal(result.feet,offline?1:4)
-    assert.equal(result.total,192)
+    assert.equal(result.total,257)
+    assert.equal(result.forgeCount,14)
+    assert.ok(result.forge)
+    assert.ok(result.upgrade)
     if(!offline){
-      assert.deepEqual(result.reel.slice(0,4),[2000,60,2400,760])
-      assert.deepEqual(result.reel.slice(-3),[1200,1400,1600])
+      assert.deepEqual(result.reel,result.measured)
+      assert.deepEqual(result.full,[2200,5300,3200,76,83,76,83,76,83,76,83])
+      assert.deepEqual(result.resume,[5300,3200,76,83])
     }
-    assert.equal(result.count,134)
-    assert.equal(result.mechanisms,50)
+    assert.equal(result.count,194)
+    assert.equal(result.mechanisms,110)
     assert.deepEqual(result.mortar,offline?[352,683]:[500,1400])
     if(!offline){
-      assert.equal(result.unique,134)
+      assert.equal(result.unique,194)
       assert.equal(result.samples,27368)
     }
     assert.equal(result.sizes.length,23)

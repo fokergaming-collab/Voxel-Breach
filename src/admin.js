@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {WEAPONS,createViewmodel,SLASH_DURATION} from './weapons.js'
-import {equipDrop,weaponStats,rarities,colors,loot} from './progression.js'
+import {equipDrop,weaponStats,rarities,colors,loot,weaponRarity} from './progression.js'
 import {CHAPTER_SIZE,chapterIndex,isEliteLevel,isBossLevel,startsChapter} from './campaign.js'
 import {palettes} from './arena.js'
 import {createTeammate,TEAM_COLORS} from './teammate.js'
@@ -10,7 +10,7 @@ import {icon} from './ui.js'
 import {sfx} from './audio.js'
 import './admin.css'
 
-const tabs=[['guns','Rifle','Broń'],['warp','Scan','Teleport'],['clips','Play','Animacje']]
+const tabs=[['guns','Rifle','Broń'],['warp','Scan','Teleport'],['clips','Play','Animacje'],['preview','PackageOpen','Podgląd']]
 const clips=[
   ['idle','Target','Postawa'],['walk','Footprints','Chód'],['run','ChevronsRight','Sprint'],
   ['jump','ChevronsUp','Skok'],['crouch','ShieldPlus','Kucanie'],['slide','MoveRight','Wślizg'],
@@ -159,12 +159,26 @@ function studio(mods,classId){
   return {canvas,select,draw,dispose}
 }
 
-export function openAdmin(game,{back,resume,teleport}){
+export function openAdmin(game,{back,resume,teleport,showcase,selected:previous}){
   const {run}=game
   const root=document.getElementById('admin')
   const preview=studio(run.mods,run.classId)
-  let tab='guns',weapon=WEAPONS.find(g=>g.id===game.item.id),rank=game.item.rarity,stage=run.stage
+  let tab=previous?'preview':'guns',weapon=previous??WEAPONS.find(g=>g.id===game.item.id)
+  let rank=previous?weaponRarity(weapon.id):game.item.rarity,stage=run.stage
   let clip='fire',pov=false,color=0,paused=false,speed=1,pending
+  const timers=[]
+  function stopAudition(){
+    for(const id of timers)clearTimeout(id)
+    timers.length=0
+  }
+  function audition(sound){
+    const {id,reload}=weapon
+    sfx(sound,id)
+    if(sound==='reload'){
+      timers.push(setTimeout(()=>sfx('insert',id),reload*720),
+        setTimeout(()=>sfx('ready',id),reload*1000))
+    }
+  }
   root.innerHTML=`<section class="panel" aria-labelledby="admin-title">
     <header><h2 id="admin-title">Panel administratora</h2>
       <button class="square" data-admin="back" aria-label="Wróć">${icon('X')}</button></header>
@@ -182,19 +196,22 @@ export function openAdmin(game,{back,resume,teleport}){
   function renderTab(){
     for(const button of root.querySelectorAll('.configTabs button'))
       button.setAttribute('aria-pressed',String(button.dataset.admin===tab))
-    options.className='admin-options '+tab
-    if(tab==='guns')options.innerHTML=WEAPONS.map((g,i)=>
+    const guns=tab==='guns'||tab==='preview'
+    options.className='admin-options '+(guns?'guns':tab)
+    if(guns)options.innerHTML=WEAPONS.map((g,i)=>
       `<button data-gun="${i}" style="--accent:#${g.color.toString(16).padStart(6,'0')}">
         ${weaponIcon(g.id)}<span>${g.name}</span></button>`).join('')
     else if(tab==='warp')options.innerHTML=palettes.map((p,i)=>
       `<button data-chapter="${i}" style="--accent:${p.mapColors.accent}"><b>${two(i+1)}</b><span>${p.name}</span></button>`).join('')
     else options.innerHTML=clips.map(([key,img,label])=>control(key,label,img)).join('')
     renderDetail()
+    const active=options.querySelector('[aria-pressed=true]')
+    options.scrollTop=active.offsetTop-options.firstElementChild.offsetTop-(options.clientHeight-active.offsetHeight)/2
   }
   function renderDetail(){
     const chapter=chapterIndex(stage)
     for(const [i,button] of [...options.children].entries()){
-      const on=tab==='guns'?weapon===WEAPONS[i]:tab==='warp'?chapter===i:clip===clips[i][0]
+      const on=tab==='warp'?chapter===i:tab==='clips'?clip===clips[i][0]:weapon===WEAPONS[i]
       button.setAttribute('aria-pressed',String(on))
     }
     if(tab==='warp'){
@@ -213,7 +230,7 @@ export function openAdmin(game,{back,resume,teleport}){
       return
     }
     const owned=run.inventory.find(item=>item.id===weapon.id)
-    const selected=Math.max(rank,owned?.rarity??0)
+    const selected=tab==='preview'?weaponRarity(weapon.id):Math.max(rank,owned?.rarity??0)
     const stats=weaponStats(run,{...owned,id:weapon.id,rarity:selected})
     const first=tab==='clips'&&pov
     detail.innerHTML=`<div class="admin-scene ${first?'first':''}">
@@ -222,15 +239,22 @@ export function openAdmin(game,{back,resume,teleport}){
       <div class="admin-name"><h3>${weapon.name}</h3><span>${weapon.type}</span></div>`
     if(tab==='guns')detail.insertAdjacentHTML('beforeend',`
       <label class="admin-rarity">Rzadkość<select style="color:${colors[selected]}">
-        ${rarities.map((title,i)=>`<option value="${i}" ${i===selected?'selected':''} ${i<owned?.rarity?'disabled':''}>${title}</option>`).join('')}</select>
+        ${rarities.map((title,i)=>`<option value="${i}" ${i===selected?'selected':''} ${i<owned?.rarity?'disabled':''}>${i+1} ★ · ${title}</option>`).join('')}</select>
         <b>${icon('Target')} ${stats.damage}${stats.pellets>1?' × '+stats.pellets:''}</b></label>
       <div class="admin-grant">${control('give','Wyposaż','Rifle','btn primary')}${control('all','Dodaj wszystkie','Plus','btn')}</div>`)
+    else if(tab==='preview')detail.insertAdjacentHTML('beforeend',`
+      <div class="audition" role="group" aria-label="Odsłuch dźwięków broni">
+        ${[['fire','Strzał'],['reload','Przeładuj'],['aim','Celuj']].map(([key,title])=>control('listen-'+key,title,'Volume2')).join('')}
+      </div>
+      <button class="btn admin-chest" data-admin="showcase">${icon('PackageOpen')} Podgląd losowania
+        <b style="color:${colors[selected]}">${selected+1} ★</b>
+      </button>`)
     else detail.insertAdjacentHTML('beforeend',`
       <div class="admin-views">${control('player','Postać','Footprints')}${control('hands','Widok gracza','Focus')}</div>
       <div class="admin-rate">${control('pause',paused?'Odtwórz':'Pauza',paused?'Play':'Pause')}
         ${[.25,.5,1].map(value=>`<button data-speed="${value}" aria-pressed="${value===speed}">${String(value).replace('.',',')}×</button>`).join('')}</div>`)
     find('.admin-scene').prepend(preview.canvas)
-    preview.select(weapon,selected,tab==='guns'?'idle':clip,first,color)
+    preview.select(weapon,selected,tab==='clips'?clip:'idle',first,color)
     if(tab==='clips')for(const button of root.querySelectorAll('.admin-views button'))
       button.setAttribute('aria-pressed',String((button.dataset.admin==='hands')===pov))
   }
@@ -255,6 +279,9 @@ export function openAdmin(game,{back,resume,teleport}){
     const button=e.target.closest('button')
     if(!button)return
     const {admin,gun,chapter,stage:level,speed:rate,color:tint}=button.dataset
+    stopAudition()
+    if(tab==='preview'&&admin?.startsWith('listen-'))return audition(admin.slice(7))
+    if(tab==='preview'&&admin==='showcase')return showcase(weapon)
     sfx('click')
     if(admin==='back')return back()
     if(admin==='confirm'){dialog.close();return apply(pending)}
@@ -270,7 +297,7 @@ export function openAdmin(game,{back,resume,teleport}){
       return dialog.showModal()
     }
     if(tabs.some(([id])=>id===admin)){tab=admin;return renderTab()}
-    if(gun!==undefined)weapon=WEAPONS[gun]
+    if(gun!==undefined){weapon=WEAPONS[gun];rank=weaponRarity(weapon.id)}
     if(chapter!==undefined)stage=Number(chapter)*CHAPTER_SIZE+1
     if(level!==undefined)stage=Number(level)
     if(tint!==undefined)color=Number(tint)
@@ -289,6 +316,7 @@ export function openAdmin(game,{back,resume,teleport}){
   return {
     draw(t){if(tab!=='warp')preview.draw(t,paused&&tab==='clips'?0:speed)},
     dispose(){
+      stopAudition()
       root.onclick=root.onchange=dialog.onkeydown=null
       dialog.close()
       preview.dispose()

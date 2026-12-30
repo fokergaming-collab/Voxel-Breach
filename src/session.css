@@ -1,4 +1,22 @@
 #front{gap:min(4.5vh,3.8vw)}
+#skillPoints{background:#ffb836;color:#241b10;font-weight:400;border-radius:6px;padding:.1em .33em;box-shadow:inset 0 -2px #cf721b}
+#front .btn[data-action=skills]{gap:5%}
+@media(min-height:551px) and (orientation:landscape){
+  #menu #front{gap:2.6vh;top:47%}
+  #menu #front .btn:not(.primary){height:min(6.65vh,4.7vw)}
+  #menu #front nav{gap:1.04vh}
+}
+@media(max-height:550px) and (orientation:landscape){
+  #menu #front{width:min(42vw,60vh);top:45%;gap:1.8vh}
+  #menu #front nav{gap:1vh}
+  #menu #front .btn:not(.primary){height:7vh}
+  #menu #front .btn{font-size:3.85vh}
+}
+@media(max-width:760px) and (orientation:portrait){
+  #menu #front{gap:1.6vh;bottom:10%}
+  #menu #front nav{gap:1.1vh}
+  #menu #front .btn:not(.primary){height:6vh}
+}
 #front nav{gap:clamp(7px,1.3vh,16px)}
 #front .btn[data-action=coop]{background:linear-gradient(170deg,#206277,#184359);color:#89fff9}
 #front .btn[data-action=coop] svg{color:#7dfff8}
@@ -8,11 +26,6 @@ footer button[data-action=slots]{margin-left:clamp(12px,3vw,60px);margin-right:a
 #team{top:calc(var(--gap) + 4.9em);left:var(--gap);display:flex;flex-direction:column;gap:.22em;font-size:1.04em}
 #team b{color:#78ffef;font-weight:400}
 #team i{color:#fff;font-style:normal}
-#pauseHint{display:none}
-@media(pointer:fine) and (min-width:880px) and (min-height:490px){
-  #pauseHint{display:flex;align-items:center;gap:.45em;right:calc(var(--gap) + var(--radar) + 10px);top:calc(var(--gap) + 5px);color:#eaf1ff;padding:.24em .65em .24em .26em;background:#10182bd6;border-radius:9px;box-shadow:0 2px #0e1625b8,inset 0 1px #ffffff38;font-size:.95em}
-  #pauseHint kbd{font:400 1.06em var(--face);background:var(--shell);padding:.04em .4em;border-color:#a4bee08a}
-}
 #teamNotice:not(:empty){top:38%;left:50%;transform:translate(-50%,-50%);background:#101a2cea;border:2px solid #6be2f0;padding:12px 25px;color:#90fff9;border-radius:12px;text-align:center;font-size:1.45em}
 .roomPanel{width:min(465px,95vw);padding:clamp(20px,4vw,36px)}
 .roomPanel h2{margin-bottom:18px}

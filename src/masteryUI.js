@@ -35,10 +35,10 @@ export function mountMastery(id,preview){
   const panel=document.querySelector('.armory')
   const bench=document.createElement('article')
   bench.className='gun-bench'
-  bench.append(...panel.querySelectorAll('.spin,small,h3,.weapon-note,.fittings,.numbers,.audition'))
+  bench.append(...panel.querySelectorAll('.spin,small,h3,.weapon-note,.fittings,.numbers'))
   const area=document.createElement('aside')
   area.className='mastery'
-  panel.querySelector('.catalog').before(bench,area)
+  panel.querySelector('.catalog-tools').before(bench,area)
   const {level,earned,needed,skin}=mastery(id)
   const max=level===30
   area.innerHTML=`

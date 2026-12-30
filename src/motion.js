@@ -82,13 +82,13 @@ export function movePlayer(g,dt,input,sound){
   const crouching=(down('KeyX')||input.crouch)&&m.grounded&&!m.slide
   g.sprinting=!!(walking&&!crouching&&!m.slide&&!input.aim&&!input.fire&&!input.tap&&
     (down('ShiftLeft')||down('ShiftRight')||Math.hypot(input.x,input.z)>.92))
-  const speed=(g.sprinting?8.8*r.sprint:input.aim?3.5:5.9)*r.speed*(r.classId==='ghost'?1.12:1)*(crouching ? .44 : 1)
+  const speed=(g.sprinting?8.8*r.sprint:input.aim?3.5*(1+(r.skills?.strafe||0)/100):5.9)*r.speed*(r.classId==='ghost'?1.12:1)*(crouching ? .44*(1+(r.skills?.crouch||0)/100) : 1)
   // Small substeps prevent tunnelling past corners and low cover.
   const steps=Math.max(1,Math.ceil(dt*100)), step=dt/steps
   const oldX=p.x,oldZ=p.z
   for(let i=0;i<steps;i++){
     if(m.slide>0){
-      const v=(6.2+11.8*m.slide/SLIDE_DURATION)*r.speed
+      const v=(6.2+11.8*m.slide/SLIDE_DURATION)*r.speed*(1+(r.skills?.glide||0)/100)
       translate(g,m.dx*v*step,m.dz*v*step)
       m.slide=Math.max(0,m.slide-step)
     }else translate(g,dx*speed*step,dz*speed*step)

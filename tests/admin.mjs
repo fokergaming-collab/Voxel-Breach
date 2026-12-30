@@ -23,7 +23,8 @@ try{
     screen.hidden=false
     screen.innerHTML='<div id="admin"></div>'
     const menu=openAdmin(game,{
-      back(){menu.dispose()},resume(){game.resumed=true},teleport(stage){run.stage=stage}
+      back(){menu.dispose()},resume(){game.resumed=true},teleport(stage){run.stage=stage},
+      showcase(weapon){game.preview=weapon.id}
     })
     let t=0
     window.step=(frames=1)=>{for(let i=0;i<frames;i++)menu.draw(t+=.05)}
@@ -46,8 +47,14 @@ try{
       .filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.textContent.trim()))
     assert.deepEqual(overflow,[],String(width)+' px')
   }
-  for(const tab of ['guns','warp','clips']){
+  for(const tab of ['guns','preview','warp','clips']){
     await click('[data-admin="'+tab+'"]')
+    if(tab==='preview'){
+      await click('[data-gun="45"]')
+      for(const cue of ['aim','fire','reload'])await click('[data-admin="listen-'+cue+'"]')
+      await click('[data-admin="showcase"]')
+      assert.equal(await page.evaluate(()=>game.preview),'judgement')
+    }else assert.equal(await page.locator('.audition,[data-admin=showcase]').count(),0)
     for(const [w,h] of [[1280,800],[390,844],[852,393],[680,540],[320,720]])
       await checkLayout(w,h,tab)
     await page.setViewportSize({width:1280,height:800})
@@ -75,9 +82,9 @@ try{
   await click('[data-admin="give"]')
   await click('[data-admin="confirm"]')
   assert.deepEqual(await page.evaluate(()=>[game.run.sandbox,game.active,game.item.id,game.item.rarity,game.transition.elapsed,game.resumed]),
-    [true,1,'vortex',4,1.55,true])
+    [true,1,'judgement',4,1.55,true])
   await click('[data-admin="all"]')
-  assert.equal(await page.evaluate(()=>new Set(game.run.inventory.map(item=>item.id)).size),34)
+  assert.equal(await page.evaluate(()=>new Set(game.run.inventory.map(item=>item.id)).size),46)
   await click('[data-admin="warp"]')
   await click('[data-chapter="9"]')
   await click('[data-stage="100"]')

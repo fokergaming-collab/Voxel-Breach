@@ -82,7 +82,7 @@ export function previewer(){
     const reward=target.closest('.drop-panel')
     rim.color.set(reward?colors[item.rarity]:0x9abbee)
     reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-    reveal=reward&&!reduced
+    reveal=reward&&!reduced?item.rarity+1:0
     startTime=performance.now()*.001
     target.replaceWith(canvas)
     canvas.id='preview'
@@ -103,8 +103,9 @@ export function previewer(){
       camera.position.z=Math.max(2.02,4.35/camera.aspect,heightFit)
     }
     const age=Math.max(0,t-startTime)
-    const spin=reveal?Math.max(0,1-age/.9)**3:0
-    const turn=reveal ? .28*Math.sin(age*.94)+spin*3.65 : .34*Math.sin(t*.75)
+    const spin=reveal?Math.max(0,1-age/(.63+reveal*.057))**2.5:0
+    const turn=reveal ? .32*Math.sin(age*.94)+spin*(reveal>=5?6.55:3.65) : .34*Math.sin(t*.75)
+    gun.position.y=reveal ? Math.sin(age*1.95)*.032 : 0
     gun.rotation.set(.16+spin*.32,Math.PI*.5+(reduced ? .18 : turn),-.09-spin*.25,'ZXY')
     renderer.render(scene,camera)
   }

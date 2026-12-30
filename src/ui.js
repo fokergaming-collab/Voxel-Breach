@@ -1,17 +1,19 @@
 import {gem,revengeStats,revengeEnd} from './revenge.js'
 import {classFor} from './classes.js'
 import {logo} from './logo.js'
-import {Users,Save,Copy,Clock3,Radio} from 'lucide'
+import {Network,Users,Save,Copy,Clock3,Radio} from 'lucide'
 import {TEAM_COLORS} from './teammate.js'
 import {WEAPONS} from './weapons.js'
-import {colors,rarities} from './progression.js'
+import {colors,rarities,weaponRarity,rarityIndex,rarityRank} from './rarity.js'
+import {mastery} from './mastery.js'
+import {weaponFamily,families} from './skills.js'
 import {perkIcon} from './perkArt.js'
 import {chapterIndex,enemyHealthScale} from './campaign.js'
 import {heart,star,skull,flag,rounds,weaponIcon} from './sprites.js'
 import {Volume2,VolumeX,Maximize,Minimize,Keyboard,Settings,ChartNoAxesColumn,ChevronsRight,ChevronLeft,ChevronRight,Mouse,Heart,Pause,Plus,X,PackageOpen,Target,Skull,ArrowLeft,ShieldPlus,Flame,Crosshair,Footprints,Droplet,Focus,Cross,BatteryCharging,Scan,Zap,RotateCw,ChevronsUp,Trophy,MoveRight,DoorOpen} from 'lucide'
 
 const icons={Volume2,VolumeX,Maximize,Minimize,Keyboard,Settings,ChartNoAxesColumn,ChevronsRight,ChevronLeft,ChevronRight,Mouse,Heart,Pause,Plus,X,PackageOpen,Target,Skull,ArrowLeft,ShieldPlus,Flame,Crosshair,Footprints,Droplet,Focus,Cross,BatteryCharging,Scan,Zap,RotateCw,ChevronsUp,Trophy,MoveRight,DoorOpen}
-Object.assign(icons,{Users,Save,Copy,Clock3,Radio})
+Object.assign(icons,{Network,Users,Save,Copy,Clock3,Radio})
 icons.Play=[['path',{d:'M5 3V21L21 12Z',fill:'currentColor'}]]
 icons.Knife=[['path',{d:'M3 19 9 13M6 11l7 7M10 12l5-6 7-4-2 7-7 6M2 19l3 3 6-6',fill:'currentColor'}]]
 icons.Rifle=[['path',{d:'M1 7h5l2 1h2V6h6v2h5v1h3v2h-7l2 4-3 1-2-5h-3l-1 5H7l1-5H6l-4 3H1Z',fill:'currentColor','stroke-width':.8,transform:'rotate(-28,12,12)'}]]
@@ -36,6 +38,7 @@ export function initUI(muted){
     ${btn('play','Graj solo','Play','primary')}
     ${btn('coop','Kooperacja','Users')}
     ${btn('classes','Klasy','ShieldPlus')}
+    <button class="btn" data-action="skills">${icon('Network')}<span>Umiejętności</span><b id="skillPoints"></b></button>
     ${btn('arsenal','Arsenał','Rifle')}
     ${btn('stats','Statystyki','ChartNoAxesColumn')}
     ${btn('settings','Ustawienia','Settings')}
@@ -48,13 +51,12 @@ export function initUI(muted){
     </button>
     <div id="tools"></div>
   </div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.7.0</small></footer>`
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.8.0</small></footer>`
   tools(muted)
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`
     <div id="shade"></div><div id="powerLight" hidden></div><div id="power" class="ability"></div><div id="danger"></div><div id="damageDir"></div>
     <div id="team" class="outlined"></div><div id="teamNotice"></div>
-    <div id="pauseHint"><kbd>Esc</kbd> Pauza</div>
     <div id="radar"><canvas width="352" height="384" id="map" aria-label="Minimapa areny"></canvas>${mapKey()}</div>
     <div id="stageBox" class="outlined">
       <div id="stageLine">${flag}<span class="stage-label">Poziom</span><span id="stage"></span></div>
@@ -90,25 +92,46 @@ export function panel(title,content,subtitle='',cls='',close=true){
 export function controlsPage(){
   const controls=[['W A S D','Ruch'],['Shift','Sprint'],['Spacja','Skok / pomiń animację'],['C','Wślizg'],['X','Kucanie (przytrzymaj)'],['LPM','Strzał'],['PPM','Celowanie'],['V','Cios nożem'],['F','Umiejętność klasy'],['R','Przeładowanie'],['1–0 / Rolka','Zmiana broni'],['Q','Poprzednia broń'],['E','Skrzynia / portal'],['Q','Zostaw broń w skrzyni'],['Esc / P','Pauza']]
   return panel('Sterowanie',`<div class="keys">${controls.map(([key,desc])=>'<div><span>'+desc+'</span><kbd>'+key+'</kbd></div>').join('')}</div>
-    <p>Drzewa i budynki na minimapie to stałe elementy terenu. Zielony plus oznacza apteczkę. Podejdź do niej, żeby odzyskać do 5 PZ. Liczba pod mapą pokazuje, ile apteczek zostało.</p>
+    <p>Drzewa i budynki na minimapie to stałe elementy terenu. Zielony plus oznacza apteczkę. Podejdź do niej, żeby odzyskać zdrowie. Liczba pod mapą pokazuje, ile apteczek zostało.</p>
     <p>Na arenie 5 miniboss zostawia skrzynię z bronią automatyczną. Kolejne skrzynie czekają po każdym bossie. Pokonaj wszystkich wrogów, wybierz karty za awanse (1–3) i otwórz skrzynię przed przejściem przez portal.</p>
     <p>Kucnij, celuj i strzelaj krótkimi seriami. Do 50. areny nóż zabija dwoma cięciami lub jednym trafieniem krytycznym. Potem słabnie.</p>
+    <p>W menu Umiejętności wydaj punkty na stałe premie dla wszystkich zapisów. Zaczynasz z 3 pkt. Co 12 eliminacji zdobywasz 1 pkt, a za każdego bossa kolejne 2 pkt. Rozwijaj obie odnogi, aby odblokować finał.</p>
+    <p>„1 na …” to stały indeks rzadkości broni. Szanse w danej skrzyni zależą od dostępnych modeli, odkryć i umiejętności z gałęzi Fortuna.</p>
     <p>Efekty dźwiękowe skrzyni powstały z użyciem ElevenLabs (elevenlabs.io).</p>
     <p class="mobileInfo">Na ekranie dotykowym poruszaj się lewym kciukiem. Przeciągaj po prawej stronie, aby celować. Przytrzymaj celownik, aby strzelać. Dotknij strzałek w dół, żeby kucnąć lub wstać.</p>`)
 }
 export function scorePage(stats){
   return panel('Statystyki',`<div class="records">${[['Trophy','Najwyższy poziom gry',stats.best],['ChevronsUp','Najwyższy poziom postaci',stats.lvl],['Skull','Eliminacje',stats.kills],['Flame','Najdłuższa seria solo',stats.streak||0],['Target','Pokonani bossowie',stats.bosses],['Play','Rozgrywki',stats.runs],['Rifle','Odkryte bronie',stats.unlocked.length+' / '+WEAPONS.length]].map(([i,k,v])=>'<div>'+icon(i)+k+'<b>'+v+'</b></div>').join('')}</div>${revengeStats()}<p>Wyniki zapisane w tej przeglądarce.</p>`)
 }
-export function armoryPage(index,stats,mods={}){
-  const w=WEAPONS[index]
+const polishNames=new Intl.Collator('pl',{numeric:true})
+export function catalogWeapons(filter,order='rarity'){
+  const list=WEAPONS.filter(w=>!filter||weaponFamily(w)===filter||String(weaponRarity(w.id))===filter)
+  const byRarity=(a,b)=>rarityRank(a.id)-rarityRank(b.id)
+  if(order==='name')return list.sort((a,b)=>polishNames.compare(a.name,b.name))
+  if(order==='mastery'){
+    const xp=new Map(list.map(g=>[g,mastery(g.id).xp]))
+    return list.sort((a,b)=>xp.get(b)-xp.get(a)||byRarity(a,b))
+  }
+  return list.sort(byRarity)
+}
+export function armoryPage(index,stats,mods={},filter='',order='rarity'){
+  const w=WEAPONS[index],tier=weaponRarity(w.id)
+  const options=(entries,selected=filter)=>entries.map(([key,name])=>`<option value="${key}" ${key===selected?'selected':''}>${name}</option>`).join('')
+  const list=catalogWeapons(filter,order)
   return panel('Arsenał',`<div class="spin">${square('prev','ChevronLeft','Poprzednia broń')}<canvas id="preview"></canvas>${square('next','ChevronRight','Następna broń')}</div>
+    <small class="armory-grade" style="color:${colors[tier]}"><span>${'★'.repeat(tier+1)}</span> ${rarities[tier]} <em>Rzadkość ${rarityIndex(w.id)}</em></small>
     <small>${w.type} &nbsp; / &nbsp; ${stats.unlocked.includes(w.id)?'Odkryto':'Do odkrycia'}</small><h3>${w.name}</h3>
     <div class="weapon-note">${w.effect||(w.auto?'Ogień ciągły':'Ogień pojedynczy')}</div>
     <div class="fittings" role="group" aria-label="Podgląd dodatków od 0 do 3">${[['scope','Celownik'],['barrel','Lufa'],['grip','Chwyt'],['mag','Magazynek']].map(([key,title])=>
       `<button data-action="fit-${key}" title="Podgląd wyglądu dodatku (0–3)">${title} <b>${mods[key]||0}</b></button>`).join('')}</div>
     <div class="numbers" aria-label="Statystyki podstawowe"><div>Obrażenia<b>${w.damage}${w.pellets>1?' × '+w.pellets:''}</b></div><div>Strzały / s<b>${(1/w.interval).toFixed(1)}</b></div><div>Magazynek<b>${w.mag}</b></div></div>
-    <div class="audition">${[['fire','Strzał'],['reload','Przeładuj'],['aim','Celuj']].map(([key,title])=>`<button data-action="listen-${key}">${icon('Volume2')}${title}</button>`).join('')}</div>
-    <div class="catalog">${WEAPONS.map((g,i)=>`<button aria-label="${g.name}" title="${g.name}" aria-pressed="${i===index}" style="--paint:#${g.color.toString(16).padStart(6,'0')}" data-action="view${i}">${weaponIcon(g.id)}</button>`).join('')}</div>`,'','wide centered armory')
+    <div class="catalog-tools"><label>Sortuj <select id="weaponSort" aria-label="Sortowanie broni">
+      ${options([['rarity','Rzadkość'],['name','Nazwa'],['mastery','Mistrzostwo']],order)}</select></label>
+      <label>Filtruj <select id="weaponFilter" aria-label="Rodzaj lub rzadkość broni"><option value="">Wszystkie bronie</option>
+      <optgroup label="Rodzaj">${options(Object.entries(families))}</optgroup>
+      <optgroup label="Rzadkość">${options(Object.entries(rarities.map((title,i)=>i+1+' ★ · '+title)))}</optgroup></select></label>
+      <span>${families[weaponFamily(w)]} · ${list.indexOf(w)+1} / ${list.length}</span></div>
+    <div class="catalog">${list.map(g=>`<button aria-label="${g.name}" title="${g.name} · ${rarities[weaponRarity(g.id)]} · ${weaponRarity(g.id)+1} ★" aria-pressed="${g===w}" style="--grade:${colors[weaponRarity(g.id)]};--paint:#${g.color.toString(16).padStart(6,'0')}" data-action="view${WEAPONS.indexOf(g)}">${weaponIcon(g.id)}</button>`).join('')}</div>`,'','wide centered armory')
 }
 export function cardsPage(r,cards){
   const progress=r.pending>1?`<span>Pozostało ${r.pending}</span>`:''
@@ -157,7 +180,7 @@ export function coopPage(slot,run){
     ${run?.sandbox?btn('slots','Wybierz zapis','Save'):btn('create','Utwórz pokój','Plus','primary')}
     <div class="divider">lub dołącz kodem</div>
     <div class="joinRow"><input id="roomCode" maxlength="9" placeholder="KOD GRY" aria-label="Kod pokoju" autocomplete="off" spellcheck="false">${btn('join','Dołącz','Users')}</div>
-    <p>Zdobywacie XP razem. Każdy wybiera swoje ulepszenia i otwiera tę samą skrzynię po własną broń. Gospodarz otwiera portal i zapisuje grę.</p>
+    <p>Zdobywacie XP razem. Każdy wybiera swoje ulepszenia i otwiera tę samą skrzynię po własną broń. Drużyna korzysta z drzewka umiejętności gospodarza. Gospodarz otwiera portal i zapisuje grę.</p>
     <p>Graj z zaufanymi osobami. WebRTC może ujawnić im Twój adres IP. W razie potrzeby dane gry prześle serwer Vercel.</p>`,
     '2–4 graczy · online','roomPanel')
 }

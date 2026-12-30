@@ -1,5 +1,7 @@
 import {arsenalById} from './arsenal.js'
 import {scorePlan} from './score.js'
+import {forgeSounds} from './forgeSounds.js'
+import {vaultSounds} from './vaultSounds.js'
 
 /* Each cue is a single mono buffer, even for rapid fire. */
 let ctx, main, bus, scoreGain, volume=.6, muted=false, scoreVolume=1
@@ -152,9 +154,9 @@ export function unlockSound(){
     // ElevenLabs SFX v2, trimmed heel strikes from q7lAD0a5d9TZf8C6KT2K
     // (walk) and DGRaulHZV2Zt6vyIv6FR (run), alternating feet in each gait.
     loadSprite('boots',{walkL:240,walkR:240,runL:240,runR:240})
-    // ElevenLabs SFX v2 layered with the local mechanism and bass transients.
-    loadSprite('reel',{reel:2000,tick:60,reelCharge:2400,lockIn:760,
-      'reward:2':1200,'reward:3':1400,'reward:4':1600})
+    // Keep prize keys separate so a late forge download can't replace them.
+    loadSprite('vault',vaultSounds)
+    loadSprite('forge',forgeSounds)
     loadChest()
     scoreBuffer(0)
   }
@@ -225,13 +227,25 @@ const weapons={
   mortar:   [.67, 1.42, .73, 0],
   saw:      [1.04, 1.28, .53, 0],
   vortex:   [.64, 1.72, .62, 1],
+  rook:     [1.32, .55, .52, 0],
+  jackal:   [1.07, .85, .62, 0],
+  talon:    [1.43, .76, .56, 0],
+  spark:    [1.13, 1.1, .61, 0],
+  phantom:  [1.51, .92, .49, 1],
+  trident:  [.88, 1.36, .69, 1],
+  dragon:   [.66, 1.8, .74, 0],
+  aurora:   [1.25, .65, .49, 1],
+  reaper:   [.85, .37, .44, 0],
+  quasar:   [.61, 1.42, .69, 1],
+  seraph:   [1.11, 1.15, .65, 1],
+  judgement:[.52, 2.45, .78, 1],
 }
 const levels={
   hover:.09, click:.26, reload:.3, ready:.34, hit:.49, crit:.55,
   kill:.47, bossKill:.69, hurt:.46, death:.67, level:.46, step:.13,
   melee:.29, enemyShot:.21, bossCharge:.46, bossShot:.52, bossImpact:.72, open:.54, warp:.32, heal:.42,
   masonry:.22,ricochet:.19,
-  jump:.25, land:.29, slide:.28, chestDrop:.51, reel:.36, tick:.23, reelCharge:.31, lockIn:.58, reward:.51,
+  jump:.25, land:.29, slide:.28, chestDrop:.51, reel:.36, tick:.23, reelDrive:.14, reelCharge:.31, lockIn:.58, reward:.51,
   insert:.42, knife:.39, knifeHit:.55, stage:.32, flyby:.15, aim:.18, summon:.28, reveal:.49
 }
 
@@ -269,7 +283,13 @@ function bake(name,gun){
       tone(9,115,.24,1340,681,3)
       break
     case 'impact':
-      if(gun==='mortar'){
+      if(gun==='judgement'){
+        level=.57
+        tone(0,193,.47,1730,69)
+        tone(31,540,.83,172,40)
+        noise(32,545,1.3,36,1490)
+        noise(47,682,.35,730,4240,153)
+      }else if(gun==='mortar'){
         level=.81
         noise(0,104,.83,450,6400)
         noise(3,680,1.44,42,970)
@@ -312,6 +332,14 @@ function bake(name,gun){
     case 'click':
       latch(0,.82)
       tone(13,79,.32,590,345)
+      break
+    case 'skill':
+      level=.42
+      latch(0,1.37)
+      tone(0,268,.46,318,90)
+      tone(18,96,.19,429,1210,34)
+      glint(80,1.1)
+      tone(84,487,.2,1563,1568,8)
       break
     case 'fire':{
       const [p,d,peak,energy]=weapons[gun]||weapons.pistol
@@ -537,6 +565,9 @@ function bake(name,gun){
       tone(55,525,.18,145,220,224)
       latch(458,.79)
       latch(532,.98)
+      tone(457,220,.61,184,59)
+      noise(461,78,.82,1200,6500)
+      tone(548,236,.32,130,67)
       tone(480,493,.23,157,642,307)
       noise(510,646,.47,614,3280,316)
       noise(790,225,.85,190,1260,7)
@@ -555,7 +586,14 @@ function bake(name,gun){
       tone(0,533,.33,82,492,94)
       tone(132,618,.37,218,49,7)
       break
+    case 'reelDrive':
+      noise(0,5190,.27,130,1900,3010)
+      tone(30,5200,.04,69,117,3020)
+      noise(2400,2900,.16,1150,4800,1680)
+      break
+    case 'tickAlt':
     case 'tick':
+      level=levels.tick
       noise(0,24,.87,990,6800)
       tone(1,43,.32,920,505)
       tone(3,60,.23,2010,1750)
@@ -576,7 +614,7 @@ function bake(name,gun){
       tone(78,203,.22,1670,1430)
       break
     case 'reward':{
-      const rarity=Math.max(0,Math.min(4,gun||0))
+      const rarity=Math.max(0,Math.min(6,gun||0))
       const p=.79+rarity*.076
       noise(0,488,.52,108,1430,8)
       tone(0,558,.36,165,48)
@@ -585,7 +623,18 @@ function bake(name,gun){
       tone(14,290+rarity*76,.22,604*p,626*p,5)
       if(rarity>=2)tone(17,386,.1,1534*p,1555*p,8)
       if(rarity>=3)noise(32,453,.28,1348,4240,33)
-      if(rarity===4)tone(65,506,.13,1205,1275,29)
+      if(rarity>=4)tone(65,506,.13,1205,1275,29)
+      if(rarity>=5){
+        const divine=rarity===6
+        for(const at of [450,1150]){
+          tone(at,870,.65,160,40)
+          noise(at,620,.87,100,1480)
+        }
+        noise(65,660,.78,410,4600,238)
+        tone(302,1030,.52,119,38)
+        for(let i=0;i<rarity;i++)glint(305+i*59,(divine?.92:.67)+i*.12)
+        tone(307,divine?1950:1240,.19,divine?783:524,divine?796:519,36)
+      }
       break
     }
     case 'warp':
@@ -641,6 +690,28 @@ function bake(name,gun){
     const [p,,,energy]=weapons[gun]
     if(name==='fire'){
       switch(gun){
+        case 'jackal':
+          noise(44,94,1.3,170,4480)
+          tone(44,148,.59,227,71)
+          break
+        case 'talon':
+          for(let i=0;i<4;i++)tone(7*i,129,.21,3180-i*234,760)
+          break
+        case 'trident':
+          for(let i=1;i<=2;i++)tone(27*i,260,.43,913+331*i,102)
+          break
+        case 'dragon':
+          noise(44,766,1.22,170,3010,123)
+          latch(463,.62)
+          break
+        case 'seraph':
+          glint(57,1.34)
+          tone(80,496,.28,891,1320,34)
+          break
+        case 'judgement':
+          tone(17,886,.89,101,29)
+          noise(53,1150,1.35,47,994,160)
+          break
         case 'samum':
           noise(19,170,1.3,96,4240)
           tone(19,163,.58,205,49)
@@ -719,28 +790,45 @@ function bake(name,gun){
 
 const cooldown={tick:.035,bossImpact:.09,hover:.055,enemyShot:.048,melee:.045,kill:.038,step:.12,masonry:.085,ricochet:.15}
 // Anchor the suction peak to the stop, independent of where the pointer
-// crosses the final card. Resume both layers in phase after a tab switch.
+// crosses the final card. Reconstruct the same transients after a tab switch.
 export function reelAudio(duration,ticks,elapsed=0){
-  if(!ctx||muted||!volume||elapsed>=duration)return
+  if(!ctx||muted||!volume||elapsed>=duration||!ticks.length)return
+  for(const name of ['reel','reelDrive','reelCharge','tick','tickAlt']){
+    if(!bank.has(name))bank.set(name,bake(name))
+  }
   const gain=ctx.createGain(),now=ctx.currentTime
   gain.connect(bus)
   const sources=[]
-  function schedule(name,at,rate=1){
-    if(!bank.has(name))bank.set(name,bake(name))
+  function schedule(name,at,rate=1,level=1){
     const buffer=bank.get(name)
-    const delay=((at??duration-buffer.duration*1000)-elapsed)/1000
-    if(delay<=-buffer.duration)return
+    const delay=(at-elapsed)/1000
+    if(delay*rate<=-buffer.duration)return
     const source=ctx.createBufferSource()
     source.buffer=buffer
     source.playbackRate.value=rate
-    source.connect(gain)
-    source.start(now+Math.max(0,delay),Math.max(0,-delay))
+    if(level===1)source.connect(gain)
+    else{
+      const trim=ctx.createGain()
+      trim.gain.value=level
+      source.connect(trim).connect(gain)
+    }
+    source.start(now+Math.max(0,delay),Math.max(0,-delay*rate))
     sources.push(source)
   }
   schedule('reel',0)
-  schedule('reelCharge')
+  schedule('reelDrive',Math.max(0,duration-7800),1,duration<6000?.52:1)
+  schedule('reelCharge',duration-bank.get('reelCharge').duration*1000)
+  // Alternate a light tooth with a heavier one. Ease them together as the
+  // wheel slows, so there's no sudden tempo change when accents disappear.
   ticks.forEach((time,i)=>{
-    if(time>=elapsed)schedule('tick',time,.78+.62*(i+1)/ticks.length)
+    const alternate=i%2===1
+    const gap=i?time-ticks[i-1]:2*time
+    const weight=Math.min(1,Math.max(0,(gap-17)/35))
+    const ratio=time/duration
+    const rate=(alternate?1.03:.98)*(.91+.42*ratio)
+    const accent=alternate?.19+.81*weight:.77+.23*weight
+    const level=accent*(.36+.44*ratio+.28*(i>=ticks.length-5))
+    schedule(alternate?'tickAlt':'tick',time,rate,level)
   })
   return ()=>{
     const t=ctx.currentTime
@@ -762,6 +850,7 @@ export function sfx(name,gun,distance=0){
   const custom=procedural||specific in mechanics&&bank.has(specific)
   let key=custom?specific:name==='fire'?'fire:'+sample:
     ['reward','summon','reveal','aim'].includes(name)?specific:name
+  if(name==='reward'&&bank.has('prize:'+gun))key='prize:'+gun
   const handling=name==='reload'||name==='insert'||name==='ready'
   if(handling&&gun&&!custom){
     const energy=weapons[sample]?.[3]
@@ -781,8 +870,9 @@ export function sfx(name,gun,distance=0){
   last.set(name,now)
   const source=ctx.createBufferSource()
   source.buffer=buffer
-  const variance=name==='open'||name==='stage'||name==='flyby'?0:name==='tick'?.08:name==='step'?.045:name==='fire'?.055:.027
-  const pitch=custom?1:handling||name==='aim'?(weapons[sample]?.[0]??1)*(model?.pitch??1):name==='fire'?(model?.pitch??1):1
+  const variance=['open','stage','flyby','lockIn','reward'].includes(name)?0:name==='tick'?.08:name==='step'?.045:name==='fire'?.055:.027
+  const pitch=name==='skill'?.92+.045*Math.min(10,Math.max(1,Number(gun)||1)):
+    custom?1:handling||name==='aim'?(weapons[sample]?.[0]??1)*(model?.pitch??1):name==='fire'?(model?.pitch??1):1
   source.playbackRate.value=pitch*(1+(Math.random()*2-1)*variance)
   const impact=name==='masonry'||name==='ricochet'||name==='impact'||name==='sentryImpact'
   if((name==='fire'||name==='sentry')&&distance>0){

@@ -1,8 +1,31 @@
-# Voxel Breach 2.7.0
+# Voxel Breach 2.8.0
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
 Voxel Breach to strzelanka roguelike z widokiem z pierwszej osoby. Graj solo lub zaproś do trzech znajomych. Przejdź przez 100 proceduralnie generowanych aren, pokonaj 10 bossów i wejdź do ostatniego portalu. Gra wymaga przeglądarki z WebGL 2.
+
+## Nowości w wersji 2.8.0
+
+- 60 stałych umiejętności i sześć gałęzi rozwoju.
+- 12 nowych modeli broni. Arsenał zawiera teraz 46 modeli w ośmiu rodzinach, od 1★ do 7★ Divine.
+- Dłuższa animacja skrzyni z szybkim startem, narastającym dźwiękiem i osobnym finałem dla każdej rzadkości. Najrzadszym broniom towarzyszą dodatkowe fale uderzeniowe, pioruny i skrzydła.
+- Mniejsza szansa na wysokie rzadkości. Pierwszy boss korzysta z tej samej puli co pozostali.
+- Panel administratora w grze solo zawiera podgląd losowania i odsłuch broni. Esc nadal otwiera pauzę.
+
+## Umiejętności
+
+Wybierz zapis i otwórz **Umiejętności**. Pierwsze 3 punkty dostajesz od razu. Za każde 12 eliminacji zdobywasz 1 pkt, za każdego bossa dodatkowe 2 pkt. Gra uwzględnia wcześniejsze wyniki zapisane w przeglądarce. Trening nie daje punktów.
+
+Każda z sześciu gałęzi ma 10 umiejętności. Wybierz ikonę, sprawdź efekt kolejnego poziomu i cenę, a potem kliknij **Odblokuj** lub **Ulepsz**. Pierwsza ranga otwiera następne węzły. Finał za 4 pkt wymaga dotarcia do końca obu odnóg. Zakupy są stałe i działają po rozpoczęciu lub wznowieniu dowolnego zapisu. W kooperacji drużyna korzysta z drzewka gospodarza, a każdy gracz osobno dobiera karty za awanse.
+
+| Gałąź | Przykładowe premie | Finał |
+| --- | --- | --- |
+| Siła ognia | Obrażenia, szybkostrzelność, nóż | Pogromca zwiększa obrażenia przeciw bossom |
+| Precyzja | Szansa na krytyk, siła krytyka, celność | Egzekucja wzmacnia trafienia w osłabione cele |
+| Mobilność | Bieg, skok, wślizg, celowanie | Przeciążenie skraca odnowę mocy klasy |
+| Fortuna | Szczęście, doświadczenie, apteczki, karty | Boski los zwiększa wagę broni 6★ i 7★ |
+| Przetrwanie | Zdrowie, pancerz, leczenie po walce | Drugie życie chroni raz na rozgrywkę przed śmiercią |
+| Uzbrojenie | Specjalizacja w ośmiu rodzinach broni | Relikt wzmacnia broń od 5★ |
 
 ## Nowości w wersji 2.7.0
 
@@ -48,7 +71,7 @@ Po porażce w **Statystykach** zobaczysz imię oprawcy i miejsce rewanżu. W now
 
 ## Mistrzostwo broni
 
-Każdy z 34 modeli ma własne 30 poziomów. Za eliminację z tej broni dostajesz 10 XP, za elitę 30 XP, a za bossa 100 XP. Pierwszy awans kosztuje 30 XP, każdy kolejny o 10 więcej. Za każde z czterech wyzwań w **Arsenale** dostaniesz jednorazowo 250 XP. Postępy mistrzostwa są indywidualne również w drużynie.
+Każdy z 46 modeli ma własne 30 poziomów. Za eliminację z tej broni dostajesz 10 XP, za elitę 30 XP, a za bossa 100 XP. Pierwszy awans kosztuje 30 XP, każdy kolejny o 10 więcej. Za każde z czterech wyzwań w **Arsenale** dostaniesz jednorazowo 250 XP. Postępy mistrzostwa są indywidualne również w drużynie.
 
 Na poziomach 5, 10, 15, 20, 25 i 30 odblokujesz kolejno skórki **Pustynia, Wojsko, Neon, Złoto, Diament i Otchłań**. W Arsenale wybierz próbkę, obejrzyj ją na modelu i kliknij **Załóż**. Animacja Otchłani respektuje systemowe ograniczenie ruchu. Mistrzostwo, klasy i diamenty pozostają po śmierci i są wspólne dla trzech zapisów w tej przeglądarce. Trening nie przyznaje nagród.
 
@@ -139,11 +162,25 @@ Każdy z dziesięciu etapów ma **11 własnych typów zwykłych wrogów**. Razem
 
 ## Arsenał i skrzynie
 
-W menu **Arsenał** obejrzysz 34 modele broni, również te, których jeszcze nie udało ci się zdobyć. Klikaj ikony lub używaj strzałek w lewo i w prawo. Porównaj obrażenia, szybkostrzelność i pojemność magazynka. Przyciski **Strzał**, **Przeładuj** i **Celuj** pozwalają odsłuchać dźwięki wybranej broni.
+W menu **Arsenał** obejrzysz 46 modeli broni, również te, których jeszcze nie udało ci się zdobyć. Klikaj ikony lub używaj strzałek w lewo i w prawo. Porównaj obrażenia, szybkostrzelność i pojemność magazynka. Domyślnie lista zaczyna się od najpospolitszych modeli. Pozostałe opcje sortują broń według nazwy lub mistrzostwa.
 
 Przyciski **Celownik**, **Lufa**, **Chwyt** i **Magazynek** przełączają podgląd od wersji podstawowej (0) do trzeciego poziomu. W Arsenale widzisz statystyki podstawowe. W kampanii montujesz dodatki przez wybór kart po awansie. Poziomy dodatków obowiązują dla całego ekwipunku i są widoczne też na broni partnerów w kooperacji.
 
-Po pierwszym bossie pierwszeństwo mają nieodkryte modele spośród czterech poniższych broni.
+Listę możesz filtrować według rodzaju lub liczby gwiazdek. Odsłuch dźwięków i podgląd losowania wybranego modelu są dostępne w grze solo po otwarciu **F7 → Podgląd**. Podgląd nie przyznaje nagrody ani nie zmienia ekwipunku.
+
+| Gwiazdki | Rzadkość | Nowe modele |
+| --- | --- | --- |
+| 1 | Zwykła | Gawron |
+| 2 | Niepospolita | Szakal |
+| 3 | Rzadka | Szpon, Błysk |
+| 4 | Epicka | Upiór, Trójząb |
+| 5 | Legendarna | Smok, Zorza |
+| 6 | Mityczna | Żniwiarz, Kwazar |
+| 7 | Divine | Serafin, Sąd Ostateczny |
+
+**Serafin** rozdziela promień słoneczny na maksymalnie trzy dodatkowe cele. **Sąd Ostateczny** wywołuje do pięciu uderzeń orbitalnych. Napis „1 na 50 000 000” na taśmie i przy odbiorze to stały indeks kolekcjonerski. Faktyczne prawdopodobieństwo wynika z wag modeli dostępnych w danej skrzyni. Szczęście mnoży wagę za każdą gwiazdkę powyżej pierwszej. Skarbiec i Boski los dodatkowo wzmacniają najwyższe poziomy. Wynik zostaje ustalony przy oczyszczeniu areny.
+
+Te cztery rodzaje broni specjalnej mogą wypaść z każdej skrzyni bossa.
 
 | Broń | Działanie |
 | --- | --- |
@@ -171,13 +208,13 @@ Przy strzelaniu z biodra broń trzymasz z prawej strony. Przycelowanie ustawia p
 | Pojedynczy pocisk na strzał | Echo, Ryś, Żubr, Żmija, Pulsar |
 | Trzy iskry podpalające cel na sekundę | Żagiew |
 
-**Pierwsza skrzynia na arenie 5** zawiera jeden z 13 modeli z ogniem ciągłym. Drużyna dostaje różne modele. Kolejne skrzynie pojawiają się co 10 aren od poziomu 10 do 100. W jednej rozgrywce zbierzesz maksymalnie 12 modeli razem z początkowym pistoletem.
+**Pierwsza skrzynia na arenie 5** zawiera jeden z 15 modeli z ogniem ciągłym. Drużyna dostaje różne modele. Kolejne skrzynie pojawiają się co 10 aren od poziomu 10 do 100. W jednej rozgrywce zbierzesz maksymalnie 12 modeli razem z początkowym pistoletem.
 
 W grze solo otwórz **F7 → Teleport**, wybierz etap i kliknij **Skrzynia bez walki**, aby przetestować nagrodę po bossie na arenach 10, 20, aż do 100. Wrogowie są już pokonani. Test nie nadpisuje kampanii ani statystyk.
 
-Po otwarciu wieka bronie przesuwają się z prawej do lewej przez 5,4 sekundy. Przez ostatnie 0,6 sekundy widzisz wyróżnioną kartę, a potem model 3D. Wskaźnik może trafić zarówno blisko środka, jak i tuż przy krawędzi karty. Przy systemowym ograniczeniu ruchu taśma pokonuje krótszą drogę bez smug i rozbłysków. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania.
+Po otwarciu wieka taśma przesuwa się przez 8,4 sekundy. Pod wskaźnikiem przechodzi 178–183 kart. Po zatrzymaniu widzisz wyróżnioną kartę przez 0,9 sekundy, a potem model 3D. Wskaźnik może trafić zarówno blisko środka, jak i tuż przy krawędzi karty. Przy systemowym ograniczeniu ruchu taśma pokonuje krótszą drogę bez smug i rozbłysków. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania.
 
-Skrzynia zawiera broń co najmniej rzadką, której nie masz w bieżącym ekwipunku. W pierwszej kolejności wypadają modele, których jeszcze nie udało ci się zebrać w tej przeglądarce. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki w danej przeglądarce.
+Skrzynia oferuje model, którego nie masz w bieżącym ekwipunku. Nieodkryte modele dostają mnożnik wagi ×1,5. Wcześniejsze odkrycia pozostają w puli, o ile nie ma ich w bieżącym ekwipunku. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki w danej przeglądarce.
 
 ## Uruchomienie lokalne
 
@@ -203,6 +240,7 @@ Skrypt balansu porównuje 29 konfiguracji na trzech układach każdej badanej ar
 Testy Playwright wymagają Chrome i działającego serwera deweloperskiego. Domyślnie łączą się z portem 5187. Skrypty zapisują zrzuty w katalogu `test-results`.
 
 ```sh
+node tests/skills.mjs
 node tests/classes.mjs
 node tests/mastery.mjs
 node tests/revenge.mjs
@@ -259,8 +297,9 @@ node tests/guardians.mjs
 - `src/main.js`, `ui.js`, `settings.js`, `radar.js`, `sprites.js`, `hud.js`, `logo.js` i arkusze CSS — sterowanie i interfejs.
 - `src/audio.js` — miks Web Audio i synteza awaryjna. W `public/audio/arsenal.wav` znajduje się 17 efektów broni i noża, a w `public/audio/mechanics.wav` 84 efekty z połączenia próbek Sound i syntezy. Gra może zsyntezować 50 efektów dla dziesięciu modeli. Osobne dźwięki towarzyszą eksplozji granatu, powrotowi tarczy i impulsom grawitacyjnym. Z ElevenLabs pochodzą dźwięk siłownika skrzyni w `public/audio/chest.mp3` oraz cztery kroki do chodu i sprintu w `public/audio/boots.wav`.
 - `public/audio/kometa.wav` — dwa efekty z ElevenLabs dla granatnika. Przy niedostępnym nagraniu gra korzysta z syntezy.
+- `public/audio/forge.wav` zawiera strzały 12 nowych modeli, uderzenie orbitalne, zakup umiejętności i dwa finały losowania. Sześć broni wykorzystuje nagrania strzałów z ElevenLabs, a pozostałe sześć łączy efekty z ElevenLabs z dodatkowymi warstwami wystrzału. Wybrane próbki i ich identyfikatory są w `tools/forge/`. Aby odtworzyć miks lokalnie, uruchom `node tools/forge-audio.mjs` z katalogu projektu. FFmpeg musi być dostępny w PATH lub pod ścieżką wskazaną przez zmienną `FFMPEG`.
 - `src/reel.webp` — miniatury podstawowych modeli na taśmie. Po zmianie modeli lub ich kolejności uruchom `node tests/renderReel.mjs` przy działającym serwerze deweloperskim. Prezentacja po losowaniu pokazuje model 3D ze skórką i dodatkami gracza.
-- `src/reelEffects.js` steruje iskrami przy wskaźniku. W `public/audio/reel.wav` jest siedem efektów zmiksowanych z dwunastu nagrań ElevenLabs Sound Effects v2 i syntezy gry.
+- `src/reelEffects.js` steruje iskrami przy wskaźniku. Efekty po odsłonięciu broni tworzy `src/dropEffects.js`. W `public/audio/vault.wav` jest nowy miks otwierania skrzyń i siedem wariantów dźwięku nagrody. Wykorzystują wcześniejsze nagrania ElevenLabs i syntezę dźwięku. Aby odtworzyć miks, uruchom `node tools/vault-audio.mjs` z FFmpeg dostępnym tak jak dla `forge.wav`.
 - `public/breach.webp` — tło menu wygenerowane w ImageGen.
 
 ## Publikacja

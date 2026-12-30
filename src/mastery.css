@@ -7,7 +7,27 @@
 .armory:has(.mastery) h2{grid-column:1/-1;font-size:clamp(34px,5vh,48px)}
 .armory:has(.mastery) .catalog{grid-area:auto/1/auto/-1;grid-template-columns:repeat(12,minmax(0,1fr));padding-top:0;gap:6px}
 .armory:has(.mastery) .catalog button{height:clamp(34px,5.25vh,53px)}
-.armory:has(.mastery) .audition{margin:0 auto}
+.armory .armory-grade{letter-spacing:.04em;font-size:19px;margin:0 0 3px}
+.armory-grade span{font:700 .77em Arial,sans-serif}
+.armory-grade em{color:#bbcadc;font:600 13px Barlow,sans-serif;text-transform:none;margin-left:6px}
+.catalog-tools{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:8px;color:#c3d6e8;text-align:right}
+.catalog-tools label{display:flex;gap:8px;align-items:center;white-space:nowrap;min-width:0;margin-right:8px}
+.catalog-tools select{min-width:0;border:1px solid #576785;border-radius:7px;background:#0d192c;color:white;font:600 14px Barlow,sans-serif;padding:6px 9px;cursor:pointer}
+.catalog-tools select:hover{border-color:#91aacc}
+.catalog-tools span{margin-left:auto}
+@media(max-width:680px){
+  .catalog-tools{display:grid;grid-template-columns:1fr 1.15fr}
+  .catalog-tools span{display:none}
+  .catalog-tools label{margin:0;gap:4px;flex-direction:column;align-items:stretch;text-align:left;font-size:13px}
+  .catalog-tools select{padding:6px 4px;font-size:13px}
+}
+.armory .catalog button{border-bottom:3px solid var(--grade);background:linear-gradient(transparent,color-mix(in srgb,var(--grade) 12%,transparent))}
+.armory .catalog button[aria-pressed=true]{outline-color:var(--grade)}
+@media(min-width:821px) and (max-height:820px){
+  .panel.armory:has(.mastery){row-gap:8px;padding-block:12px 16px}
+  .armory:has(.mastery) .gun-bench .spin{height:clamp(107px,17vh,148px)}
+  .armory:has(.mastery) .catalog button{height:clamp(32px,5vh,41px)}
+}
 .armory .gun-bench{min-width:0;--hue:#8192ae}
 .gun-bench[data-finish="1"]{--hue:#ffb868}
 .gun-bench[data-finish="2"]{--hue:#87d151}

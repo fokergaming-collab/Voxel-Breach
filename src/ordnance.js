@@ -59,10 +59,10 @@ export function createOrdnance(g){
     if(id==='tesla')return traces.arc(start,end)
     return traces.shot(start,end,id,hit,origin)
   }
-  function blast(id,p){
-    traces.blast(id,p)
+  function blast(id,p,origin=p){
+    traces.blast(id,p,origin)
     g.impactSound(id,p)
-    g.coop?.trace(-1,p,p,id,true)
+    g.coop?.trace(-1,origin,p,id,true)
   }
   function nearby(p,radius,except){
     const targets=[]
@@ -75,7 +75,7 @@ export function createOrdnance(g){
   }
   function area(id,p,damage,run,except){
     blast(id,p)
-    const radius={mortar:5,vortex:6,anvil:4,plasma:2.8}[id]
+    const radius={mortar:5,vortex:6,anvil:4,plasma:2.8,quasar:3.5}[id]
     return nearby(p,radius,except).map(({e,point,d})=>{
       const scale=id==='vortex'?1:1-.75*(d/radius)**2
       return enemies.injure(e,p,point,Math.round(damage*scale),false,run)
@@ -85,7 +85,7 @@ export function createOrdnance(g){
     const {pos,run,id:owner=0}=unit
     const guest=g.coop?.guest
     const lucky=!guest&&Math.random()<run.crit
-    const damage=w.damage*(lucky?2:1)
+    const damage=w.damage*(lucky?2+(run.skills?.critPower||0)/100:1)
     const id=w.id
     // Predict the muzzle puff locally too. The host still owns the projectile and blast.
     if(id==='mortar')traces.launch(muzzle,dir)
@@ -106,19 +106,20 @@ export function createOrdnance(g){
     const start=hits.length
     const bossHealth=id==='pistol'&&g.boss?.boss?g.boss.hp/g.boss.maxHp:undefined
     const seen=new Set()
-    const pierce=id==='railgun'?4:id==='harpoon'?2:1
+    const pierce=w.pierce??1
+    const weak=(run.weakBonus||0)+(id==='spark'?.5:0)
     let hit
     for(let i=0;i<pierce;i++){
-      const h=enemies.shoot(pos,dir,limit,damage*.78**i,run.weakBonus,false,run,seen)
+      const h=enemies.shoot(pos,dir,limit,id==='phantom'?damage:damage*.78**i,weak,false,run,seen)
       if(!h)break
       hit=h
       hits.push({...h,headshot:h.headshot||lucky})
       seen.add(h.enemy)
       if(id==='frost'&&!h.killed)h.enemy.chill=1.6
-      if(id==='ember'&&!h.killed){
+      if((id==='ember'||id==='dragon')&&!h.killed){
         // Multiple pellets refresh one burn, preserving its next tick.
         const old=burns.get(h.enemy)
-        burns.set(h.enemy,{owner,run,damage,timer:old?.timer??.33,left:3})
+        burns.set(h.enemy,{owner,run,id,damage,timer:old?.timer??.33,left:3})
       }
     }
     let end=pos.clone().addScaledVector(dir,hit?.distance??limit)
@@ -133,9 +134,27 @@ export function createOrdnance(g){
         hits.push(enemies.injure(e,end,point,Math.round(damage*.72**i),false,run))
         end=point
       }
-    }else if((id==='plasma'||id==='anvil')&&(hit||limit<125)){
+    }else if((id==='plasma'||id==='anvil'||id==='quasar')&&(hit||limit<125)){
       end.addScaledVector(dir,-.025)
-      hits.push(...area(id,end,damage*(id==='anvil'?.6:.44),run,seen))
+      hits.push(...area(id,end,damage*(id==='anvil'?.6:id==='quasar'?.55:.44),run,seen))
+    }else if(id==='aurora'&&hit){
+      blast(id,end)
+      for(const {e} of nearby(end,3))e.chill=Math.max(e.chill||0,1.3)
+      if(!hit.killed)hit.enemy.chill=Math.max(hit.enemy.chill||0,1.3)
+    }else if((id==='seraph'||id==='judgement')&&hit){
+      // Unlike chain lightning these rays all start at the initial impact.
+      // Tag secondary rays separately so the guest sees them even though
+      // their primary tracer was predicted locally.
+      const orbital=id==='judgement'
+      blast(id,end,pos)
+      for(const {e,point} of nearby(end,orbital?9:7,seen).slice(0,orbital?5:3)){
+        if(orbital){
+          const sky=point.clone()
+          sky.y+=15
+          trace(-2,sky,point,id,true)
+        }else trace(-2,end,point,id,true)
+        hits.push(enemies.injure(e,end,point,Math.round(damage*(orbital?.72:.6)),lucky,run))
+      }
     }
     if(hits.length>start){
       for(let i=start;i<hits.length;i++)chill(hits[i],lucky,run)
@@ -209,7 +228,7 @@ export function createOrdnance(g){
         const point=center(e)
         blast('ember',point)
         const hits=[enemies.injure(e,point.clone().add(up),point,b.damage,false,b.run)]
-        credit(b.owner,'ember',hits)
+        credit(b.owner,b.id,hits)
         g.reportHits(b.owner,hits)
         b.timer+=.33
         if(!--b.left)burns.delete(e)
@@ -248,7 +267,7 @@ export function createOrdnance(g){
       duel:duel?.owner===0?duel:null,
       flights:flights.filter(f=>!f.owner).map(({id,age,damage,seen,v,p,returning,pulses,lucky,returnHits})=>
         ({id,age,damage,v:v.toArray(),p:p.toArray(),seen:[...seen].map(e=>e.id),returning,pulses,lucky,returnHits})),
-      burns:[...burns].filter(([,b])=>!b.owner).map(([e,b])=>[e.id,b.timer,b.damage,b.left]),
+      burns:[...burns].filter(([,b])=>!b.owner).map(([e,b])=>[e.id,b.timer,b.damage,b.left,b.id]),
       chill:enemies.list.filter(e=>e.chill>0).map(e=>[e.id,e.chill]),
     }
   }
@@ -262,9 +281,9 @@ export function createOrdnance(g){
       if(!f||!Array.isArray(f.seen)||!projectiles.has(f.id)||!vec(f.v)||!vec(f.p)||![f.age,f.damage,f.pulses].every(Number.isFinite))continue
       flights.push({...f,...local,v:new V().fromArray(f.v),p:new V().fromArray(f.p),seen:new Set(f.seen.map(find).filter(Boolean))})
     }
-    for(const [id,timer,damage,left] of data.burns){
+    for(const [id,timer,damage,left,gun] of data.burns){
       const e=find(id)
-      if(e&&[timer,damage,left].every(Number.isFinite))burns.set(e,{...local,timer,damage,left})
+      if(e&&[timer,damage,left].every(Number.isFinite))burns.set(e,{...local,timer,damage,left,id:gun==='dragon'?gun:'ember'})
     }
     for(const [id,time] of data.chill)if(find(id)&&Number.isFinite(time))find(id).chill=time
   }

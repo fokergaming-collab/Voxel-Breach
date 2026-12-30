@@ -1,0 +1,66 @@
+{
+  "flow_id": "U6LcdjFUoyu3KfC8B4sU",
+  "output": "public/audio/forge.wav",
+  "takes": [
+    {
+      "weapon": "rook",
+      "source": "rook.mp3",
+      "generation_id": "33H7HTVjFAnVG0Zbwq6o"
+    },
+    {
+      "weapon": "jackal",
+      "source": "jackal.mp3",
+      "generation_id": "YNIhtFOcNHdQAY1EBe5V"
+    },
+    {
+      "weapon": "talon",
+      "source": "talon.mp3",
+      "generation_id": "DWu87NJYEJrJ7D2AwWeq"
+    },
+    {
+      "weapon": "spark",
+      "source": "spark.mp3",
+      "generation_id": "j6bBE2piJxdh7XzTGQ0f"
+    },
+    {
+      "weapon": "phantom",
+      "source": "phantom.mp3",
+      "generation_id": "zYC0piAONVQTxqiZvMyb"
+    },
+    {
+      "weapon": "trident",
+      "source": "trident.mp3",
+      "generation_id": "ZbXiVHkG9XVvCM7CQUBo"
+    },
+    {
+      "weapon": "aurora",
+      "source": "aurora.mp3",
+      "generation_id": "hJa9fh6w241DZlv2GIxy"
+    },
+    {
+      "weapon": "dragon",
+      "source": "dragon.mp3",
+      "generation_id": "T3EbJnC7JoPpPtXZsQ0K"
+    },
+    {
+      "weapon": "judgement",
+      "source": "judgement.mp3",
+      "generation_id": "Ahg0anlI7zusDZpkZ11M"
+    },
+    {
+      "weapon": "quasar",
+      "source": "quasar.mp3",
+      "generation_id": "7uQDNjUUI6e5lmnBh0DP"
+    },
+    {
+      "weapon": "reaper",
+      "source": "reaper.mp3",
+      "generation_id": "zxQ5Wh2mKhx5s5iz4QNU"
+    },
+    {
+      "weapon": "seraph",
+      "source": "seraph.mp3",
+      "generation_id": "5YoJpkvkkitUUvvuFWvG"
+    }
+  ]
+}
