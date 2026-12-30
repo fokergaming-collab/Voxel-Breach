@@ -28,6 +28,11 @@ try{
         }
         createBufferSource(){
           const source=super.createBufferSource()
+          const start=source.start.bind(source)
+          source.start=(when=0,offset=0,...rest)=>{
+            source.endMs=Math.round((when+(source.buffer.duration-offset)/source.playbackRate.value)*1000)
+            start(when,offset,...rest)
+          }
           sources.push(source)
           return source
         }
@@ -75,26 +80,30 @@ try{
       forge['impact:judgement']=audio.sfx('impact','judgement',8).buffer
       const first=audio.sfx('skill',1),max=audio.sfx('skill',10)
       forge.skill=first.buffer
-      for(const name of ['bossImpact','bossCharge','kill','reel','tick','reelCharge','lockIn'])audio.sfx(name)
+      const killPeaks=['kill','bossKill'].map(name=>{
+        const samples=audio.sfx(name).buffer.getChannelData(0)
+        return Math.round(100*samples.reduce((peak,v)=>Math.max(peak,Math.abs(v)),0))
+      })
+      for(const name of ['bossImpact','bossCharge','reel','tick','reelCharge','lockIn'])audio.sfx(name)
       for(let i=0;i<7;i++)audio.sfx('reward',i)
       const buffers=sources.map(s=>s.buffer)
       const reel=buffers.slice(-11).map(b=>Math.round(b.duration*1000))
-      const tickTimes=[10,28,47,63,90,1821,5261,7831]
-      const spin=elapsed=>{
+      const tickTimes=[10,28,47,63,90,1821,4261,5531]
+      const spin=(duration,elapsed)=>{
         const idx=sources.length
-        const stop=audio.reelAudio(8400,tickTimes,elapsed)
-        const lengths=sources.slice(idx).map(s=>Math.round(s.buffer.duration*1000))
+        const stop=audio.reelAudio(duration,tickTimes.filter(t=>t<duration),elapsed)
+        const layers=sources.slice(idx)
         stop()
-        return lengths
+        return {lengths:layers.map(s=>Math.round(s.buffer.duration*1000)),ends:layers.map(s=>s.endMs)}
       }
-      const full=spin(0),resume=spin(3600)
+      const full=spin(6000,0),resume=spin(6000,3600),calm=spin(3375,0)
       const boots=['walk','walk','sprint','sprint'].map((gait,i)=>{
         Object.defineProperty(context,'currentTime',{configurable:true,value:.34*(i+1)})
         return audio.sfx('step',gait).buffer
       })
       const output=await context.startRendering()
       return {
-        reel,full,resume,
+        reel,full,resume,calm,killPeaks,
         measured:['reel','tick','reelCharge','lockIn',...Array.from({length:7},(_,i)=>'prize:'+i)].map(key=>vaultSounds[key]),
         forge:Object.entries(forge).every(([key,buffer])=>offline||Math.round(buffer.duration*1000)===forgeSounds[key]),
         forgeCount:new Set(Object.values(forge)).size,
@@ -117,14 +126,18 @@ try{
     assert.ok(result.valid)
     assert.deepEqual(result.boots,Array(4).fill(offline?174:240))
     assert.equal(result.feet,offline?1:4)
-    assert.equal(result.total,257)
+    assert.deepEqual(result.killPeaks,[25,46])
+    assert.equal(result.total,258)
     assert.equal(result.forgeCount,14)
     assert.ok(result.forge)
     assert.ok(result.upgrade)
     if(!offline){
       assert.deepEqual(result.reel,result.measured)
-      assert.deepEqual(result.full,[2200,5300,3200,76,83,76,83,76,83,76,83])
-      assert.deepEqual(result.resume,[5300,3200,76,83])
+      assert.deepEqual(result.full.lengths,[2200,5300,3200,76,83,76,83,76,83,76,83])
+      assert.deepEqual(result.resume.lengths,[5300,3200,76,83])
+      assert.deepEqual(result.full.ends.slice(1,3),[6000,6000])
+      assert.deepEqual(result.resume.ends.slice(0,2),[2400,2400])
+      assert.deepEqual(result.calm.ends.slice(1,3),[3375,3375])
     }
     assert.equal(result.count,194)
     assert.equal(result.mechanisms,110)

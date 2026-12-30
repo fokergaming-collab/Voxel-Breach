@@ -16,8 +16,9 @@ try{
     const src=(await response.text()).replaceAll('requestAnimationFrame(loop)','')
     await route.fulfill({response,body:src+'\nwindow.driver={get game(){return game},input,WEAPONS}\n'})
   })
+  await page.addInitScript(()=>localStorage.setItem('vb1.settings',JSON.stringify({menuVolume:0,scoreMuted:true})))
   await page.goto(url,{waitUntil:'networkidle'})
-  for(const a of ['slot1','sound','play'])await page.locator('[data-action="'+a+'"]').first().click()
+  for(const a of ['slot1','play'])await page.locator('[data-action="'+a+'"]').first().click()
   await page.waitForFunction(()=>window.driver.game?.run)
   await page.evaluate(async()=>{
     const {game:g,WEAPONS,input}=driver

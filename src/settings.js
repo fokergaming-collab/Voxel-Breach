@@ -1,18 +1,22 @@
 import {$,panel,btn} from './ui.js'
 
 export const defaults={
-  volume:62, muted:false, musicMuted:false, menuVolume:65, menuPaused:false, scoreVolume:100,
+  volume:62, muted:false, menuVolume:65, scoreVolume:100, scoreMuted:false,
   sensitivity:50, adsSensitivity:58, fov:64,
   shadows:true, shake:true, flyovers:true, calmChests:false, crossShape:'plus', crossColor:'#ffffff', crossSize:8,
   crossGap:5, crossWidth:2, crossEdge:true, dotColor:'#ff3547', dotSize:5,
 }
-// In 2.4 the speaker was the only source of muted=true. Carry its state
-// over to music without changing an intentionally silent master slider.
+// The old speaker muted both music channels (in 2.4 it set muted).
+// Split its state once so subsequent changes stay independent.
 export function migrateSound(prefs){
-  if(prefs.muted){
-    prefs.musicMuted=true
+  if(prefs.muted||prefs.musicMuted){
+    prefs.scoreMuted=true
     prefs.muted=false
+    prefs.menuVolume=0
   }
+  if(prefs.menuPaused)prefs.menuVolume=0
+  delete prefs.menuPaused
+  delete prefs.musicMuted
   return prefs
 }
 const shades=['#ffffff','#67ff92','#48ebff','#ffdb39','#ff3547','#fb80ff']
@@ -52,11 +56,10 @@ export function configPage(p,scope=false){
     ${range('adsSensitivity','Czułość przy celowaniu',5,125,'%')}
     ${range('fov','Pole widzenia',50,90,'°')}
     ${range('volume','Głośność ogólna',0,100,'%')}
-    ${range('menuVolume','Muzyka menu',0,100,'%')}
-    ${range('scoreVolume','Muzyka zapowiedzi',0,100,'%')}
+    ${range('scoreVolume','Muzyka w grze',0,100,'%')}
+    ${toggle('scoreMuted','Wycisz muzykę w grze')}
     ${toggle('shadows','Miękkie cienie')}${toggle('shake','Wstrząsy kamery')}
-    ${toggle('flyovers','Przeloty nad mapą')}${toggle('musicMuted','Wycisz muzykę')}
-    ${toggle('calmChests','Ogranicz animacje skrzyń')}</div>`
+    ${toggle('flyovers','Przeloty nad mapą')}${toggle('calmChests','Ogranicz animacje skrzyń')}</div>`
   const sight=`<div class="sightDemos"><div><span id="demoSight">${cross(p)}</span><b>Z biodra</b></div>
     <div><span id="demoOptic" class="optic">${dot(p)}</span><b>Przybliżenie</b></div></div>
     <div class="shapes">${Object.entries(types).map(([v,n])=>`<button data-action="shape" value="${v}" aria-pressed="${v===p.crossShape}">${n}</button>`).join('')}</div>

@@ -3,11 +3,11 @@ import {arsenalById} from './arsenal.js'
 // Stepped vector silhouettes stay crisp at HUD scale on high-DPI screens.
 const ink='#101324'
 const path=(fill,d)=>`<path fill="${fill}" d="${d}"/>`
-const svg=(w,h,body)=>`<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${body}</svg>`
-const sprite=(w,h,outline,layers)=>svg(w,h,
+export const sprite=(w,h,outline,layers,className='')=>
+  `<svg${className?' class="'+className+'"':''} viewBox="0 0 ${w} ${h}" aria-hidden="true">`+
   `<path d="${outline}" transform="translate(0 1)" fill="${ink}" stroke="${ink}" stroke-width="2.6"/>`+
   `<path d="${outline}" fill="${ink}" stroke="${ink}" stroke-width="2.6"/>`+
-  layers.map(([c,d])=>path(c,d)).join(''))
+  layers.map(([c,d])=>path(c,d)).join('')+'</svg>'
 
 const heartMask='M2 6H4V4H10V6H14V4H20V6H22V12H20V14H18V16H16V18H14V20H10V18H8V16H6V14H4V12H2Z'
 export const heart=sprite(24,24,heartMask,[

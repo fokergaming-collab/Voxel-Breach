@@ -17,7 +17,9 @@ try{
   })
   await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
   await page.locator('[data-action="slot1"]').tap()
-  await page.locator('[data-action="sound"]').tap()
+  await page.locator('[data-action="settings"]').tap()
+  await page.locator('#scoreMuted').check()
+  await page.locator('[data-action="back"]:visible').first().tap()
   await page.locator('[data-action="play"]').tap()
   await page.evaluate(()=>{
     const {game:g,input}=driver

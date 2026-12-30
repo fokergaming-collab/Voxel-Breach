@@ -73,7 +73,9 @@ try{
   })
   await page.reload({waitUntil:'networkidle'})
   await page.locator('[data-action="slot1"]').click()
-  await page.locator('[data-action="sound"]').click()
+  await page.locator('[data-action="settings"]').click()
+  await page.locator('#scoreMuted').check()
+  await page.locator('[data-action="back"]:visible').first().click()
   await page.locator('[data-action="play"]').click()
   await page.waitForFunction(()=>document.pointerLockElement)
   await page.evaluate(()=>{

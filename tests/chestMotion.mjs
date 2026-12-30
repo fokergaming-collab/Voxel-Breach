@@ -71,8 +71,8 @@ try{
   await page.waitForSelector('.drop-panel',{state:'detached'})
   assert.deepEqual(errors,[])
   for(const m of [preview,chest]){
-    assert.ok(m.distance>=178&&m.speed>30)
-    assert.equal(m.duration,8400)
+    assert.ok(m.distance>=127&&m.distance<=130&&m.speed>30)
+    assert.equal(m.duration,6000)
     assert.ok(m.trails&&m.emitters===2)
     assert.ok(m.active>10&&m.changed>500&&m.burst)
   }

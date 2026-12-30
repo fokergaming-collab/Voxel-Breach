@@ -26,8 +26,8 @@ import {Game} from './game.js'
 import {WEAPONS} from './weapons.js'
 import {freshRun,deal,equipDrop,weaponStats,applySkills,weaponRarity} from './progression.js'
 import {previewer} from './objects.js'
-import {sfx,unlockSound,mix,stopScore,playScore,menuMusic,musicSpectrum} from './audio.js'
-import { $,initUI,tools,btn,panel,controlsPage,scorePage,catalogWeapons,armoryPage,cardsPage,pausePage,endPage,coopPage,lobbyPage } from './ui.js'
+import {sfx,unlockSound,mix,stopScore,playScore,menuMusic} from './audio.js'
+import { $,initUI,updateFullscreen,btn,panel,controlsPage,scorePage,catalogWeapons,armoryPage,cardsPage,pausePage,endPage,coopPage,lobbyPage } from './ui.js'
 
 function read(key,defaults){
   try{return {...defaults,...JSON.parse(localStorage.getItem('vb1.'+key))}}catch{return defaults}
@@ -57,9 +57,8 @@ function showBalance(){
   $('wallet').setAttribute('aria-label','Diamenty • '+amount+' • Otwórz klasy')
 }
 const savePrefs=()=>{
-  mix(prefs.volume/100,prefs.muted,prefs.scoreVolume/100,prefs.musicMuted)
+  mix(prefs.volume/100,prefs.muted,prefs.scoreVolume/100,prefs.scoreMuted)
   updateMusic()
-  tools(prefs.musicMuted)
   persist('settings',prefs)
 }
 const input={keys:new Set(),tap:false,fire:false,aim:false,x:0,z:0,touch:matchMedia('(pointer:coarse)').matches}
@@ -77,27 +76,20 @@ let slot=0,room,admin,lastSave=0,running=false
 let cardPress=null, cardsReadyAt=0
 const preview=previewer()
 let roll,stopPreview,chosen,confirmPurchase,previewGun
-initUI(prefs.musicMuted)
-const bars=document.querySelectorAll('#theme .meter i')
-const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
-const bins=[1,2,5,12,31]
-let meterTime=0
-function updateMusic(){
-  const paused=prefs.menuPaused||!prefs.menuVolume
-  const button=$('theme')
-  button.dataset.paused=paused
-  button.title=(paused?'Włącz':'Wstrzymaj')+' muzykę menu „Sygnał z Bazaru”'
-  button.setAttribute('aria-label',button.title)
-  const active=slot&&returnPage==='home'&&!document.hidden&&!paused&&!prefs.musicMuted&&!prefs.muted&&prefs.volume
-  menuMusic(active?prefs.menuVolume/100:0)
+initUI()
+function showMixer(open){
+  $('menuAudio').hidden=!open
+  $('speaker').setAttribute('aria-expanded',String(open))
+  if(open)$('menuVolume').focus()
 }
-function updateMeter(t){
-  if(t-meterTime<50||reducedMotion.matches)return
-  meterTime=t
-  const data=musicSpectrum()
-  bars.forEach((bar,i)=>{
-    bar.style.transform='scaleY('+(data?.[bins[i]]/255||.12)+')'
-  })
+function updateMusic(){
+  const percent=prefs.menuVolume+'%'
+  $('menuVolume').value=prefs.menuVolume
+  $('menuVolume').style.setProperty('--level',percent)
+  $('menuPercent').value=percent
+  $('speaker').dataset.silent=!prefs.menuVolume||!prefs.volume||prefs.muted
+  const active=slot&&returnPage==='home'&&!document.hidden&&!prefs.muted&&prefs.volume
+  menuMusic(active?prefs.menuVolume/100:0)
 }
 paintSight(prefs)
 savePrefs()
@@ -117,6 +109,7 @@ function show(next,html=''){
   roll=null
   reset()
   state=next
+  showMixer(false)
   updateMusic()
   const playing=next==='playing'
   if(next==='home'){
@@ -497,7 +490,7 @@ function activate(a){
       break
     case 'restore':
       for(const [key,value] of Object.entries(defaults)){
-        if((key.startsWith('cross')||key.startsWith('dot'))===scope)prefs[key]=value
+        if(key!=='menuVolume'&&(key.startsWith('cross')||key.startsWith('dot'))===scope)prefs[key]=value
       }
       savePrefs()
       paintSight(prefs)
@@ -537,14 +530,7 @@ function activate(a){
       if(a==='take')sfx('ready')
       break
     }
-    case 'music':
-      prefs.menuPaused=!prefs.menuPaused&&prefs.menuVolume>0
-      if(!prefs.menuVolume)prefs.menuVolume=defaults.menuVolume
-      savePrefs()
-      if(!prefs.menuPaused&&prefs.musicMuted)notice('Muzyka jest wyciszona. Włącz ją ikoną głośnika.')
-      else if(!prefs.menuPaused&&(prefs.muted||!prefs.volume))notice('Dźwięk gry jest wyciszony.')
-      break
-    case 'sound':prefs.musicMuted=!prefs.musicMuted;savePrefs();break
+    case 'sound':showMixer($('menuAudio').hidden);break
     case 'fullscreen':
       if(document.fullscreenElement)document.exitFullscreen()
       else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>notice('Pełny ekran jest niedostępny.'))
@@ -558,16 +544,24 @@ window.addEventListener('storage',e=>{
   if(state==='home')showBalance()
   if(state==='classes')browseClasses(chosen)
 })
-document.addEventListener('fullscreenchange',()=>tools(prefs.musicMuted))
+document.addEventListener('fullscreenchange',updateFullscreen)
+for(const event of ['pointerdown','focusin'])document.addEventListener(event,e=>{
+  if(!$('menuAudio').hidden&&!$('menuMixer').contains(e.target))showMixer(false)
+})
 document.addEventListener('input',e=>{
   const el=e.target
+  if(state==='home'&&el===$('menuVolume')){
+    prefs.menuVolume=el.valueAsNumber
+    updateMusic()
+    persist('settings',prefs)
+    return
+  }
   if(!(el instanceof HTMLInputElement)||state!=='settings')return
   if(el.type==='checkbox')prefs[el.id]=el.checked
   else{
     prefs[el.id]=Number(el.value)
     el.previousElementSibling.textContent=el.value+el.dataset.suffix
     if(el.id==='volume')prefs.muted=false
-    if(el.id==='menuVolume')prefs.menuPaused=false
   }
   savePrefs()
   if(scope)paintSight(prefs)
@@ -645,6 +639,13 @@ document.addEventListener('wheel',e=>{
 document.addEventListener('keyup',e=>input.keys.delete(e.code))
 document.addEventListener('keydown',e=>{
   const code=e.code
+  if(!$('menuAudio').hidden){
+    if(code==='Escape'){
+      showMixer(false)
+      $('speaker').focus()
+    }
+    return
+  }
   if(roll&&code==='Space'){
     e.preventDefault()
     if(!e.repeat)activate('reveal')
@@ -741,7 +742,6 @@ for(const id of ['look','stick','aim','shoot','refill','use','jump','slide','kni
 }
 function loop(t){
   requestAnimationFrame(loop)
-  if(state==='home')updateMeter(t)
   const dt=Math.min(game?.transition ? .15 : .05,(t-frame)*.001)
   frame=t
   if(state==='playing'&&locked)mouse.apply(game,dt)

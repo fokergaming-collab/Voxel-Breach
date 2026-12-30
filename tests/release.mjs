@@ -30,7 +30,7 @@ try{
   const admin=a=>page.click('[data-admin="'+a+'"]')
   await page.goto(url,{waitUntil:'networkidle'})
   await click('slot1')
-  assert.equal(await page.locator('footer small').textContent(),'V 2.8.1')
+  assert.equal(await page.locator('footer small').textContent(),'V 2.8.2')
   const wav=await page.request.get(new URL('/audio/vault.wav',url).href)
   assert.ok(wav.ok()&&(await wav.body()).equals(await readFile('public/audio/vault.wav')))
   await click('skills')
@@ -56,9 +56,9 @@ try{
     if(tier!==6)await page.keyboard.press('Space')
     else{
       const data=await page.locator('.reel-track').evaluate(el=>[el.children.length-9,el.getAnimations()[0].effect.getTiming().duration])
-      assert.ok(data[0]>=178&&data[0]<=183)
+      assert.ok(data[0]>=127&&data[0]<=130)
       crossings=data[0]
-      assert.equal(data[1],8400)
+      assert.equal(data[1],6000)
       await page.waitForSelector('.reel.locked')
       assert.equal(await page.locator('.focus .drop-chance').textContent(),rarityIndex(id))
     }
@@ -87,5 +87,5 @@ try{
   await page.keyboard.press('KeyE')
   await page.waitForSelector('.drop-panel',{state:'detached'})
   assert.deepEqual(errors,[])
-  console.log('2.8.1 OK',url)
+  console.log('2.8.2 OK',url)
 }finally{await browser.close()}

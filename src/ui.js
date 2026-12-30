@@ -25,15 +25,15 @@ export function btn(action,name,img,style=''){
   return `<button data-action="${action}" class="btn ${style}">${img?icon(img):''}<span>${name}</span>${style.includes('primary')?icon('ChevronsRight'):''}</button>`
 }
 export const square=(action,img,name)=>`<button class="square" title="${name}" aria-label="${name}" data-action="${action}">${icon(img)}</button>`
-export function tools(muted){
-  $('tools').innerHTML=square('sound',muted?'VolumeX':'Volume2',muted?'Włącz muzykę':'Wycisz muzykę')+square('fullscreen',document.fullscreenElement?'Minimize':'Maximize',document.fullscreenElement?'Zamknij pełny ekran':'Pełny ekran')
+export function updateFullscreen(){
+  $('fullscreenTool').innerHTML=square('fullscreen',document.fullscreenElement?'Minimize':'Maximize',document.fullscreenElement?'Zamknij pełny ekran':'Pełny ekran')
 }
 function mapKey(paused=false){
   const entries=[['terrain','Teren'],['chest','Skrzynia'],['portal','Portal'],['pickup',paused?'Apteczka':'Apteczki <b id="medCount">0</b>']]
   return `<div class="map-key" id="${paused?'pauseKey':'radarKey'}">${entries.map(([key,label])=>
     `<span class="key-${key}"><canvas aria-hidden="true" width="36" height="36" data-symbol="${key}"></canvas>${label}</span>`).join('')}</div>`
 }
-export function initUI(muted){
+export function initUI(){
   $('menu').innerHTML=`<div id="front">${logo}<nav>
     ${btn('play','Graj solo','Play','primary')}
     ${btn('coop','Kooperacja','Users')}
@@ -45,14 +45,22 @@ export function initUI(muted){
   </nav></div>
   <div id="menuTools">
     <button id="wallet" class="square" title="Diamenty za zemstę · Otwórz klasy" data-action="wallet">${gem}<b>0</b></button>
-    <button id="theme" data-action="music" class="square">
-      <span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-      <span>Sygnał z Bazaru</span>${icon('Pause')}${icon('Play')}
-    </button>
-    <div id="tools"></div>
+    <div id="tools">
+      <div id="menuMixer">
+        <button id="speaker" data-action="sound" class="square" title="Głośność muzyki menu"
+          aria-label="Głośność muzyki menu" aria-controls="menuAudio" aria-expanded="false">
+          ${icon('Volume2')}${icon('VolumeX')}
+        </button>
+        <div id="menuAudio" hidden>
+          <label for="menuVolume">Muzyka menu</label><output for="menuVolume" id="menuPercent"></output>
+          <input type="range" min="0" max="100" id="menuVolume">
+        </div>
+      </div>
+      <div id="fullscreenTool"></div>
+    </div>
   </div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.8.1</small></footer>`
-  tools(muted)
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.8.2</small></footer>`
+  updateFullscreen()
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`
     <div id="shade"></div><div id="powerLight" hidden></div><div id="power" class="ability"></div><div id="danger"></div><div id="damageDir"></div>
@@ -195,10 +203,32 @@ export function lobbyPage(room){
     ${room.host&&n>1?btn('launch','Rozpocznij','Play','primary'):''}`,
     'Połączono · '+n+'/4','roomPanel')
 }
+const secretFile=`<details class="secret-file">
+  <summary>
+    <svg viewBox="0 0 24 20" fill="#14152a" shape-rendering="crispEdges" aria-hidden="true">
+      <path d="M1 1h9v2h2v1h10v2h2v12h-2v2H2v-2H0V2h1z"/>
+      <path fill="#ed8734" d="M2 3h7v2h2v1h10v10H2z"/>
+      <path fill="#fff3cd" d="M4 7h15v7H4z"/>
+      <path fill="#ffb534" d="M2 10h10V9h2V8h8v9h-1v1H3v-1H2z"/>
+      <path fill="#ffe783" d="M2 10h10V9h2V8h8v2h-8v1h-2v1H2z"/>
+      <path fill="#d63b63" d="M9 13h2v1h2v-1h2v2h-1v1h-1v1h-2v-1h-1v-1H9z"/>
+    </svg>
+    <span>Akta 101<em>Odtajnij czat</em><em>Zwiń czat</em></span>
+    <b>Freaky</b>${icon('ChevronRight')}
+  </summary>
+  <div class="secret-chat">
+    <strong>Akta Epsteina · 03:17</strong>
+    <div>Władca Otchłani</div>
+    <q>jeff, k***a, chodziło mi o wyspę w minecrafcie</q>
+    <i>Władca Otchłani opuścił grupę.</i>
+  </div>
+</details>`
+
 export function endPage(r,won=false,guest=false){
   const t=Math.floor(r.elapsed)
   return panel(r.chestPreview?'Koniec podglądu':won?'Zwycięstwo!':'Koniec gry',`${won&&!r.chestPreview?'<div class="victory">'+icon('Trophy')+' 10 etapów · 10 bossów</div>':''}
     <div class="numbers"><div>Poziom gry<b>${r.stage}</b></div><div>Eliminacje<b>${r.kills}</b></div><div>Czas<b>${Math.floor(t/60)}:${('0'+t%60).slice(-2)}</b></div></div>
+    ${won&&!r.chestPreview?secretFile:''}
     ${!won&&!r.sandbox?revengeEnd():''}
     <nav>${guest||r.chestPreview?'':btn('play','Zagraj ponownie','RotateCw','primary')}${btn('home','Menu główne','ArrowLeft')}</nav>`,'Poziom postaci '+r.level,'centered',false)
 }

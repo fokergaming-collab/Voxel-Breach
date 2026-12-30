@@ -48,6 +48,7 @@ try{
   }
   await page.evaluate(()=>driver.game.advance())
   assert.equal(await page.evaluate(()=>driver.state),'won')
+  assert.equal(await page.locator('.secret-file').count(),0)
   assert.deepEqual(await saved(),before)
   assert.deepEqual(errors,[])
   console.log('F7 chests 10–100, flyover, normal and reduced reel, skip, claim, final slot protection OK')

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {classes} from '../src/classes.js'
 
-const url='http://127.0.0.1:5187/'
+const url=process.argv[2]||'http://127.0.0.1:5187/'
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
 const errors=[]
 async function open(touch){
@@ -14,7 +14,7 @@ async function open(touch){
     await route.fulfill({response,body:await response.text()+'\nwindow.readGame=()=>game;window.setHero=id=>{setClass(game.run,id,true);game.applyWeapon()};\n'})
   })
   await page.addInitScript(()=>{
-    localStorage.setItem('vb1.settings',JSON.stringify({flyovers:false,muted:true}))
+    localStorage.setItem('vb1.settings',JSON.stringify({flyovers:false,volume:0}))
     if(!localStorage.getItem('vb1.revenge'))localStorage.setItem('vb1.revenge',JSON.stringify({balance:500,claimed:[]}))
   })
   await page.goto(url,{waitUntil:'networkidle'})
@@ -47,6 +47,9 @@ try{
   assert.equal(await p.locator('#wallet b').textContent(),'0')
   await click('play')
   await p.waitForSelector('#power[data-state=ready]')
+  await p.waitForSelector('#power kbd:visible')
+  assert.equal(await p.locator('#power kbd').textContent(),'F')
+  await shot('class-ready')
   assert.equal(await p.evaluate(()=>readGame().run.classId),'rift')
   assert.equal(await p.locator('#power b').textContent(),'')
   await p.keyboard.press('f')
@@ -64,6 +67,7 @@ try{
   const degrees=await p.locator('#power').evaluate(el=>parseFloat(el.style.getPropertyValue('--charge')))
   assert.ok(degrees>0&&degrees<360)
   await shot('class-cooldown')
+  const icons=new Set()
   for(const c of classes){
     await p.evaluate(id=>{
       const g=readGame()
@@ -73,14 +77,19 @@ try{
     },c.id)
     await p.keyboard.press('f')
     await p.waitForFunction(id=>readGame().run.classId===id&&readGame().run.ability.cd>0,c.id,{timeout:5000})
+    await p.waitForSelector(`#power[data-id="${c.id}"] .classArt:visible`)
+    icons.add(await p.locator('#power .classArt').innerHTML())
     await p.waitForTimeout(180)
     assert.ok(await p.evaluate(()=>readGame().run.ability.cd>0))
     console.log(c.id,'OK')
   }
+  assert.equal(icons.size,classes.length)
   await p.close()
   const t=await open(true)
   for(const a of ['slot1','play'])await t.locator('[data-action="'+a+'"]:visible').tap()
   await t.waitForSelector('#powerTouch[data-state=ready]')
+  assert.equal(await t.locator('.ability kbd:visible').count(),0)
+  assert.ok((await t.locator('#powerTouch').boundingBox()).width>=44)
   await t.locator('#powerTouch').tap()
   await t.waitForSelector('#powerTouch[data-state=active]')
   await t.screenshot({path:'test-results/power-mobile.jpg'})

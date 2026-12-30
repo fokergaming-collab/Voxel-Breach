@@ -40,7 +40,9 @@ export function reelTicks({start,stop,last,duration,curve}){
 export function planReel(item,stage,reduced,random=Math.random){
   const first=4
   const curve=reduced?gentle:fast
-  const last=first+(reduced?8:178+Math.floor(random()*6))
+  // Shorten the trip in proportion to the time so the launch speed is unchanged.
+  const duration=reduced?3375:6000
+  const last=first+(reduced?5:127+Math.floor(random()*4))
   // Sample the full usable face, leaving a margin for the gutter and rim.
   const stop=last+(random()-.5)*.88
   const saved=savedPool(item)
@@ -69,5 +71,5 @@ export function planReel(item,stage,reduced,random=Math.random){
     previous=pool[--remaining]
     return previous
   })
-  return {first,last,start:first,stop,entries,duration:reduced?5400:8400,hold:reduced?600:900,curve,easing:`cubic-bezier(${curve})`}
+  return {first,last,start:first,stop,entries,duration,hold:reduced?600:900,curve,easing:`cubic-bezier(${curve})`}
 }

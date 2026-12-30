@@ -4,7 +4,7 @@ import {planReel,reelTicks} from '../src/reel.js'
 import {randomSource} from '../src/random.js'
 import {chestWeapons,chestOdds,freshRun,loot,equipDrop,rarities,colors,weaponRarity,rarityIndex} from '../src/progression.js'
 
-test('one assigned weapon under the pointer after a 9.3 second reveal',()=>{
+test('one assigned weapon under the pointer after a 6.9 second reveal',()=>{
   const random=randomSource('chest')
   const distances=new Set()
   for(const stage of [5,10,100]){
@@ -14,7 +14,7 @@ test('one assigned weapon under the pointer after a 9.3 second reveal',()=>{
       const item=Object.freeze({id:weapons[i%weapons.length].id,rarity:2+i%3})
       const {entries,first,last,start,stop,duration,hold}=planReel(item,stage,false,random)
       distances.add(last-first)
-      assert.equal(duration+hold,9300)
+      assert.equal(duration+hold,6900)
       assert.equal(start,first)
       assert.ok(Math.abs(stop-last)<=.440001)
       assert.ok(first>=3&&entries.length-last>3)
@@ -23,7 +23,7 @@ test('one assigned weapon under the pointer after a 9.3 second reveal',()=>{
       assert.ok(entries.every((w,j)=>allowed.has(w.id)&&w.id!==entries[j-1]?.id))
     }
   }
-  assert.deepEqual(distances,new Set([178,179,180,181,182,183]))
+  assert.deepEqual(distances,new Set([127,128,129,130]))
 })
 
 test('landing point is uniform from the left to the right rim in both modes',()=>{
@@ -45,11 +45,11 @@ test('one click per boundary, progressively farther apart up to either edge',()=
     if(!reduced){
       const startSpeed=(plan.stop-plan.start)*plan.curve[1]/plan.curve[0]*1000/plan.duration
       assert.ok(startSpeed>=63&&startSpeed<=66)
-      assert.ok(ticks.filter(ms=>ms>4000).length>=25)
+      assert.ok(ticks.filter(ms=>ms>4000).length>=5)
       const firstHalf=ticks.filter(ms=>ms<500).length
-      assert.ok(firstHalf>=30&&firstHalf<=32)
+      assert.ok(firstHalf>=29&&firstHalf<=31)
       const firstSecond=ticks.filter(ms=>ms<1000).length
-      assert.ok(firstSecond>=56&&firstSecond<=59)
+      assert.ok(firstSecond>=54&&firstSecond<=56)
     }
     let previous=0
     for(const [i,time] of ticks.entries()){
@@ -75,8 +75,8 @@ test('miniboss reel varies the order each time the small pool is exhausted',()=>
 test('reduced motion travels a shorter distance and preserves legendary edition',()=>{
   const item={id:'mortar',rarity:4,mk:2}
   const {first,last,stop,entries,duration,hold}=planReel(item,100,true)
-  assert.equal(last-first,8)
-  assert.equal(duration+hold,6000)
+  assert.equal(last-first,5)
+  assert.equal(duration+hold,3975)
   assert.equal(entries[Math.round(stop)],item)
 })
 

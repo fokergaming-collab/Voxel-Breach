@@ -1,8 +1,15 @@
-# Voxel Breach 2.8.1
+# Voxel Breach 2.8.2
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
 Voxel Breach to strzelanka roguelike z widokiem z pierwszej osoby. Graj solo lub zaproś do trzech znajomych. Przejdź przez 100 proceduralnie generowanych aren, pokonaj 10 bossów i wejdź do ostatniego portalu. Gra wymaga przeglądarki z WebGL 2.
+
+## Nowości w wersji 2.8.2
+
+- Taśma skrzyni zatrzymuje się o 2,4 s wcześniej. Tempo przewijania i szanse na nagrody pozostają takie same.
+- Głośnik w menu otwiera suwak muzyki menu. Muzykę w grze ustawisz osobno w ustawieniach.
+- Każda klasa ma własną pikselową ikonę mocy. Na komputerze użyj **F**, na ekranie dotykowym stuknij ikonę.
+- Eliminacje wrogów i bossów są cichsze. Po ostatnim portalu warto zajrzeć do akt.
 
 ## Nowości w wersji 2.8.0
 
@@ -77,7 +84,7 @@ Na poziomach 5, 10, 15, 20, 25 i 30 odblokujesz kolejno skórki **Pustynia, Wojs
 
 ## Nowości w wersji 2.3.0
 
-- **Sygnał z Bazaru** gra po wybraniu zapisu. Głośnik w prawym górnym rogu wycisza muzykę menu i zapowiedzi. Efekty walki pozostają słyszalne. Kliknij tytuł w menu, aby wstrzymać lub wznowić sam utwór menu. W ustawieniach możesz osobno regulować głośność menu i zapowiedzi. W Arsenale utwór cichnie, żeby ułatwić odsłuch broni.
+- **Muzyka menu** gra po wybraniu zapisu. Kliknij głośnik w prawym górnym rogu, żeby ustawić głośność lub wyciszyć ją suwakiem na 0%. Muzykę między poziomami i przed walkami z bossami ustawisz osobno w **Ustawieniach → Gra → Muzyka w grze**.
 - **Skrzynia minibossa** spada po pokonaniu Wezyra artylerii na arenie 5. Na minimapie widać ją już podczas walki. Wyeliminuj pozostałych wrogów i odbierz broń automatyczną. Po walce złota strzałka prowadzi do skrzyni, a turkusowa do portalu.
 - **Seria eliminacji** pojawia się przy czaszce, jeśli pokonasz dwóch wrogów w odstępie krótszym niż 3 sekundy. Każda kolejna eliminacja odnawia pasek. W kooperacji seria jest wspólna. W statystykach znajdziesz swój rekord solo.
 
@@ -212,7 +219,7 @@ Przy strzelaniu z biodra broń trzymasz z prawej strony. Przycelowanie ustawia p
 
 W grze solo otwórz **F7 → Teleport**, wybierz etap i kliknij **Skrzynia bez walki**, aby przetestować nagrodę po bossie na arenach 10, 20, aż do 100. Wrogowie są już pokonani. Test nie nadpisuje kampanii ani statystyk.
 
-Po otwarciu wieka taśma przesuwa się przez 8,4 sekundy. Pod wskaźnikiem przechodzi 178–183 kart. Po zatrzymaniu widzisz wyróżnioną kartę przez 0,9 sekundy, a potem model 3D. Wskaźnik może trafić zarówno blisko środka, jak i tuż przy krawędzi karty. Od wersji 2.8.1 skrzynie w grze i podgląd w panelu administratora mają własne ustawienie ruchu. Domyślnie pełne efekty działają także przy systemowym ograniczeniu animacji. Włącz **Ustawienia → Gra → Ogranicz animacje skrzyń**, aby skrócić taśmę i wyłączyć smugi, rozbłyski oraz ruch nagrody. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania.
+Po otwarciu wieka taśma przesuwa się przez 6 sekund. Pod wskaźnikiem przechodzi 127–130 kart. Po zatrzymaniu widzisz wyróżnioną kartę przez 0,9 sekundy, a potem model 3D. Wskaźnik może trafić zarówno blisko środka, jak i tuż przy krawędzi karty. Od wersji 2.8.1 skrzynie w grze i podgląd w panelu administratora mają własne ustawienie ruchu. Domyślnie pełne efekty działają także przy systemowym ograniczeniu animacji. Włącz **Ustawienia → Gra → Ogranicz animacje skrzyń**, aby skrócić taśmę i wyłączyć smugi, rozbłyski oraz ruch nagrody. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania.
 
 Skrzynia oferuje model, którego nie masz w bieżącym ekwipunku. Nieodkryte modele dostają mnożnik wagi ×1,5. Wcześniejsze odkrycia pozostają w puli, o ile nie ma ich w bieżącym ekwipunku. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki w danej przeglądarce.
 

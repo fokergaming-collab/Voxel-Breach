@@ -163,12 +163,12 @@ export function unlockSound(){
   if(ctx.state==='suspended')ctx.resume()
 }
 
-export function mix(v,m,score=1,musicMuted=false){
+export function mix(v,m,score=1,scoreMuted=false){
   volume=Math.max(0,Math.min(1,v))
   muted=m
   // The menu player pauses separately. Keep the score timeline running
   // silently so unmuting mid-intro stays in sync with the camera.
-  scoreVolume=musicMuted?0:Math.max(0,Math.min(1,score))
+  scoreVolume=scoreMuted?0:Math.max(0,Math.min(1,score))
   if(ctx){
     main.gain.setTargetAtTime(muted?0:volume,ctx.currentTime,.009)
     scoreGain.gain.setTargetAtTime(scoreVolume,ctx.currentTime,.02)
@@ -177,8 +177,7 @@ export function mix(v,m,score=1,musicMuted=false){
 
 // Stream the long track instead of keeping a decoded stereo buffer in memory.
 // One player keeps its position across submenus, tab switches and runs.
-let theme,themeGain,meter,pauseTimer
-const spectrum=new Uint8Array(128)
+let theme,themeGain,pauseTimer
 export function menuMusic(level){
   if(!ctx||(!level&&!theme))return
   if(!theme){
@@ -186,10 +185,7 @@ export function menuMusic(level){
     theme.loop=true
     themeGain=ctx.createGain()
     themeGain.gain.value=0
-    meter=ctx.createAnalyser()
-    meter.fftSize=256
-    meter.maxDecibels=-12
-    ctx.createMediaElementSource(theme).connect(meter).connect(themeGain).connect(bus)
+    ctx.createMediaElementSource(theme).connect(themeGain).connect(bus)
   }
   clearTimeout(pauseTimer)
   themeGain.gain.setTargetAtTime(level,ctx.currentTime,level ? .09 : .035)
@@ -199,11 +195,6 @@ export function menuMusic(level){
     // A browser can require a new gesture when the tab regains focus.
     theme.play().catch(()=>{})
   }
-}
-export function musicSpectrum(){
-  if(!theme||theme.paused||theme.readyState<2||muted||!volume)return
-  meter.getByteFrequencyData(spectrum)
-  return spectrum
 }
 
 // pitch, length, peak level, degree of electronic coloration
@@ -242,7 +233,7 @@ const weapons={
 }
 const levels={
   hover:.09, click:.26, reload:.3, ready:.34, hit:.49, crit:.55,
-  kill:.47, bossKill:.69, hurt:.46, death:.67, level:.46, step:.13,
+  kill:.25, bossKill:.46, hurt:.46, death:.67, level:.46, step:.13,
   melee:.29, enemyShot:.21, bossCharge:.46, bossShot:.52, bossImpact:.72, open:.54, warp:.32, heal:.42,
   masonry:.22,ricochet:.19,
   jump:.25, land:.29, slide:.28, chestDrop:.51, reel:.36, tick:.23, reelDrive:.14, reelCharge:.31, lockIn:.58, reward:.51,
@@ -816,7 +807,8 @@ export function reelAudio(duration,ticks,elapsed=0){
     sources.push(source)
   }
   schedule('reel',0)
-  schedule('reelDrive',Math.max(0,duration-7800),1,duration<6000?.52:1)
+  // Cue both layers backwards from the stop, even on the short calm reel.
+  schedule('reelDrive',duration-bank.get('reelDrive').duration*1000,1,duration<6000?.52:1)
   schedule('reelCharge',duration-bank.get('reelCharge').duration*1000)
   // Alternate a light tooth with a heavier one. Ease them together as the
   // wheel slows, so there's no sudden tempo change when accents disappear.

@@ -32,7 +32,7 @@ try{
     if(driver.state!=='reel')throw Error('Unexpected screen '+driver.state)
   })
   await page.waitForSelector('.reel')
-  assert.ok(await page.locator('.reel-art i').count()>=187)
+  assert.ok(await page.locator('.reel-art i').count()>=136)
   // Measure the strip itself, including direction and any CSS transforms.
   async function checkSpin(calm=false){
     const {positions,duration,delay,offset,crossingError}=await page.locator('.reel-track').evaluate(async track=>{
@@ -59,7 +59,7 @@ try{
     })
     assert.ok(crossingError<1,crossingError)
     assert.equal(delay,0)
-    assert.equal(duration,calm?5400:8400)
+    assert.equal(duration,calm?3375:6000)
     const speeds=positions.slice(1).map((x,i)=>positions[i]-x)
     assert.ok(speeds.every((v,i)=>v>0&&(!i||v<speeds[i-1])))
     assert.ok(speeds[0]>speeds[30]*3&&speeds[30]>speeds[59]*20)
