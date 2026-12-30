@@ -3,6 +3,14 @@ import './hud.css'
 import './clay.css'
 import './session.css'
 import './saves.css'
+import './classes.css'
+import './revenge.css'
+import {loseRevenge,spendCrystals} from './revenge.js'
+import {classMenu,CLASS_PRICE} from './classMenu.js'
+import {classes,selectedClass,available,classFor,setClass} from './classes.js'
+import {classArt} from './classArt.js'
+import {classPreview} from './classPreview.js'
+import {mountMastery} from './masteryUI.js'
 import {slotsPage,resetPage,readSlot,saveSlot,eraseSlot,restoreGame} from './saves.js'
 import {Coop} from './coop.js'
 import {Room,normalizeCode} from './room.js'
@@ -33,7 +41,16 @@ const trigger=()=>{
   if(game.reloading||game.opening||game.transition||game.slash||game.item.ammo<=0)return
   input.tap=input.fire=true
 }
-const save=()=>persist('stats',stats)
+const knownClasses=new Set(classes.filter(c=>available(c,stats)))
+function save(){
+  for(const c of classes){
+    if(knownClasses.has(c)||!available(c,stats))continue
+    knownClasses.add(c)
+    stats.newClasses=[...stats.newClasses??[],c.id]
+    notice('Odblokowano klasę • '+c.name)
+  }
+  persist('stats',stats)
+}
 const savePrefs=()=>{
   mix(prefs.volume/100,prefs.muted,prefs.scoreVolume/100)
   updateMusic()
@@ -59,7 +76,7 @@ function stopAudition(){
   auditionTimers.length=0
 }
 const preview=previewer()
-let roll
+let roll,stopPreview,chosen,confirmPurchase
 initUI(prefs.muted)
 const bars=document.querySelectorAll('#theme .meter i')
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -91,6 +108,8 @@ function notice(s){
   timer=setTimeout(()=>$('notice').textContent='',2900)
 }
 function show(next,html=''){
+  stopPreview?.()
+  stopPreview=null
   admin?.dispose()
   admin=null
   stopAudition()
@@ -102,6 +121,11 @@ function show(next,html=''){
   const playing=next==='playing'
   if(next==='home'){
     const r=readSlot(slot)?.run
+    const c=selectedClass(stats)
+    const button=document.querySelector('#front [data-action=classes]')
+    button.style.setProperty('--tone',c.color)
+    button.innerHTML=classArt(c.id)+'<span>Klasy</span><em>'+c.name+'</em>'
+    button.classList.toggle('hasNew',!!stats.newClasses?.length)
     document.querySelector('#front [data-action=play] span').textContent=r?'Kontynuuj':'Graj solo'
     document.querySelector('footer [data-action=slots] span').textContent='Zapis 0'+slot
   }
@@ -169,14 +193,15 @@ function checkpoint(announce=false){
     game.run.hp<=0?'Poczekaj na powrót do walki.':'Nie udało się zapisać gry. Sprawdź pamięć przeglądarki.')
   return ok
 }
-function finish(won){
+function finish(won,killer=game.lastKiller){
   if(!running)return
   running=false
   const guest=game.coop?.guest
   if(!guest){
     eraseSlot(slot)
-    room?.send({type:'end',won})
+    room?.send({type:'end',won,killer})
   }
+  if(!won&&!game.run.sandbox)loseRevenge(killer,game.run.stage)
   const result=endPage(game.run,won,guest)
   closeRoom()
   show(won?'won':'dead',result)
@@ -202,7 +227,7 @@ function connect(code){
       try{
         if(!session.playing){
           if(!session.host&&m.type==='begin')start(m)
-        }else if(!session.host&&m.type==='end')finish(!!m.won)
+        }else if(!session.host&&m.type==='end')finish(!!m.won,m.killer)
         else game.coop.receive(id,m)
       }catch(error){
         console.error(error)
@@ -250,6 +275,16 @@ function reveal(){
 function start(packet){
   try{
     if(!game)game=new Game($('world'),prefs,{
+      teamStage(stage){
+        stats.best=Math.max(stats.best,stage)
+        save()
+      },
+      teamProgress(team){
+        stats.bosses+=Math.max(0,team.bosses-game.run.bosses)
+        stats.kills+=Math.max(0,team.kills-game.run.kills)
+        stats.lvl=Math.max(stats.lvl,team.level)
+        save()
+      },
       kill(e){
         if(game.run.sandbox)return
         stats.kills++
@@ -274,14 +309,16 @@ function start(packet){
       notice('Wybierz zapis bez treningu.')
       return
     }
-    game.coop=room?new Coop(game,room):null
+    const classId=selectedClass(stats).id
+    game.coop=room?new Coop(game,room,classId):null
     if(packet)game.coop.load(packet)
     else if(saved){
+      setClass(saved.run,classId)
       restoreGame(game,saved,stats.unlocked)
       if(Boolean(game.run.teamStreak)!==Boolean(game.coop))game.run.streak=game.run.streakUntil=0
       game.coop?.begin(true)
     }else{
-      game.start(stats.unlocked)
+      game.start(stats.unlocked,classId)
       stats.runs++
       stats.lvl=Math.max(1,stats.lvl)
       save()
@@ -299,16 +336,24 @@ const fittings={scope:0,barrel:0,grip:0,mag:0}
 function armory(i){
   index=(i+WEAPONS.length)%WEAPONS.length
   show('arsenal',armoryPage(index,stats,fittings))
+  mountMastery(WEAPONS[index].id,previewWeapon)
   previewWeapon()
 }
-function previewWeapon(){
-  try{preview.show($('preview'),{id:WEAPONS[index].id,rarity:0},fittings)}
+function previewWeapon(skin=Number(document.querySelector('.gun-bench')?.dataset.finish)||0){
+  try{preview.show($('preview'),{id:WEAPONS[index].id,rarity:0,skin},fittings)}
   catch{notice('Podgląd 3D wymaga WebGL 2.')}
 }
 function cycle(dir){
   if(state!=='playing')return
   const r=game.run,n=r.inventory.length
   if(n>1)game.equip((r.active+dir+n)%n)
+}
+function browseClasses(c,confirm=false){
+  chosen=c
+  confirmPurchase=confirm
+  show('classes',classMenu(stats,c,confirm))
+  try{stopPreview=classPreview($('soldier'),c.id)}
+  catch{notice('Podgląd 3D wymaga WebGL 2.')}
 }
 function activate(a){
   unlockSound()
@@ -362,8 +407,27 @@ function activate(a){
     resume()
     return
   }
+  if(state==='classes'){
+    if(a.startsWith('pick-'))return browseClasses(classFor(a.slice(5)))
+    if(a==='buyClass'&&!available(chosen,stats)){
+      if(!confirmPurchase)return browseClasses(chosen,true)
+      if(!spendCrystals(CLASS_PRICE))return notice('Za mało kryształów.')
+      stats.classes=[...stats.classes??[],chosen.id]
+      save()
+      sfx('level')
+      return browseClasses(chosen)
+    }
+    if(a==='selectClass'&&available(chosen,stats)){
+      stats.newClasses=stats.newClasses?.filter(id=>id!==chosen.id)
+      stats.selectedClass=chosen.id
+      save()
+      show('home')
+      return
+    }
+  }
   if(a.startsWith('view')){armory(Number(a.slice(4)));return}
   switch(a){
+    case 'classes':browseClasses(stats.newClasses?.length?classFor(stats.newClasses[0]):selectedClass(stats));break
     case 'play':start();break
     case 'slots':show('slots',slotsPage(slot));break
     case 'coop':show('coop',coopPage(slot,readSlot(slot)?.run));break
@@ -551,6 +615,7 @@ document.addEventListener('keydown',e=>{
     if(code==='KeyP'||code==='Escape')pause()
     if(code==='KeyR')game.reload()
     if(code==='KeyQ')game.swapWeapon()
+    if(code==='KeyF')game.useAbility()
     if(code==='KeyV')game.melee()
     if(code==='Space'){e.preventDefault();input.jump=true}
     if(code==='KeyC')input.slide=true
@@ -560,9 +625,13 @@ document.addEventListener('keydown',e=>{
   }
   if(code==='Escape'){
     if(state==='pause')resume()
-    else if(['settings','stats','arsenal','controls','leave','admin','slots','reset','coop','lobby','connecting'].includes(state))back()
+    else if(['classes','settings','stats','arsenal','controls','leave','admin','slots','reset','coop','lobby','connecting'].includes(state))back()
   }else if(state==='pause'&&code==='KeyP')resume()
   else if(state==='home'&&code==='Enter'&&document.activeElement===document.body)activate('play')
+  else if(state==='classes'&&code.startsWith('Arrow')){
+    e.preventDefault()
+    browseClasses(classes[(classes.indexOf(chosen)+(['ArrowLeft','ArrowUp'].includes(code)?-1:1)+classes.length)%classes.length])
+  }
   else if(state==='arsenal'&&code.startsWith('Arrow'))activate(code==='ArrowLeft'?'prev':'next')
   else if(state==='cards'&&/^[1-3]$/.test(e.key)&&performance.now()>=cardsReadyAt)activate('card'+(Number(e.key)-1))
   else if(state==='loot'&&code==='KeyE')activate('take')
@@ -573,7 +642,7 @@ document.addEventListener('keydown',e=>{
     list[(i+(code==='ArrowDown'||code==='ArrowRight'?1:-1)+list.length)%list.length].focus()
   }
 })
-for(const id of ['look','stick','aim','shoot','refill','use','jump','slide','knife','crouch']){
+for(const id of ['look','stick','aim','shoot','refill','use','jump','slide','knife','crouch','powerTouch']){
   const el=$(id)
   let x=0,y=0,pointer
   el.onpointerdown=e=>{
@@ -590,6 +659,7 @@ for(const id of ['look','stick','aim','shoot','refill','use','jump','slide','kni
     }
     if(id==='refill')game.reload()
     if(id==='knife')game.melee()
+    if(id==='powerTouch')game.useAbility()
     if(id==='use')game.interact()
   }
   el.onpointermove=e=>{

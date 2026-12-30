@@ -112,6 +112,8 @@ function overhead({world,render,prefs},cx,cz,scale){
 }
 
 export function terrain(g){
+  document.querySelector('#hud .vendetta-banner')?.remove()
+  document.getElementById('boss')?.classList.toggle('vendetta',!!g.boss?.revenge)
   const b=g.arena.bounds
   const cx=(b.minX+b.maxX)/2,cz=(b.minZ+b.maxZ)/2
   const scale=Math.min((width-32)/(b.maxX-b.minX),(height-32)/(b.maxZ-b.minZ))
@@ -152,6 +154,12 @@ function special(c,x,z,elite,time){
   rect(c,0,0,size,size,.21,tint)
   rect(c,0,0,size-1.6,size-1.6,.1,elite?'#8a218d':'#d73322')
   c.restore()
+}
+function nemesis(c){
+  disc(c,0,0,3.54,'#300d25','#ff173d',.72)
+  rect(c,0,-.55,4.2,3.5,.75,'#fff5dc')
+  rect(c,0,1.52,2.38,1.4,.15,'#fff5dc')
+  for(const s of [-1,1])rect(c,s,-.22,1.04,1.23,.1,'#da153f')
 }
 export function radar(g,position=g.pos,yaw=g.yaw){
   const c=document.getElementById('map').getContext('2d')
@@ -196,7 +204,10 @@ export function radar(g,position=g.pos,yaw=g.yaw){
   }
   for(const e of g.enemies.list){
     const {x,z}=e.position
-    if(e.cfg.standard){
+    if(e.revenge){
+      disc(c,x,z,(4.6+.78*Math.sin(g.time*6))*marker,'#ff0a3859')
+      symbol(c,nemesis,x,z,marker)
+    }else if(e.cfg.standard){
       disc(c,x,z,(2.75+.3*Math.sin(g.time*5))*marker,'#ffb835','#391527',.5*marker)
       disc(c,x,z,1.35*marker,'#33162c')
     }else if(e.elite||e.boss)special(c,x,z,e.elite,g.time)

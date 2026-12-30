@@ -19,7 +19,7 @@ try{
   assert.equal(await page.evaluate(()=>players.length),0)
   await page.keyboard.press('1')
   await playing()
-  assert.equal(await page.locator('footer small').textContent(),'V 2.3.0')
+  assert.equal(await page.locator('footer small').textContent(),'V 2.4.0')
   assert.ok(await page.evaluate(()=>players[0].loop&&Math.abs(players[0].duration-96)<.05))
   await page.waitForFunction(()=>[...document.querySelectorAll('.meter i')].some(i=>i.style.transform&&i.style.transform!=='scaleY(0.12)'))
   await page.evaluate(()=>{players[0].currentTime=95.7})
@@ -52,5 +52,5 @@ try{
   await playing()
   assert.ok(await page.evaluate(t=>players[0].currentTime>=t,t))
   assert.deepEqual(errors,[])
-  console.log('2.3.0 menu music, loop, meter, saved settings, mute, combat and return OK')
+  console.log('2.4.0 menu music, loop, meter, saved settings, mute, combat and return OK')
 }finally{await browser.close()}

@@ -1,6 +1,9 @@
 import * as THREE from 'three'
 import { WEAPONS, arsenalById } from './arsenal.js'
 import { specialFront, spinDisc } from './specialWeapons.js'
+import { classArmor } from './classArmor.js'
+import { equippedSkin } from './mastery.js'
+import { applyFinish } from './weaponFinish.js'
 export { WEAPONS, shotPattern } from './arsenal.js'
 
 const TRIM = [0x807b7b, 0x58dd79, 0x519cff, 0xb265ff, 0xffc442]
@@ -760,15 +763,18 @@ function buildGun(id, rarity, mods = {}) {
   return { group, ...parts, id, weapon, small, energy, eye, front, hold, kick, grip, accent, optical, sightZ, mods:{mag,grip,barrel,scope} }
 }
 
-export function createWeaponModel(id, rarity = 0, mods = {}) {
+export function createWeaponModel(id, rarity = 0, mods = {}, skin = 0) {
   const { group } = buildGun(id, rarity, mods)
+  applyFinish(group,skin)
   const center = new THREE.Box3().setFromObject(group).getCenter(new THREE.Vector3())
   center.divideScalar(group.scale.x)
   for (const child of group.children) child.position.sub(center)
   return group
 }
 
+const defaultGloves={hide:LEATHER,steel:HIDE,ink:SEAM,white:CUFF,light:THREAD,navy:FABRIC}
 function addArms(rig) {
+  const {hide:LEATHER,steel:HIDE,ink:SEAM,white:CUFF,light:THREAD,navy:FABRIC}=rig.gloves
   const { group, hold, grip, id, small } = rig
   const right = batch(), left = batch(), sleeve = batch()
   right.segment(FABRIC, [50,-133,39], [262,-236,363], 107,109,17)
@@ -838,7 +844,7 @@ function addArms(rig) {
   sleeve.box(BLACK,0,70,78,36,5,20,2)
   sleeve.box(BRASS,0,73,78,21,4,8)
   sleeve.box(DARK,0,0,128,112,112,16,17)
-  sleeve.box(STEEL,0,4,197,110,117,115,16)
+  sleeve.box(rig.gloves.edge??STEEL,0,4,197,110,117,115,16)
   sleeve.box(DARK,0,62,197,74,7,92,3)
   for(const s of [-1,1]) {
     sleeve.segment(BRASS,[s*24,67,211],[0,67,190],11,4,1)
@@ -994,7 +1000,8 @@ export const SLASH_DURATION=.56
 
 // Model the blade, glove and wrist in the same units as the firearms.
 // The trail samples the edge's previous poses, including on slow frames.
-function makeKnife(scene){
+function makeKnife(scene,gloves){
+  const {hide:LEATHER,white:HIDE,ink:SEAM}=gloves
   const group=new THREE.Group(), hand=new THREE.Group()
   group.name='Cios nożem'
   hand.scale.setScalar(.001)
@@ -1091,10 +1098,12 @@ export function createViewmodel(scene) {
     knife=null
     rig = null
   }
-  function equip(id, rarity = 0, mods = {}) {
+  function equip(id, rarity = 0, mods = {}, classId) {
     const previous=rig?.weapon.id===id?rig.mods:null
     dispose()
     rig = buildGun(id, rarity, mods)
+    applyFinish(rig.group,equippedSkin(id))
+    rig.gloves=classArmor(classId)??defaultGloves
     if(previous) {
       const added=Object.keys(rig.mods).filter(key=>rig.mods[key]>previous[key])
       if(added.length)rig.install={keys:new Set(added),age:0}
@@ -1168,7 +1177,7 @@ export function createViewmodel(scene) {
     group.rotation.z+=.055*brace-sliding*.27*hip
     group.position.x-=.026*brace*Math.min(1,aspect)
     group.position.y+=.018*brace-(sliding*.024+vertical*.0017)*hip
-    if(slash&&!knife)knife=makeKnife(scene)
+    if(slash&&!knife)knife=makeKnife(scene,rig.gloves)
     if(knife)knife.update(slash,aspect)
     const tuck=THREE.MathUtils.smoothstep(slash,0,.09)-THREE.MathUtils.smoothstep(slash,.402,SLASH_DURATION)
     group.visible=tuck<1

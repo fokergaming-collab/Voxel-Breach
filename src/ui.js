@@ -1,3 +1,5 @@
+import {revengeStats,revengeEnd} from './revenge.js'
+import {classFor} from './classes.js'
 import {logo} from './logo.js'
 import {Users,Save,Copy,Clock3,Radio} from 'lucide'
 import {TEAM_COLORS} from './teammate.js'
@@ -33,6 +35,7 @@ export function initUI(muted){
   $('menu').innerHTML=`<div id="front">${logo}<nav>
     ${btn('play','Graj solo','Play','primary')}
     ${btn('coop','Kooperacja','Users')}
+    ${btn('classes','Klasy','ShieldPlus')}
     ${btn('arsenal','Arsenał','Rifle')}
     ${btn('stats','Statystyki','ChartNoAxesColumn')}
     ${btn('settings','Ustawienia','Settings')}
@@ -44,11 +47,11 @@ export function initUI(muted){
     </button>
     <div id="tools"></div>
   </div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.3.0</small></footer>`
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.4.0</small></footer>`
   tools(muted)
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`
-    <div id="shade"></div><div id="danger"></div><div id="damageDir"></div>
+    <div id="shade"></div><div id="powerLight" hidden></div><div id="power" class="ability"></div><div id="danger"></div><div id="damageDir"></div>
     <div id="team" class="outlined"></div><div id="teamNotice"></div>
     <div id="pauseHint"><kbd>Esc</kbd> Pauza</div>
     <div id="radar"><canvas width="352" height="384" id="map" aria-label="Minimapa areny"></canvas>${mapKey()}</div>
@@ -73,7 +76,7 @@ export function initUI(muted){
     <div id="messages" class="outlined"></div><div id="prompt" class="outlined"></div><div id="intro"></div>
     <div id="transition" hidden></div>`
   $('touch').innerHTML=`<div id="stick"><i></i></div><div id="look"></div><div class="touch-top">${square('pause','Pause','Pauza')}${square('cycle','Rifle','Zmień broń')}</div>
-    <button id="shoot">${icon('Crosshair')}</button><button id="aim">${icon('Focus')}</button>
+    <button id="powerTouch" class="ability" aria-label="Umiejętność klasy"></button><button id="shoot">${icon('Crosshair')}</button><button id="aim">${icon('Focus')}</button>
     <button id="jump" aria-label="Skok">${icon('ChevronsUp')}</button>
     <button id="crouch" aria-label="Kucanie" aria-pressed="false">${icon('ChevronsUp')}</button>
     <button id="knife" aria-label="Cios nożem">${icon('Knife')}</button>
@@ -84,7 +87,7 @@ export function panel(title,content,subtitle='',cls='',close=true){
     ${subtitle?'<small>'+subtitle+'</small>':''}<h2>${title}</h2>${content}</section>`
 }
 export function controlsPage(){
-  const controls=[['W A S D','Ruch'],['Shift','Sprint'],['Spacja','Skok / pomiń animację'],['C','Wślizg'],['X','Kucanie (przytrzymaj)'],['LPM','Strzał'],['PPM','Celowanie'],['V','Cios nożem'],['R','Przeładowanie'],['1–0 / Rolka','Zmiana broni'],['Q','Poprzednia broń'],['E','Skrzynia / portal'],['Q','Zostaw broń w skrzyni'],['Esc / P','Pauza']]
+  const controls=[['W A S D','Ruch'],['Shift','Sprint'],['Spacja','Skok / pomiń animację'],['C','Wślizg'],['X','Kucanie (przytrzymaj)'],['LPM','Strzał'],['PPM','Celowanie'],['V','Cios nożem'],['F','Umiejętność klasy'],['R','Przeładowanie'],['1–0 / Rolka','Zmiana broni'],['Q','Poprzednia broń'],['E','Skrzynia / portal'],['Q','Zostaw broń w skrzyni'],['Esc / P','Pauza']]
   return panel('Sterowanie',`<div class="keys">${controls.map(([key,desc])=>'<div><span>'+desc+'</span><kbd>'+key+'</kbd></div>').join('')}</div>
     <p>Drzewa i budynki na minimapie to stałe elementy terenu. Zielony plus oznacza apteczkę. Podejdź do niej, żeby odzyskać do 5 PZ. Liczba pod mapą pokazuje, ile apteczek zostało.</p>
     <p>Na arenie 5 miniboss zostawia skrzynię z bronią automatyczną. Kolejne skrzynie czekają po każdym bossie. Pokonaj wszystkich wrogów, wybierz karty za awanse (1–3) i otwórz skrzynię przed przejściem przez portal.</p>
@@ -92,7 +95,7 @@ export function controlsPage(){
     <p class="mobileInfo">Na ekranie dotykowym poruszaj się lewym kciukiem. Przeciągaj po prawej stronie, aby celować. Przytrzymaj celownik, aby strzelać. Dotknij strzałek w dół, żeby kucnąć lub wstać.</p>`)
 }
 export function scorePage(stats){
-  return panel('Statystyki',`<div class="records">${[['Trophy','Najwyższy poziom gry',stats.best],['ChevronsUp','Najwyższy poziom postaci',stats.lvl],['Skull','Eliminacje',stats.kills],['Flame','Najdłuższa seria solo',stats.streak||0],['Target','Pokonani bossowie',stats.bosses],['Play','Rozgrywki',stats.runs],['Rifle','Odkryte bronie',stats.unlocked.length+' / '+WEAPONS.length]].map(([i,k,v])=>'<div>'+icon(i)+k+'<b>'+v+'</b></div>').join('')}</div><p>Wyniki zapisane w tej przeglądarce.</p>`)
+  return panel('Statystyki',`<div class="records">${[['Trophy','Najwyższy poziom gry',stats.best],['ChevronsUp','Najwyższy poziom postaci',stats.lvl],['Skull','Eliminacje',stats.kills],['Flame','Najdłuższa seria solo',stats.streak||0],['Target','Pokonani bossowie',stats.bosses],['Play','Rozgrywki',stats.runs],['Rifle','Odkryte bronie',stats.unlocked.length+' / '+WEAPONS.length]].map(([i,k,v])=>'<div>'+icon(i)+k+'<b>'+v+'</b></div>').join('')}</div>${revengeStats()}<p>Wyniki zapisane w tej przeglądarce.</p>`)
 }
 export function armoryPage(index,stats,mods={}){
   const w=WEAPONS[index]
@@ -137,7 +140,7 @@ export function pausePage(game,slot){
       <div class="vitals"><span>${heart}${r.hp}/${r.maxHp}</span><span>${star}Poz. ${r.level}</span><span>${skull}${r.kills}</span></div>
     </div>
     <nav>
-      <div class="modeTag">${mode} <span>${coop?'Gra trwa':'Zapis 0'+slot}</span></div>
+      <div class="modeTag">${classFor(r.classId).name} · ${mode} <span>${coop?'Gra trwa':'Zapis 0'+slot}</span></div>
       ${btn('resume','Wznów','Play','primary')}
       ${guest?'':btn('save','Zapisz grę','Save')}
       ${btn('settings','Ustawienia','Settings')}
@@ -171,5 +174,6 @@ export function endPage(r,won=false,guest=false){
   const t=Math.floor(r.elapsed)
   return panel(won?'Zwycięstwo!':'Koniec gry',`${won?'<div class="victory">'+icon('Trophy')+' 10 etapów · 10 bossów</div>':''}
     <div class="numbers"><div>Poziom gry<b>${r.stage}</b></div><div>Eliminacje<b>${r.kills}</b></div><div>Czas<b>${Math.floor(t/60)}:${('0'+t%60).slice(-2)}</b></div></div>
+    ${!won&&!r.sandbox?revengeEnd():''}
     <nav>${guest?'':btn('play','Zagraj ponownie','RotateCw','primary')}${btn('home','Menu główne','ArrowLeft')}</nav>`,'Poziom postaci '+r.level,'centered',false)
 }

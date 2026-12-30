@@ -2,12 +2,14 @@ import * as T from 'three'
 import {arsenalById,WEAPONS} from './arsenal.js'
 import {spinDisc} from './specialWeapons.js'
 import {createWeaponModel} from './weapons.js'
+import {classArmor,dressClass} from './classArmor.js'
 
 export const TEAM_COLORS=['#38dcff','#ffad31','#74fb9b','#d198ff']
 const {damp,clamp,smoothstep}=T.MathUtils
 const vec=(...a)=>new T.Vector3(...a)
-const ink=0x101524, navy=0x26334c, steel=0x536889, edge=0x849ab5
-const white=0xe6edf7, ice=0xb3cadb, rubber=0x191d29, hide=0x7d4830, copper=0xd89146
+const standard={ink:0x101524,navy:0x26334c,steel:0x536889,edge:0x849ab5,
+  white:0xe6edf7,ice:0xb3cadb,hide:0x7d4830,copper:0xd89146}
+const rubber=0x191d29
 const sides=[-1,1]
 
 // Detached joints describe the pose in metres relative to the player's feet.
@@ -19,8 +21,9 @@ function armour(root){
     parent.add(joint)
     return joint
   }
-  function box(joint,color,x,y,z,w,h,d,unlit=false){
-    const local=new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)
+  function box(joint,color,x,y,z,w,h,d,unlit=false,roll=0,pitch=0){
+    const local=new T.Matrix4().makeRotationFromEuler(new T.Euler(pitch,0,roll))
+      .scale(vec(w,h,d)).setPosition(x,y,z)
     const batch=unlit?lights:plates
     batch.push({joint,color,local})
   }
@@ -103,34 +106,51 @@ function limb(parent,part,length,px,py,pz){
   return {upper,lower,end,place}
 }
 
-export function createTeammate(scene,slot=0,{marker=true}={}){
+export function createTeammate(scene,slot=0,{marker=true,classId}={}){
   const accent=TEAM_COLORS[slot]??TEAM_COLORS[0]
   const root=new T.Group()
   root.name='Gracz '+(slot+1)
   scene.add(root)
+  let style=classArmor(classId),animate=rig(root,accent,marker,style)
+  function update(dt,state){
+    const next=classArmor(state.classId??classId)
+    if(style!==next){
+      for(const child of [...root.children])release(child)
+      style=next
+      animate=rig(root,accent,marker,style)
+    }
+    animate(dt,state)
+  }
+  return {root,update,dispose:()=>release(root)}
+}
+
+function rig(root,accent,marker,style){
+  const {ink,navy,steel,edge,white,ice,hide,copper}=style??standard
   const shadow=marker?groundShadow(root):null
   const {box,part,bind}=armour(root)
   const pose=new T.Group(),body=part(pose),helmet=part(body)
   // Helmet, comms and layered visor. The band continues onto the backpack
   // so partners are identifiable from behind and in the dark arenas.
-  box(helmet,ink,0,0,0,.456,.415,.434)
-  box(helmet,white,0,.145,.007,.49,.136,.476)
-  box(helmet,ice,0,.226,.018,.387,.057,.372)
-  box(helmet,accent,0,.191,-.015,.094,.142,.456)
-  box(helmet,steel,0,.108,-.209,.482,.041,.134)
-  box(helmet,ink,0,.012,-.218,.446,.173,.077)
-  box(helmet,0x0d334f,0,.016,-.259,.373,.116,.016)
-  box(helmet,accent,0,.021,-.27,.346,.065,.016,true)
-  box(helmet,accent,0,-.015,-.27,.202,.036,.014,true)
-  box(helmet,0xeaffff,-.07,.041,-.28,.157,.014,.006,true)
-  box(helmet,0xeaffff,.035,.041,-.28,.025,.014,.006,true)
-  box(helmet,steel,0,-.13,-.202,.258,.139,.103)
-  box(helmet,navy,0,-.133,-.248,.163,.101,.063)
-  for(let i=-1;i<=1;i++)box(helmet,ink,i*.043,-.133,-.283,.022,.066,.01)
-  box(helmet,navy,0,-.045,.21,.376,.232,.053)
-  box(helmet,accent,0,.013,.242,.267,.036,.016,true)
-  box(helmet,ink,-.263,.167,.076,.023,.264,.023)
-  box(helmet,accent,-.263,.288,.076,.034,.045,.034,true)
+  if(!style){
+    box(helmet,ink,0,0,0,.456,.415,.434)
+    box(helmet,white,0,.145,.007,.49,.136,.476)
+    box(helmet,ice,0,.226,.018,.387,.057,.372)
+    box(helmet,accent,0,.191,-.015,.094,.142,.456)
+    box(helmet,steel,0,.108,-.209,.482,.041,.134)
+    box(helmet,ink,0,.012,-.218,.446,.173,.077)
+    box(helmet,0x0d334f,0,.016,-.259,.373,.116,.016)
+    box(helmet,accent,0,.021,-.27,.346,.065,.016,true)
+    box(helmet,accent,0,-.015,-.27,.202,.036,.014,true)
+    box(helmet,0xeaffff,-.07,.041,-.28,.157,.014,.006,true)
+    box(helmet,0xeaffff,.035,.041,-.28,.025,.014,.006,true)
+    box(helmet,steel,0,-.13,-.202,.258,.139,.103)
+    box(helmet,navy,0,-.133,-.248,.163,.101,.063)
+    for(let i=-1;i<=1;i++)box(helmet,ink,i*.043,-.133,-.283,.022,.066,.01)
+    box(helmet,navy,0,-.045,.21,.376,.232,.053)
+    box(helmet,accent,0,.013,.242,.267,.036,.016,true)
+    box(helmet,ink,-.263,.167,.076,.023,.264,.023)
+    box(helmet,accent,-.263,.288,.076,.034,.045,.034,true)
+  }
 
   box(body,navy,0,.227,0,.441,.586,.32)
   box(body,ink,0,.541,0,.34,.147,.31)
@@ -150,10 +170,12 @@ export function createTeammate(scene,slot=0,{marker=true}={}){
   for(let i=0;i<3;i++)box(body,accent,0,.265+i*.069,.361,.173,.031,.023,true)
 
   const limbs=sides.map(side=>{
-    box(helmet,white,side*.174,-.116,-.162,.082,.139,.169)
-    box(helmet,steel,side*.234,-.025,.032,.074,.221,.204)
-    box(helmet,navy,side*.273,-.023,.031,.025,.164,.148)
-    box(helmet,accent,side*.288,-.023,.031,.014,.085,.081)
+    if(!style){
+      box(helmet,white,side*.174,-.116,-.162,.082,.139,.169)
+      box(helmet,steel,side*.234,-.025,.032,.074,.221,.204)
+      box(helmet,navy,side*.273,-.023,.031,.025,.164,.148)
+      box(helmet,accent,side*.288,-.023,.031,.014,.085,.081)
+    }
     box(body,hide,side*.259,.056,0,.093,.173,.172)
     box(body,copper,side*.259,.089,-.09,.078,.034,.014)
     box(body,ice,side*.174,.322,.282,.076,.395,.092)
@@ -187,6 +209,7 @@ export function createTeammate(scene,slot=0,{marker=true}={}){
     for(let i=-1;i<=1;i++)box(glove,hide,side*.036,0,i*.041,.091,.109,.034)
     return {side,arm,leg,shoulder:vec(side*.305,.444,0),hip:vec()}
   })
+  const animateKit=style&&dressClass(style,{box,part,body,helmet,limbs,accent})
   const signal=part(pose)
   if(marker){
     box(signal,accent,0,0,0,.205,.048,.205,true)
@@ -203,14 +226,15 @@ export function createTeammate(scene,slot=0,{marker=true}={}){
   box(flash,0xffe6a1,0,0,-.056,.174,.038,.089,true)
   box(flash,0xffe6a1,0,0,-.056,.042,.152,.073,true)
   const bake=bind()
-  let gun,weapon,small,magazine,bolt,rotor,disc,barrel,trim,kit
+  let gun,weapon,small,magazine,bolt,rotor,disc,barrel,trim,kit,skin,stealth=false
   let time=0,stride=0,walk=0,run=0,air=0,downed=0,lastShot,fireAge=1,strafe=0,forward=1
-  function equip(w,rarity,mods){
+  function equip(w,rarity,mods,finish){
     if(gun)release(gun)
     weapon=w
     trim=rarity
     small=['pistol','revolver'].includes(w.frame||w.id)
-    gun=createWeaponModel(w.id,rarity,mods)
+    skin=finish
+    gun=createWeaponModel(w.id,rarity,mods,skin)
     magazine=gun.getObjectByName('Magazynek')
     bolt=gun.getObjectByName('Zamek')
     rotor=gun.getObjectByName('Bęben')
@@ -229,9 +253,20 @@ export function createTeammate(scene,slot=0,{marker=true}={}){
     const w=arsenalById.get(state.weapon)??WEAPONS[0]
     const mods=state.mods
     const code=['barrel','mag','grip','scope'].reduce((n,k)=>4*n+clamp(mods?.[k]|0,0,3),0)
-    if(w!==weapon||trim!==rarity||kit!==code){
+    const finish=clamp(state.skin|0,0,6)
+    const changed=w!==weapon||trim!==rarity||kit!==code||finish!==skin
+    if(changed){
       kit=code
-      equip(w,rarity,{barrel:code>>6,mag:code>>4&3,grip:code>>2&3,scope:code&3})
+      equip(w,rarity,{barrel:code>>6,mag:code>>4&3,grip:code>>2&3,scope:code&3},finish)
+    }
+    if(stealth!==!!state.stealth||stealth&&changed){
+      stealth=!!state.stealth
+      root.traverse(o=>{
+        if(!o.isMesh||o===shadow)return
+        o.material.opacity=stealth?(o.name==='Wizjer'?.68:.27):1
+        o.material.transparent=stealth
+        o.material.needsUpdate=true
+      })
     }
     // Keep the planted foot behind the centre of mass while strafing or
     // backing up. Ignore spawn jumps and repeated network positions.
@@ -244,7 +279,7 @@ export function createTeammate(scene,slot=0,{marker=true}={}){
     root.rotation.y=yaw
     if(shadow){
       shadow.position.y=.024-feet
-      shadow.visible=feet<1.6
+      shadow.visible=!stealth&&feet<1.6
       shadow.material.opacity=.49-.23*Math.min(1,feet)
     }
     time+=dt
@@ -282,7 +317,7 @@ export function createTeammate(scene,slot=0,{marker=true}={}){
     body.rotation.set(lean,cut*(sweep-.5)*.8,-.028*Math.sin(stride)*gait)
     helmet.position.set(.05*aim,.795,-.038-.035*aim)
     helmet.rotation.set(.77*focus-lean*.7-.49*downed-.24*load,-body.rotation.y,-.086*aim)
-    signal.position.y=body.position.y+1.285-.15*sit-.21*downed+.016*Math.sin(time*4)
+    signal.position.y=body.position.y+(style?1.52:1.285)-.15*sit-.21*downed+.016*Math.sin(time*4)
     grip.rotation.set(focus-lean-.17*(1-aim)-.41*run+.19*load+.18*recoil-.55*downed,.083+.41*run+.24*load,-.59*load)
     grip.position.set(.123-.058*aim,.45+.16*aim-.078*run+.046*bob+.07*load,-(small?.475:.363)+.058*recoil)
     blade.rotation.set(-1.6*sweep,1.18*(2*sweep-1),-.42*cut,'YXZ')
@@ -313,11 +348,12 @@ export function createTeammate(scene,slot=0,{marker=true}={}){
       arm.place(shoulder)
     }
     blade.scale.setScalar(cut)
+    animateKit?.(time)
     pose.updateMatrixWorld()
     gun.visible=cut<.23
     gun.matrix.copy(grip.matrixWorld).scale(gun.scale)
     gun.matrixWorldNeedsUpdate=true
     bake()
   }
-  return {root,update,dispose:()=>release(root)}
+  return update
 }

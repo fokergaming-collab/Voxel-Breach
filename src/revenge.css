@@ -1,0 +1,55 @@
+#boss.vendetta.elite span{color:#ffd7ce}
+#boss.vendetta.elite i{background:linear-gradient(#ffbbb2 0 23%,#fd234c 23% 76%,#991835 76%)}
+#hud .vendetta-banner{
+  --red:#ff435e;position:absolute;inset:0;pointer-events:none;z-index:2;
+  animation:vendetta-in 4s both ease-out;
+}
+.vendetta-banner::before{
+  content:"";position:absolute;inset:0;animation:vendetta-dim 1.25s both ease-out;
+  background:radial-gradient(ellipse at center,#1c071523 10%,#31041be8 88%)
+}
+.vendetta-banner section{
+  display:flex;align-items:center;justify-content:center;gap:.83em;
+  position:absolute;bottom:calc(50% + clamp(53px,13vmin,142px) + clamp(17px,3.6vmin,34px) + 4px);left:50%;transform:translateX(-50%);
+  width:max-content;text-align:left;padding:.42em 1.85em .55em;
+  background:linear-gradient(100deg,#310d1fe0,#170d20f5,#420e28e0);
+  clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);
+  border-block:.1em solid var(--red);font-size:clamp(11px,min(2.36vh,1.77vw),32px);
+  letter-spacing:.03em;text-shadow:0 .09em #130b1b;
+}
+.vendetta-banner section>svg{width:3.26em;color:var(--red);filter:drop-shadow(0 0 .53em #ff00378c)}
+.vendetta-banner section span{display:block;color:var(--red);letter-spacing:.14em}
+.vendetta-banner section strong{display:block;color:#fff4db;font:400 1.52em/1.1 var(--face);margin:.1em 0;white-space:nowrap}
+.vendetta-banner b,.vendetta-card b,.vendetta-stats span{display:inline-flex;align-items:center;gap:.26em}
+.vendetta-banner b,.vendetta-card b{margin-left:.5em;color:#93faff;font-weight:400}
+.vendetta-banner b svg,.vendetta-card b svg{width:1.04em}
+#hud .vendetta-banner.paid{--red:#93faff;animation-duration:2.7s}
+.vendetta-banner.paid::before{display:none}
+.vendetta-banner.paid section{background:linear-gradient(110deg,#133a50e8,#110f24ee,#173545e8)}
+.vendetta-banner.paid section>svg{filter:drop-shadow(0 0 .52em #86dfff88)}
+.vendetta-card,.vendetta-stats{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:10px 12px;border:1px solid #ec40574a;border-radius:8px;margin:12px auto;
+  background:linear-gradient(105deg,#56172cbb,#201326d4);text-align:left;
+  font:400 clamp(18px,2.4vh,24px)/1.1 var(--face)
+}
+.vendetta-card>svg,.vendetta-stats svg{width:1.25em;flex-shrink:0;color:#ff5870}
+.vendetta-card strong{color:#ffe8c9;font-weight:400}
+.vendetta-card span{display:block;margin-top:3px;font:600 13px/1.15 Barlow,Arial,sans-serif;color:#f6cbcf}
+.vendetta-stats{background:#071526a8;border-color:#96ebff24}
+.vendetta-stats b{color:#a1edff}
+@keyframes vendetta-in{0%{opacity:0;transform:translateY(-9px)}7%,84%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes vendetta-dim{0%,16%{opacity:1}100%{opacity:0}}
+@media(orientation:portrait){
+  .vendetta-banner section{top:calc(var(--gap) + var(--map-height) + 4.5em);bottom:auto;font-size:min(3.35vw,1.92vh)}
+}
+@media(orientation:landscape) and (max-height:550px){
+  .vendetta-banner section{font-size:clamp(10px,2.85vh,15px)}
+  #hud:has(.vendetta-banner) #boss.vendetta span{visibility:hidden}
+  #hud:has(.vendetta-banner) #boss.vendetta{top:calc(50% - clamp(53px,13vmin,142px) - clamp(17px,3.6vmin,34px) - 1.8em)}
+}
+@media(prefers-reduced-motion:reduce){
+  .vendetta-banner::before{display:none}
+  #hud .vendetta-banner{animation-name:vendetta-static}
+  @keyframes vendetta-static{0%,90%{opacity:1}100%{opacity:0}}
+}

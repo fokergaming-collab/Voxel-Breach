@@ -1,8 +1,32 @@
-# Voxel Breach 2.3.0
+# Voxel Breach 2.4.0
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
 Voxel Breach to strzelanka roguelike z widokiem z pierwszej osoby. Graj solo lub zaproś do trzech znajomych. Przejdź przez 100 proceduralnie generowanych aren, pokonaj 10 bossów i wejdź do ostatniego portalu. Gra wymaga przeglądarki z WebGL 2.
+
+## Klasy postaci
+
+W menu **Klasy** wybierz postać przed grą solo, wznowieniem zapisu lub dołączeniem do drużyny. Kliknij ikonę i przeciągnij model, aby zobaczyć pancerz z obu stron. Zatwierdź przyciskiem **Wybierz klasę**. Podczas walki użyj **F** lub dotknij kolorowej ikony. Pierścień pokazuje czas działania mocy, a potem czas pozostały do jej odnowienia. Odnowa liczy się od aktywacji i przechodzi na następną arenę. Zmiana klasy przed wznowieniem kończy aktywny efekt i zachowuje pozostały czas odnowy.
+
+| Klasa | Moc | Odnowa | Cecha pasywna | Jak odblokować |
+|---|---|---|---|---|
+| Tytan | Bastion blokuje obrażenia na 4 s | 24 s | 10% mniej otrzymywanych obrażeń | Od początku |
+| Widmo | Przeskok do 10 m przed siebie, do pierwszej przeszkody | 9 s | Ruch szybszy o 12% | Od początku |
+| Berserker | Furia podwaja szybkostrzelność na 6 s i pozwala przytrzymać spust | 22 s | 20% więcej obrażeń broni palnej poniżej połowy PZ | 100 eliminacji |
+| Medyk | Strefa życia leczy drużynę w promieniu 5 m po 4 PZ/s przez 7 s | 35 s | Apteczka przywraca do 8 PZ | Arena 6 |
+| Inżynier | Strażnik strzela do widocznych wrogów do 22 m przez 12 s | 30 s | Przeładowanie krótsze o 15% | Pierwszy pokonany boss |
+| Zabójca | Zasłona ukrywa na 5 s i podwaja obrażenia noża. Strzał przerywa efekt | 24 s | Poza ukryciem nóż zadaje o 25% więcej obrażeń | Seria 8 eliminacji solo |
+| Władca Szczelin | Kolaps przez 5 s zadaje obrażenia i wciąga wrogów w promieniu 8 m. Bossów nie przesuwa | 26 s | Trafienie krytyczne spowalnia wrogów poza bossami na 0,8 s | Arena 31 |
+
+## Zemsta
+
+Po porażce w **Statystykach** zobaczysz imię oprawcy i miejsce rewanżu. W nowej grze na arenie od 2 do 4 wróg pojawi się jako elita z koroną i czerwoną czaszką na radarze. Uciekaj po skosie przed wybuchami ułożonymi w krzyż. Pokonanie go daje **250 kryształów**. Za 500 można odblokować wybraną klasę wcześniej. W kooperacji drużyna poluje na oprawcę gospodarza. Po całkowitej porażce drużyny każdy zapamięta przeciwnika, który powalił ostatniego gracza.
+
+## Mistrzostwo broni
+
+Każdy z 34 modeli ma własne 30 poziomów. Za eliminację z tej broni dostajesz 10 XP, za elitę 30 XP, a za bossa 100 XP. Pierwszy awans kosztuje 30 XP, każdy kolejny o 10 więcej. Za każde z czterech wyzwań w **Arsenale** dostaniesz jednorazowo 250 XP. Postępy mistrzostwa są indywidualne również w drużynie.
+
+Na poziomach 5, 10, 15, 20, 25 i 30 odblokujesz kolejno skórki **Pustynia, Wojsko, Neon, Złoto, Diament i Otchłań**. W Arsenale wybierz próbkę, obejrzyj ją na modelu i kliknij **Załóż**. Animacja Otchłani respektuje systemowe ograniczenie ruchu. Mistrzostwo, klasy i kryształy pozostają po śmierci i są wspólne dla trzech zapisów w tej przeglądarce. Trening nie przyznaje nagród.
 
 ## Nowości w wersji 2.3.0
 
@@ -22,7 +46,7 @@ Podczas gry naciśnij **Esc** lub **P**. Przycisk **Zapisz grę** zachowa stan a
 2. Pozostali gracze wybierają **Kooperacja**, wpisują kod i naciskają **Dołącz**. Gospodarz rozpoczyna grę, gdy wszyscy są w pokoju. Po starcie skład jest zamknięty.
 3. Zapowiedzi etapów i bossów z muzyką zaczynają się wspólnie po wczytaniu areny. Gospodarz może pominąć scenę dla całej drużyny. Na pozostałych poziomach słychać krótki motyw etapu. Menu otwarte klawiszem **Esc** lub **P** nie zatrzymuje walki.
 4. Na nowych arenach w kooperacji jest około 10% mniej wrogów niż solo. Zdrowie wrogów, w tym elit, posiłków i bossów, wynosi 1,7× wartości z trybu solo przy dwóch graczach, 2,4× przy trzech i 3,1× przy czterech. Po odejściu gracza wrogowie zachowują aktualny procent zdrowia.
-5. Każdy ma własny zapas amunicji i zdrowia. Kolor pancerza odpowiada znacznikowi na minimapie. Jeśli sojusznik przetrwa 8 sekund lub oczyści arenę, powalony gracz wraca z połową maksymalnego zdrowia. Każdą apteczkę można podnieść tylko raz.
+5. Każdy ma własny zapas amunicji i zdrowia. Kolor znacznika nad pancerzem odpowiada znacznikowi na minimapie. Jeśli sojusznik przetrwa 8 sekund lub oczyści arenę, powalony gracz wraca z połową maksymalnego zdrowia. Każdą apteczkę można podnieść tylko raz.
 6. Cała drużyna zdobywa EXP i awansuje razem. Po walce każdy sam wybiera kartę za każdy awans. Ulepszenia działają na postać i broń gracza, który je wybrał. Karta „Pierwsza pomoc” zwiększa szansę na apteczkę po jego eliminacjach.
 7. Po oczyszczeniu areny 5 i po każdym głównym bossie podejdź do skrzyni i naciśnij **E**. Każdy ogląda własną animację i dostaje osobno wylosowaną broń. Możesz ją zabrać (**E**), zostawić (**Q**) lub jako gość pominąć skrzynię klawiszem **E** przy portalu. Gospodarz zabiera drużynę na następną arenę, gdy wszyscy zakończą wybór.
 8. Gospodarz zapisuje kampanię ze swoim wyposażeniem i ulepszeniami. Nowy pokój zaczyna od stanu gospodarza. Indywidualne wybory gości przechodzą na kolejne areny w tym pokoju. Ich zapisy kampanii pozostają bez zmian.
@@ -45,6 +69,7 @@ Flaga pokazuje numer areny, czaszka liczbę pozostałych wrogów ze wszystkich f
 
 | Klawisz lub przycisk | Działanie |
 | --- | --- |
+| F | Umiejętność klasy |
 | WASD, Shift | Ruch i sprint |
 | Spacja | Pominięcie zapowiedzi lub skok podczas gry, także na niskie osłony |
 | C | Wślizg w kierunku ruchu lub do przodu. Domyślnie odnawia się po 3,25 s |
@@ -98,7 +123,7 @@ Po pierwszym bossie pierwszeństwo mają nieodkryte modele spośród czterech po
 
 | Broń | Działanie |
 | --- | --- |
-| Cewka | Piorun przeskakuje na maksymalnie trzy kolejne cele w zasięgu 9 m od poprzedniego trafienia. |
+| Cewka | Piorun przeskakuje na maksymalnie cztery kolejne cele w zasięgu 9 m od poprzedniego trafienia. |
 | Kometa | Granat leci łukiem i wybucha przy zderzeniu. Promień wybuchu wynosi 5 m. |
 | Tartak | Obracająca się tarcza przecina wrogów, zawraca po około 29 m lub przy przeszkodzie i może trafić drugi raz. |
 | Osobliwość | Wir przyciąga pobliskich wrogów i uderza trzema impulsami w promieniu 6 m. Bossów nie można przesunąć. |
@@ -150,6 +175,10 @@ Skrypt balansu porównuje 29 konfiguracji na trzech układach każdej badanej ar
 Testy Playwright wymagają Chrome i działającego serwera deweloperskiego. Domyślnie łączą się z portem 5187. Skrypty zapisują zrzuty w katalogu `test-results`.
 
 ```sh
+node tests/classes.mjs
+node tests/mastery.mjs
+node tests/revenge.mjs
+node tests/classModels.mjs
 node tests/browser.mjs
 node tests/saves.mjs
 node tests/coop.mjs http://127.0.0.1:5187/ 4

@@ -55,7 +55,7 @@ export const WEAPONS = [
   { id: 'eclipse', effect: 'Salwy tną po przekątnych na przemian', name: 'Zaćmienie', type: 'Karabin półksiężycowy', damage: 28, interval: .627, mag: 9, reload: 1.94, spread: 0.0294, pellets: 5, auto: false, color: 0xff335b,
     frame: 'railgun', pattern: 'slash', kick: .178 },
   { id: 'tesla', name: 'Cewka', type: 'Generator wyładowań', damage: 65, interval: .36, mag: 16, reload: 1.85, spread: 0.0136, pellets: 1, auto: true, color: 0x56deff,
-    frame: 'plasma', kick: .071, effect: 'Piorun przeskakuje na 3 pobliskie cele' },
+    frame: 'plasma', kick: .071, effect: 'Piorun przeskakuje na 4 pobliskie cele' },
   { id: 'mortar', name: 'Kometa', type: 'Granatnik', damage: 180, interval: .93, mag: 5, reload: 2.26, spread: 0.0153, pellets: 1, auto: false, color: 0xff9142,
     frame: 'shotgun', kick: .24, effect: 'Granat leci łukiem i wybucha w promieniu 5 m' },
   { id: 'saw', name: 'Tartak', type: 'Wyrzutnia pił', damage: 93, interval: .72, mag: 8, reload: 1.94, spread: 0.0102, pellets: 1, auto: false, color: 0xd4ff46,

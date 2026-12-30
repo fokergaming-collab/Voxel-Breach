@@ -102,7 +102,7 @@ export function healthDrops(world,bounds,walls,run,onPickup){
     const {to}=p
     if(recipient.hp<=0||recipient.hp>=recipient.maxHp||height>=1.32||
       Math.hypot(pos.x-to.x,pos.z-to.z)>=1.36||!visible(eye.set(pos.x,.56,pos.z),to))return false
-    const gain=Math.min(5,recipient.maxHp-recipient.hp)
+    const gain=Math.min(recipient.classId==='medic'?8:5,recipient.maxHp-recipient.hp)
     recipient.hp+=gain
     p.taken=.001
     if(recipient===run)onPickup(gain)

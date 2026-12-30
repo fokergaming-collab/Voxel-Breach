@@ -1,3 +1,7 @@
+import {beginRevenge,winRevenge} from './revenge.js'
+import {setClass,active,firingDelay,adjustedDamage} from './classes.js'
+import {cast,tickAbilities} from './abilities.js'
+import {classEffects} from './classEffects.js'
 import * as T from 'three'
 import {createArena} from './arena.js'
 import {createEnemies} from './enemies.js'
@@ -47,6 +51,7 @@ export class Game {
     if(this.transition)endTransition(this)
     if(this.stinger)stopScore()
     this.stinger=null
+    this.classEffects?.dispose()
     this.enemies?.dispose()
     this.health?.dispose()
     this.traces?.dispose()
@@ -55,14 +60,20 @@ export class Game {
     this.vm.dispose()
     this.ordnance=this.enemies=this.arena=this.objects=this.traces=this.health=null
   }
-  start(discovered=[]){
+  start(discovered=[],classId){
     this.run=freshRun()
+    setClass(this.run,classId)
+    beginRevenge(this.run)
     this.discovered=new Set(discovered)
     this.seed=Math.floor(Math.random()*2147483647)
     this.load()
   }
   load(restoring=false){
     this.cleanup()
+    setClass(this.run,this.run.classId)
+    if(!restoring)this.run.ability.left=0
+    this.classEffects=classEffects(this)
+    this.lastKiller=null
     const {stage}=this.run
     this.arena=createArena(this.world,stage,this.seed)
     this.walls=this.arena.obstacles.concat(this.arena.upperCover??[]).map(({x,z,w,d,h})=>new T.Box3(
@@ -75,7 +86,7 @@ export class Game {
       sfx('heal')
     })
     this.enemies=createEnemies(this.world,this.arena,stage,{
-      timed:true,coop:!!this.coop,
+      timed:true,run:this.run,coop:!!this.coop,
       onWave:(n,total,priority)=>message('Fala '+n+'/'+total+(priority?' • '+priority+' wzmacnia oddział!':'')),
       onKill:(e,attacker)=>{
         const before=this.run.pending
@@ -84,12 +95,19 @@ export class Game {
         this.health.spawn(e,undefined,attacker)
         if(this.run.pending>before)message('Awans! Wybór po walce')
         gainXP(e.xp)
+        if(e.revenge&&!this.run.sandbox){
+          winRevenge(e.revenge)
+          this.coop?.room.send({type:'revenge',stage:this.run.stage,revenge:e.revenge})
+        }
         this.events.kill(e)
       },
-      onDamage:(amount,from,victim)=>{
+      onDamage:(amount,from,victim,killer)=>{
         if(this.clear)return
         const stats=victim?.run??this.run
-        stats.hp=Math.max(0,stats.hp-Math.max(1,Math.round(amount*(1-stats.resistance))))
+        if(stats.hp<=0||active(stats,'titan'))return
+        const armor=stats.classId==='titan'?.9:1
+        stats.hp=Math.max(0,stats.hp-Math.max(1,Math.round(amount*armor*(1-stats.resistance))))
+        if(!stats.hp)this.lastKiller=killer
         if(victim){
           victim.direction=Math.atan2(from.x-victim.pos.x,victim.pos.z-from.z)
           return
@@ -122,7 +140,7 @@ export class Game {
     this.equip(this.run.active)
     prepareStage(this)
     if(restoring){
-      if(!this.coop)stageIntro(this)
+      if(!this.coop&&!this.boss?.revenge)stageIntro(this)
       return
     }
     if(!this.coop)this.present()
@@ -158,7 +176,7 @@ export class Game {
   }
   applyWeapon(){
     this.gun=weaponStats(this.run)
-    this.vm.equip(this.item.id,this.item.rarity,this.run.mods)
+    this.vm.equip(this.item.id,this.item.rarity,this.run.mods,this.run.classId)
     this.events.cancelFire?.()
     this.cooldown=.17
     this.reloading=0
@@ -201,10 +219,16 @@ export class Game {
     }
     if(this.slash>=SLASH_DURATION)this.slash=0
   }
+  useAbility(){
+    if(this.coop?.guest)return this.coop.useAbility()
+    if(cast(this))sfx(this.run.classId==='medic'?'heal':'warp')
+    else if(this.run.classId==='ghost'&&!this.run.ability.cd&&this.run.hp>0&&!this.clear&&!this.transition)message('Brak miejsca na przeskok')
+  }
   shoot(){
-    const w=this.gun
+    const w=adjustedDamage(this.run,this.gun)
+    if(active(this.run,'assassin'))this.run.ability.left=0
     this.item.ammo--
-    this.cooldown=w.interval
+    this.cooldown=firingDelay(this.run,w)
     this.vm.fire()
     this.vm.muzzle(this.muzzle,this.camera,this.handsCam)
     sfx('fire',w.id)
@@ -318,7 +342,7 @@ export class Game {
       return
     }
     if(this.coop&&r.hp<=0){
-      input={keys:new Set(),x:0,z:0}
+      input={keys:new Set(),x:0,z:0,touch:input.touch}
       this.events.cancelFire()
       this.slash=0
     }
@@ -387,10 +411,11 @@ export class Game {
         }
       }else if(!this.cooldown&&!this.choosingSoon){
         if(!this.item.ammo)this.reload()
-        else if(tapped||input.fire&&(this.gun.auto||input.touch)){
+        else if(tapped||input.fire&&(this.gun.auto||input.touch||active(r,'berserker'))){
           this.shoot()
         }
       }
+      tickAbilities(this,dt,gainHealth)
       this.ordnance.update(dt)
       // Guest frames and restored saves both carry the surviving enemy list.
       // The case lands on the elite kill. Only the host rolls loot on clear.
@@ -412,7 +437,7 @@ export class Game {
         }
       }
       if(!this.coop?.guest){
-        this.enemies.update(dt,this.pos,this.motion.feet,this.coop?.others,r.hp>0)
+        this.enemies.update(dt,this.pos,this.motion.feet,this.coop?.others,r.hp>0&&!active(r,'assassin'))
       }
     }
     if(this.coop?.guest)this.health.update(dt,this.pos,999)

@@ -1,3 +1,7 @@
+import {setClass,classFor,validAbility,active,firingDelay,adjustedDamage} from './classes.js'
+import {cast} from './abilities.js'
+import {winRevenge} from './revenge.js'
+import {equippedSkin,receiveMastery} from './mastery.js'
 import {MathUtils,Vector3} from 'three'
 import {createTeammate,TEAM_COLORS} from './teammate.js'
 import {randomSource} from './random.js'
@@ -28,14 +32,14 @@ const vec=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite)
 function pose(g){
   const m=g.motion
   const p=g.opening?g.startView:g.pos
-  return {x:round(p.x),y:round(p.y),z:round(p.z),yaw:round(g.opening?p.yaw:g.yaw),pitch:round(g.opening?p.pitch:g.pitch),
+  return {skin:equippedSkin(g.item.id),sliding:!!m.slide,x:round(p.x),y:round(p.y),z:round(p.z),yaw:round(g.opening?p.yaw:g.yaw),pitch:round(g.opening?p.pitch:g.pitch),
     feet:round(m.feet),vy:round(m.vy),moving:!!g.moving,sprinting:!!g.sprinting,weapon:g.item.id,rarity:g.item.rarity,mods:{...g.run.mods},
     crouch:round(m.crouch),slide:round(m.tilt),aim:round(g.aim),reload:g.reloading?round(1-g.reloading/g.gun.reload):0,
     slash:round(g.slash/SLASH_DURATION),shot:g.coop.shot}
 }
 function validPose(p,g,run){
   const b=g.arena.bounds
-  return p&&['x','y','z','yaw','pitch','feet','vy','crouch','slide','aim','reload','slash','shot'].every(k=>Number.isFinite(p[k]))&&
+  return p&&(!p.skin||Number.isInteger(p.skin)&&p.skin>0&&p.skin<=6)&&['x','y','z','yaw','pitch','feet','vy','crouch','slide','aim','reload','slash','shot'].every(k=>Number.isFinite(p[k]))&&
     p.x>=b.minX&&p.x<=b.maxX&&p.z>=b.minZ&&p.z<=b.maxZ&&p.feet>=0&&p.feet<15&&
     p.y-p.feet>.6&&p.y-p.feet<1.8&&Math.abs(p.pitch)<1.6&&validWeapon({id:p.weapon,rarity:p.rarity})&&
     (!run||run.inventory.some(i=>i.id===p.weapon&&i.rarity===p.rarity))
@@ -55,7 +59,8 @@ function validRun(r){
 // All game-changing decisions (including ray hits and pickups) happen once,
 // on the host. Guests predict their own movement, tracers and gun animation.
 export class Coop {
-  constructor(game,room){
+  constructor(game,room,classId){
+    this.classId=classFor(classId).id
     this.g=game
     this.room=room
     this.guest=!room.host
@@ -81,8 +86,9 @@ export class Coop {
     if(this.loading&&!this.others.some(p=>!p.ready))this.ready()
     for(const id of room.members){
       if(id===room.id||this.others.some(p=>p.id===id))continue
-      const pos=spawn(g,id)
-      this.others.push({id,pos,feet:0,run:structuredClone(g.run),model:createTeammate(g.world,id),
+      const pos=spawn(g,id),run=structuredClone(g.run)
+      setClass(run,'titan',true)
+      this.others.push({id,pos,feet:0,run,model:createTeammate(g.world,id,{classId:run.classId}),
         pose:{...pose(g),x:pos.x,y:pos.y,z:pos.z,feet:0},color:TEAM_COLORS[id],down:0,fireAt:0,knifeAt:0})
     }
     if(!this.guest)g.enemies.setPlayers(room.members.length)
@@ -102,6 +108,8 @@ export class Coop {
       p.feet=p.down=p.immunity=0
       if(!this.guest){
         syncProgress(p.run,g.run)
+        p.run.revenge=g.run.revenge
+        p.run.ability.left=0
         if(p.run.stage!==g.run.stage){
           nextArena(p.run)
           p.run.stage=g.run.stage
@@ -124,7 +132,7 @@ export class Coop {
       if(g.clear)this.rewards()
       if(this.others.length)this.loadingTimer=setTimeout(()=>this.ready(),12000)
       else this.ready()
-    }else room.send({type:'ready',stage:g.run.stage},0)
+    }else room.send({type:'ready',stage:g.run.stage,classId:this.classId},0)
     this.hud()
     if(this.waiting)g.draw()
   }
@@ -152,10 +160,12 @@ export class Coop {
     const active=this.started?packet.run.inventory.findIndex(w=>w.id===g.item.id):-1
     const previous=this.started?g.run.previous:undefined
     g.run=packet.run
+    setClass(g.run,this.classId,!this.started)
     if(active>=0){
       g.run.active=active
       g.run.previous=previous
     }
+    g.events.teamStage?.(g.run.stage)
     this.started=true
     this.released=false
     g.seed=packet.seed
@@ -195,7 +205,7 @@ export class Coop {
       const a=p.pose,b=p.rendered??={...a}
       for(const key of ['x','z','feet','yaw','pitch'])b[key]=damp(b[key],a[key],26,dt)
       p.model.root.visible=!g.opening&&Math.hypot(b.x-g.pos.x,b.z-g.pos.z)>.62
-      p.model.update(dt,{...a,x:b.x,z:b.z,feet:b.feet,yaw:b.yaw,pitch:b.pitch,hp:p.run.hp})
+      p.model.update(dt,{...a,classId:p.run.classId,stealth:active(p.run,'assassin'),x:b.x,z:b.z,feet:b.feet,yaw:b.yaw,pitch:b.pitch,hp:p.run.hp})
     }
     if(!guest&&(g.run.hp>0||this.survivors)){
       // A team wipe ends the run. A survivor can hold the arena until
@@ -222,11 +232,11 @@ export class Coop {
   }
   hud(){
     const {room}=this
-    const labels=room.members.length+'|'+this.others.map(p=>p.run.hp).join('/')
+    const labels=room.members.length+'|'+this.others.map(p=>p.run.classId+p.run.hp).join('/')
     if(this.labels!==labels){
       this.labels=labels
       $('team').innerHTML='<b>CO-OP ×'+room.members.length+'</b>'+this.others.map(p=>
-        '<span style="color:'+p.color+'">P'+(p.id+1)+' <i>♥ '+Number(p.run.hp)+'</i></span>').join('')
+        '<span style="color:'+p.color+'">P'+(p.id+1)+' '+classFor(p.run.classId).name+' <i>♥ '+Number(p.run.hp)+'</i></span>').join('')
     }
     $('teamNotice').textContent=this.waiting||(this.down?'Powrót do walki za '+Math.ceil(this.down)+' s':'')
   }
@@ -236,7 +246,8 @@ export class Coop {
   broadcast(){
     const {g,room}=this
     const {stage,hp}=g.run
-    const players=[{id:0,pose:pose(g),hp},...this.others.map(p=>({id:p.id,pose:p.pose,hp:p.run.hp,down:p.down,direction:p.direction}))]
+    const info=r=>({classId:r.classId,ability:r.ability})
+    const players=[{id:0,pose:pose(g),hp,...info(g.run)},...this.others.map(p=>({id:p.id,pose:p.pose,hp:p.run.hp,...info(p.run),down:p.down,direction:p.direction}))]
     room.send({type:'frame',stage,players,enemies:g.enemies.frame(),health:g.health.snapshot(),progress:progress(g.run),
       sounds:[...this.sounds],tracers:this.tracers,flights:g.ordnance.frame()},null,true)
     this.sounds.clear()
@@ -254,6 +265,7 @@ export class Coop {
     for(const p of m.players){
       if(!Number.isFinite(p.hp))continue
       if(p.id===room.id){
+        if(validAbility(p.ability)&&g.run.classId===p.classId)g.run.ability=p.ability
         const delta=p.hp-g.run.hp
         if(delta<0){
           g.direction=p.direction||0
@@ -268,6 +280,10 @@ export class Coop {
         if(unit&&validPose(p.pose,g)){
           this.move(unit,p.pose)
           unit.run.hp=p.hp
+          if(validAbility(p.ability)){
+            unit.run.classId=classFor(p.classId).id
+            unit.run.ability=p.ability
+          }
         }
       }
     }
@@ -296,15 +312,22 @@ export class Coop {
     const r=this.g.run
     if(!team||!Object.values(progress(team)).every(Number.isFinite))return
     const gained=team.level-r.level
+    if(team.kills>r.kills)this.g.events.teamProgress?.(team)
     if(team.kills>r.kills)gainXP(team.xp-r.xp+gained*(r.goal+team.goal-70)/2)
     if(syncProgress(r,team)>0)message('Awans! Wybór po walce')
   }
   move(unit,p){
     if(unit.pose.shot!==p.shot&&p.shot>0)sfx('fire',p.weapon,Math.max(1,this.g.pos.distanceTo(unit.pos)))
-    if(!this.guest)p.mods={...unit.run.mods}
+    if(!this.guest){p.mods={...unit.run.mods};p.sliding=!!p.sliding}
     unit.pose=p
     unit.pos.set(p.x,p.y,p.z)
     unit.feet=p.feet
+  }
+  useAbility(){
+    const g=this.g
+    if(!this.waiting&&!g.clear&&!g.transition&&!g.opening&&g.run.hp>0&&!g.run.ability.cd){
+      this.room.send({type:'cast',stage:g.run.stage,pose:pose(g)},0)
+    }
   }
   attack(rays,knife=false){
     this.room.send({type:'attack',stage:this.g.run.stage,pose:pose(this.g),knife,rays},0)
@@ -313,11 +336,12 @@ export class Coop {
   hitTest(unit,{rays,knife}){
     const {g}=this
     const r=unit.run,item=r.inventory.find(i=>i.id===unit.pose.weapon)
-    const w=weaponStats(r,item)
+    const w=adjustedDamage(r,weaponStats(r,item))
     if(!Array.isArray(rays)||rays.length!==(knife?1:w.pellets)||!rays.every(vec))return
     const key=knife?'knifeAt':'fireAt',now=performance.now()
     if(now<unit[key])return
-    unit[key]=now+(knife?.78:w.interval)*800
+    unit[key]=now+(knife?.78:firingDelay(r,w))*800
+    if(!knife&&active(r,'assassin'))r.ability.left=0
     const hits=[]
     for(const a of rays){
       const dir=new Vector3().fromArray(a)
@@ -334,6 +358,7 @@ export class Coop {
       const unit=this.others.find(p=>p.id===id)
       if(!unit||m.stage!==g.run.stage)return
       if(m.type==='ready'&&this.loading){
+        if(!unit.classChosen){setClass(unit.run,m.classId,true);unit.classChosen=true}
         unit.ready=true
         if(this.others.every(p=>p.ready))this.ready()
         return
@@ -351,12 +376,27 @@ export class Coop {
       }
       if(r.hp<=0||!validPose(m.pose,g,r))return
       this.move(unit,m.pose)
+      if(m.type==='cast'&&cast(g,unit)){
+        this.room.send({type:'cast',stage:r.stage,ability:r.ability},id)
+      }
       if(m.type==='attack'&&!g.clear)this.hitTest(unit,m)
       return
     }
     if(m.type!=='begin'&&m.stage!==g.run.stage)return
     switch(m.type){
       case 'begin':this.load(m);break
+      case 'revenge':if(g.run.revenge&&g.run.revenge.id===m.revenge?.id)winRevenge(m.revenge);break
+      case 'mastery':receiveMastery(m);break
+      case 'cast':
+        if(!validAbility(m.ability))return
+        g.run.ability=m.ability
+        if(g.run.classId==='ghost'){
+          const [x,,z]=m.ability.point
+          g.pos.x=x
+          g.pos.z=z
+        }
+        sfx(g.run.classId==='medic'?'heal':'warp')
+        break
       case 'start':this.present(m.restored);break
       case 'fight':
         this.released=true

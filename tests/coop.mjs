@@ -15,6 +15,12 @@ const shot=(p,name)=>p.screenshot({path:'test-results/'+name+'.jpg',quality:90,a
 async function open(){
   const p=await browser.newPage({viewport:{width:960,height:540}})
   pages.push(p)
+  if(probe&&pages.length===1)await p.addInitScript(()=>{
+    localStorage.setItem('vb1.revenge',JSON.stringify({pending:{id:'probe-opponent',key:'sentry',stage:2,mark:3},balance:0,claimed:[]}))
+  })
+  if(probe&&pages.length===2)await p.addInitScript(()=>{
+    localStorage.setItem('vb1.mastery',JSON.stringify({pistol:{xp:5000,skin:6}}))
+  })
   if(forceRelay)await p.addInitScript(()=>{
     // Keep PeerJS signaling but prevent all direct ICE candidates.
     window.RTCPeerConnection=class extends RTCPeerConnection {
@@ -44,6 +50,11 @@ async function open(){
   })
   await p.goto(url,{waitUntil:'networkidle'})
   await click(p,'slot1')
+  if(probe&&pages.length===2){
+    await click(p,'classes')
+    await click(p,'pick-ghost')
+    await click(p,'selectClass')
+  }
   await click(p,'coop')
   return p
 }
@@ -103,9 +114,21 @@ try{
     assert.equal(new Set(seeds).size,1)
     await host.waitForFunction(n=>readGame().enemies.list.every(e=>e.maxHp===Math.round(e.baseHp*[0,1,1.7,2.4,3.1][n])),count)
     await guest.waitForFunction(n=>readGame().enemies.list.every(e=>e.maxHp===Math.round(e.baseHp*[0,1,1.7,2.4,3.1][n])),count)
+    await host.waitForFunction(()=>readGame().coop.others[0].run.classId==='ghost')
+    await guest.waitForFunction(()=>readGame().run.classId==='ghost')
     await guest.evaluate(()=>{readGame().yaw=Math.PI*.5})
     await host.waitForFunction(()=>Math.abs(readGame().coop.others[0].pose.yaw-Math.PI/2)<.01)
+    await host.waitForFunction(()=>readGame().coop.others[0].model.root.children.some(child=>child.userData.skin===6))
     await shot(guest,'coop-model')
+    const startZ=await guest.evaluate(()=>{readGame().yaw=0;return readGame().pos.z})
+    await guest.keyboard.press('f')
+    await guest.waitForFunction(z=>readGame().pos.z<z-.4&&readGame().run.ability.cd>0,startZ)
+    await host.waitForFunction(z=>readGame().coop.others[0].pos.z<z-.4&&readGame().coop.others[0].run.ability.cd>0,startZ)
+    await host.keyboard.press('f')
+    await guest.waitForFunction(()=>readGame().coop.others[0].run.ability.left>0)
+    console.log('Host shield and guest blink synced')
+    await host.waitForFunction(z=>readGame().coop.others[0].pose.z<z-.4,startZ)
+
     await guestShot()
     await host.waitForFunction(()=>readGame().enemies.list.some(e=>e.hp<e.maxHp)||readGame().run.kills>0)
     await guest.waitForFunction(()=>readGame().enemies.list.some(e=>e.hp<e.maxHp)||readGame().run.kills>0)
@@ -168,7 +191,15 @@ try{
     await portal()
     await Promise.all(pages.map(p=>p.waitForFunction(()=>readGame().run.stage===2&&!readGame().coop.waiting&&tracks.length>=2)))
     assert.deepEqual(await Promise.all(pages.map(p=>p.evaluate(()=>readGame().run.bonuses))),perks)
+    assert.equal(await guest.evaluate(()=>readGame().run.classId),'ghost')
     console.log('Revive, healing, personal upgrades and portal OK')
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>readGame().boss?.revenge?.id==='probe-opponent')))
+    await host.evaluate(()=>{
+      const g=readGame()
+      g.enemies.injure(g.boss,g.pos,g.boss.position,99999,false,g.run)
+    })
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>JSON.parse(localStorage.getItem('vb1.revenge'))?.balance===250)))
+    console.log('Equipped guest skin, shared nemesis and payout OK')
     const openCase=p=>p.evaluate(()=>{
       const g=readGame()
       g.pos.set(g.arena.chest.x,1.65,g.arena.chest.z+2)

@@ -4,6 +4,7 @@ import {buildRig,poseInsignia} from './enemyModels.js'
 import {factions} from './bestiary.js'
 import {createFragments} from './fragments.js'
 import {vanguards} from './vanguards.js'
+import {revengeConfig,killerIdentity} from './revenge.js'
 
 const clamp = THREE.MathUtils.clamp
 const V3 = THREE.Vector3
@@ -65,6 +66,12 @@ const bosses = [
   {kind:'abyss', name:'Władca Otchłani', body:'machine', scale:2.21, hp:13200, speed:3.25, range:7,
     shell:0x613686, color:0xc96bff, moves:['storm','dash','wave','spiral','laser'],counter:'storm'},
 ]
+
+// Captains share a kind with their specialist, but retain their own attacks.
+const catalogueKey=cfg=>cfg.elite?'captain-'+cfg.kind:cfg.standard?'standard-'+cfg.kind:cfg.kind
+const catalogue=new Map(factions.flatMap(({front,special,guardian,captain},chapter)=>
+  [...front,...special,guardian,captain,...vanguards[chapter],standard(chapter),{...bosses[chapter],boss:true}]
+    .map(cfg=>[catalogueKey(cfg),cfg])))
 
 function encounter(stage,available) {
   if(!available)return []
@@ -195,7 +202,7 @@ function glowTexture() {
   return tex
 }
 
-export function createEnemies(scene, arena, stage, {timed=false, coop=false, onWave=()=>{}, onDamage=()=>{}, onKill=()=>{}, onSound=()=>{}} = {}) {
+export function createEnemies(scene, arena, stage, {timed=false, coop=false, run, onWave=()=>{}, onDamage=()=>{}, onKill=()=>{}, onSound=()=>{}} = {}) {
   const list = [], rounds = [], debris = [], geometry = new Map(), resources = new Set()
   const root = new THREE.Group()
   root.name = 'Przeciwnicy'
@@ -263,7 +270,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
     const growth=1+Math.min(1.2,(stage-1)*.066)+Math.max(0,stage-3)*.021
     const baseHp=Math.round(cfg.hp*(boss?1:elite?base:growth*veteran)), hp=Math.round(baseHp*multiplier)
     list.push({
-      baseHp,
+      baseHp,revenge:cfg.revenge,
       kind, name:cfg.name, boss, elite, xp:timed&&stage>1&&!elite&&!boss?Math.round(cfg.xp*.93):cfg.xp, hp, maxHp:hp, radius:cfg.radius,
       height:cfg.height, aimHeight:cfg.aim, position, model, rig, cfg, shadow, material, glint,
       id:index, phase:index*2.39, stride:0, speed:cfg.speed*(1+difficulty*.2), flash:0, recoil:0,
@@ -275,6 +282,10 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
 
   const spots=arena.enemySpawns
   const roster=encounter(stage,spots.length)
+  const nemesis=revengeConfig(run,stage,catalogue)
+  // Preserve the tutorial, guardian and vanguard slots. The replacement
+  // gets a normal ID, so snapshots and guest frames share the same roster.
+  if(nemesis&&roster.length)roster[stage===3&&roster.length>2?2:0]=nemesis
   const chapter=chapterIndex(stage)
   const bossArena=isBossLevel(stage)
   const opening=timed?Math.min(roster.length,3+Math.floor(chapter/3)):roster.length
@@ -401,16 +412,24 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
         size:.022+Math.random()*.022,life:.09+Math.random()*.14})
     }
   }
-  function hurt(amount, source, victim=targetPlayer) {
+  const identities=new Map()
+  function hurt(amount, source, ownerId, victim=targetPlayer) {
+    // Bullets may outlive their shooter. Resolve the saved ID against the
+    // original wave plan, not the current list of living enemies.
+    const config=plan[ownerId]
+    if(config&&!identities.has(ownerId)){
+      identities.set(ownerId,killerIdentity(config.revenge?.key??catalogueKey(config),config.revenge?.mark))
+    }
+    const killer=identities.get(ownerId)
     if(victim?.id){
       if(victim.immunity>0||victim.run.hp<=0)return
       victim.immunity=.29
-      onDamage(Math.round(amount*damageScale),source.clone(),victim)
+      onDamage(Math.round(amount*damageScale),source.clone(),victim,killer)
       return
     }
     if (immunity>0) return
     immunity = .29
-    onDamage(Math.round(amount*damageScale), source.clone())
+    onDamage(Math.round(amount*damageScale),source.clone(),undefined,killer)
   }
   function effects(dt,player) {
     light.count = pieces.count = 0
@@ -466,7 +485,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
       }
       if(victim){
         rounds.splice(i,1)
-        hurt(shot.damage,shot.source,victim)
+        hurt(shot.damage,shot.source,shot.owner,victim)
         if (disposed) return
         continue
       }
@@ -543,7 +562,8 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
       if(distance>range||tmp.dot(dir)<.69*distance||blocked(walls,origin,point))continue
       candidates.push({e,point,distance})
     }
-    const fraction=.5-.003*Math.max(0,stage-50)
+    const bonus=attacker?.classId==='assassin'?(attacker.ability?.left>0?2:1.25):1
+    const fraction=(.5-.003*Math.max(0,stage-50))*bonus
     return candidates.sort((a,b)=>a.distance-b.distance).slice(0,3)
       .map(({e,point,headshot})=>{
         const critical=!!headshot||Math.random()<(attacker?.crit??0)
@@ -590,7 +610,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
 
   const up = new V3(0,1,0), forward = new V3(0,0,1)
   const zones=[]
-  const windup={slam:.62,dash:.86,laser:1.04,mortar:1.1,rain:1.15,storm:1.28,venom:1.12,wave:1.04,
+  const windup={vendetta:1.42,slam:.62,dash:.86,laser:1.04,mortar:1.1,rain:1.15,storm:1.28,venom:1.12,wave:1.04,
     ripple:1.08,acid:1.13,fissure:1.18,vortex:.74,needle:.58,shards:.65,twins:.53,
     sweep:.72,pinch:.79,hedge:1.18,pulse:1.23}
   const reach={slash:1.89,dash:13.5,laser:30,ripple:14,pulse:14}
@@ -701,7 +721,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
         }else{
           for(const unit of targets){
             if(distanceTo(unit)<z.radius&&unit.feet<p.y+1.12&&unit.pos.y>p.y&&!blocked(walls,p,unit.pos)){
-              hurt(z.type==='slam'?38:e.boss?26:11,e.position,unit)
+              hurt(z.type==='slam'?38:e.boss?26:z.type==='vendetta'?15:11,e.position,e.id,unit)
             }
           }
           if(z.type!=='venom'){
@@ -719,7 +739,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
         perimeter(p,r,52,.48,e.cfg.color)
         for(const unit of targets){
           if((unit.id?z.struck?.includes(unit.id):z.hit)||Math.abs(distanceTo(unit)-r)>=.7||unit.feet>=.67||blocked(walls,p,unit.pos,0,true))continue
-          hurt(e.boss?28:16,e.position,unit)
+          hurt(e.boss?28:16,e.position,e.id,unit)
           if(unit.id)(z.struck??=[]).push(unit.id)
           else z.hit=true
         }
@@ -730,7 +750,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
         if(z.tick<=0){
           for(const unit of targets){
             if(distanceTo(unit)<z.radius&&unit.feet<p.y+.45&&unit.pos.y>p.y&&!blocked(walls,p,unit.pos)){
-              hurt(e.boss?8:6,e.position,unit)
+              hurt(e.boss?8:6,e.position,e.id,unit)
               z.tick=.62
             }
           }
@@ -770,7 +790,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
     const v=e.target.clone().sub(muzzle).normalize().applyAxisAngle(up,angle)
     const q=new THREE.Quaternion().setFromUnitVectors(forward,v)
     v.multiplyScalar(speed*(1.15+difficulty*.25))
-    rounds.push({p:muzzle.clone(),v,q,color:e.cfg.color,damage:e.boss?damage*1.5:damage,source:e.position.clone(),
+    rounds.push({p:muzzle.clone(),v,q,owner:e.id,color:e.cfg.color,damage:e.boss?damage*1.5:damage,source:e.position.clone(),
       r:e.boss ? .23 : .118,life:5})
   }
 
@@ -807,13 +827,13 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
 
   function strike(e,dist,visible) {
     e.recoil=1
-    if(e.boss&&zones.some(z=>z.owner===e&&!z.active))onSound('bossImpact')
+    if((e.boss||e.revenge)&&zones.some(z=>z.owner===e&&!z.active))onSound('bossImpact')
     const delay=e.boss?1:e.elite?1.58:e.attack==='slash'?1.08:2.1+Math.random()*.95
     e.timer=delay*(1-.16*difficulty)
     if((e.boss||e.elite)&&e.hp<=e.maxHp*.5)e.timer*=e.boss?.74:.82
     if(e.counter)e.timer=Math.min(e.timer,.5)
     if(e.attack==='slash'){
-      if(dist<2.1&&visible&&feet<1.38)hurt(10,e.position)
+      if(dist<2.1&&visible&&feet<1.38)hurt(10,e.position,e.id)
       onSound('melee')
       return
     }
@@ -823,6 +843,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
       onSound(e.boss?'bossImpact':'melee')
       return
     }
+    if(e.attack==='vendetta')return
     const count=e.cfg.signature?.beats?.length??volleys[e.attack]
     if(count){
       e.volley=count
@@ -853,7 +874,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
     // Queue overlapping artillery, laser and charge warnings. This never
     // holds up a boss, an elite, or a close-range claw attack.
     const slash=attack==='dash'&&!e.boss&&dist<1.9
-    const special=e.cfg.signature
+    const special=attack==='vendetta'?null:e.cfg.signature
     if(!slash&&(special?.windup??windup[attack])>=.8){
       if(!e.boss&&!e.elite&&time<nextWarning)return
       nextWarning=time+.55
@@ -866,7 +887,16 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
     e.charge=e.duration
     e.target.copy(player)
     e.target.y-=.22
-    if(special?.zones){
+    if(attack==='vendetta'){
+      // The arms commit to a cross on the floor. Step diagonally to
+      // escape its centre before the five telegraphs collapse.
+      zone(e,player.x,player.z,1.9)
+      const angle=Math.atan2(player.z-e.position.z,player.x-e.position.x)
+      for(let i=0;i<4;i++){
+        const a=angle+i*Math.PI/2
+        zone(e,player.x+Math.cos(a)*3.25,player.z+Math.sin(a)*3.25,1.62)
+      }
+    }else if(special?.zones){
       const dx=(player.x-e.position.x)/dist,dz=(player.z-e.position.z)/dist
       for(const [right,ahead,radius,type] of special.zones){
         zone(e,player.x+right*dz+ahead*dx,player.z-right*dx+ahead*dz,radius,type)
@@ -939,7 +969,11 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
     e.stride+=dt*motion*(e.boss?1.3:2.9)
     const wave=Math.sin(e.stride)*Math.min(1,motion)
     const idle=Math.sin(elapsed*2.75+e.phase)
-    if(e.boss)poseInsignia(rig,e.kind,idle,charge*.52,e.recoil*.57)
+    if(e.boss||e.cfg.royal)poseInsignia(rig,e.kind,idle,charge*.52,e.recoil*.57)
+    if(rig.crown){
+      rig.crown.position.y=e.height/model.scale.y+.48+idle*.08+charge*.17
+      rig.crown.rotation.y=elapsed*1.6
+    }
     e.shadow.position.set(p.x,.024,p.z)
     if (e.cfg.fly) {
       p.y=e.cfg.fly+Math.sin(elapsed*2.25+e.phase)*.24
@@ -1021,7 +1055,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
       // step inside the camera. The player can still jump over a charge.
       const side=tmp.x*dz-tmp.z*dx
       step=clamp(projection-Math.sqrt(Math.max(0,radius*radius-side*side)),0,step)
-      hurt(e.boss?33:12,p)
+      hurt(e.boss?33:12,p,e.id)
       e.dash=0
     }else e.dash-=step
     p.addScaledVector(tmp,step)
@@ -1142,9 +1176,8 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
       tmp.copy(unit.pos).sub(unit.lastPos).setY(0)
       unit.velocity.lerp(tmp.divideScalar(dt).clampLength(0,20),1-Math.exp(-7*dt))
       unit.lastPos.copy(unit.pos)
-      if(unit.run.hp>0)targets.push(unit)
+      if(unit.run.hp>0&&!unit.stealth)targets.push(unit)
     }
-    if(!targets.length)return
     feet=footHeight
     if(!lastPlayer)lastPlayer=player.clone()
     tmp.copy(player).sub(lastPlayer)
@@ -1153,6 +1186,19 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
     lastPlayer.copy(player)
     time+=dt
     immunity=Math.max(0,immunity-dt)
+    if(!targets.length){
+      // Camouflage breaks target lock, while projectiles, existing
+      // telegraphs and status effects continue to expire.
+      for(const e of list){
+        e.charge=Math.max(0,e.charge-dt)
+        e.dash=e.volley=0
+        e.boosted=false
+        if(e.chill>0)e.chill=Math.max(0,e.chill-dt)
+        animate(e,dt,0,10)
+      }
+      effects(dt,player)
+      return
+    }
     reinforce(dt,targets[0].pos)
     const banner=list.find(e=>e.cfg.standard)
     for (const e of list){
@@ -1232,7 +1278,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, onW
         health:e.hp/e.maxHp,...Object.fromEntries(savedFields.map(key=>[key,e[key]]))
       })),
       rounds:rounds.map(s=>({p:s.p.toArray(),v:s.v.toArray(),source:s.source.toArray(),
-        color:s.color,r:s.r,life:s.life,damage:s.damage})),
+        color:s.color,r:s.r,life:s.life,damage:s.damage,owner:s.owner})),
       zones:saveZones(n=>n)}
   }
   function restore(data){

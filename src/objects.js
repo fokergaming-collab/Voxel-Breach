@@ -2,6 +2,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {createWeaponModel} from './weapons.js'
+import {equippedSkin} from './mastery.js'
 import {colors} from './progression.js'
 import {createPortal} from './portal.js'
 
@@ -24,7 +25,7 @@ function release(root,shared=[]){
   resources.forEach(o=>{if(!shared.includes(o))o.dispose()})
 }
 function model(item,mods,length){
-  const gun=createWeaponModel(item.id,item.rarity,mods)
+  const gun=createWeaponModel(item.id,item.rarity,mods,item.skin??equippedSkin(item.id))
   const bounds=new T.Box3().setFromObject(gun)
   gun.position.sub(bounds.getCenter(new T.Vector3()))
   const holder=new T.Group()

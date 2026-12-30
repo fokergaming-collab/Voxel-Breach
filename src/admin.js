@@ -37,7 +37,7 @@ function grant(game,w,rarity,all){
 // The preview owns its rig, camera and timeline. Previewing a shot never
 // consumes ammo or dispatches events to the arena.
 let renderer
-function studio(mods){
+function studio(mods,classId){
   renderer??=new T.WebGLRenderer({alpha:true,antialias:true})
   const canvas=renderer.domElement
   canvas.setAttribute('aria-label','Podgląd 3D')
@@ -64,10 +64,10 @@ function studio(mods){
     if(first!==pov||slot!==color){
       mate?.dispose()
       vm.dispose()
-      mate=pov?null:createTeammate(scene,color,{marker:false})
+      mate=pov?null:createTeammate(scene,color,{marker:false,classId})
     }
     if(pov&&(!first||g!==weapon||rank!==rarity)){
-      vm.equip(g.id,rank,mods)
+      vm.equip(g.id,rank,mods,classId)
       vm.update(.48)
     }
     first=pov
@@ -140,7 +140,7 @@ function studio(mods){
 export function openAdmin(game,{back,resume,teleport}){
   const {run}=game
   const root=document.getElementById('admin')
-  const preview=studio(run.mods)
+  const preview=studio(run.mods,run.classId)
   let tab='guns',weapon=WEAPONS.find(g=>g.id===game.item.id),rank=game.item.rarity,stage=run.stage
   let clip='fire',pov=false,color=0,paused=false,speed=1,pending
   root.innerHTML=`<section class="panel" aria-labelledby="admin-title">

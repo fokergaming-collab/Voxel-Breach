@@ -1,3 +1,5 @@
+import {paintAbility} from './classArt.js'
+import {announceRevenge} from './revenge.js'
 import {terrain,radar,paintKey} from './radar.js'
 import {displayThreat} from './enemyWarning.js'
 import {SLIDE_RECOVERY} from './motion.js'
@@ -112,12 +114,15 @@ export function prepareStage(g){
 export function stageIntro(g){
   const stage=g.run.stage
   if(startsChapter(stage)||g.boss?.boss)return
+  if(g.boss?.revenge)return announceRevenge(g.boss.revenge)
   const intro=$('intro')
   intro.innerHTML='<b>Poziom '+stage+'</b>'+(g.boss?.cfg.hint||tactics[g.boss?.kind]||'Wyeliminuj wrogów')
   intro.animate([{opacity:0,transform:'translate(-50%,10px)'},{opacity:1,offset:.12},{opacity:1,offset:.68},{opacity:0,transform:'translate(-50%,-6px)'}],g.boss?2600:1500)
 }
 export function display(g,input){
   const {run:r,gun:w,item,boss,injury,opening}=g
+  $('power').hidden=input.touch
+  paintAbility(r,input.touch,g.clear)
   $('hud').style.opacity=opening?0:1
   $('touch').style.visibility=opening?'hidden':''
   $('danger').style.opacity=injury*1.6+(r.hp/r.maxHp<.25?.18:0)

@@ -48,7 +48,7 @@ export function weaponStats(r,item=r.inventory[r.active]){
     mag: Math.ceil(w.mag*r.capacity),
     interval: w.interval/r.rate,
     spread: w.spread*r.precision,
-    reload: w.reload*r.reload
+    reload: w.reload*r.reload*(r.classId==='engineer'?.85:1)
   }
 }
 function roll(floor=0){

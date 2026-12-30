@@ -520,7 +520,8 @@ export function poseInsignia(rig,kind,idle,ready,flare) {
 export function buildRig(model, cfg, material, cube, geometry, keep) {
   const rig = { legs:[], arms:[], rotors:[], targets:[] }
   const {kind, body, color, shell} = cfg
-  const gear=cfg.boss?insignia(cfg):null
+  const royal=cfg.boss||cfg.royal
+  const gear=royal?insignia(cfg):null
   function part(name, spec, x=0, y=0, z=0) {
     const key = (cfg.elite?'elite-':'')+kind+'-'+name
     if (!geometry.has(key)) {
@@ -542,18 +543,33 @@ export function buildRig(model, cfg, material, cube, geometry, keep) {
     rig.targets.push(mesh)
     return mesh
   }
-  if(cfg.signature)vanguardRig(part,rig,cfg)
+  if(cfg.signature)vanguardRig(part,rig,{...cfg,aim:cfg.aim/model.scale.x})
   else if(cfg.standard)standardRig(part,rig,cfg)
   else if (body==='spirit'||body==='walker'||body==='bird') guardianRig(part,rig,cfg)
   else if (body==='drone') droneRig(part,rig)
   else if (body==='seraph') seraphRig(part,rig)
   else if (body==='crab') crabRig(part,rig,cfg)
   else if (body==='idol') idolRig(part,rig,cfg)
-  else if (body==='machine') machineRig(part,rig,cfg.boss)
-  else beastRig(part,rig,cfg.boss)
+  else if (body==='machine') machineRig(part,rig,royal)
+  else beastRig(part,rig,royal)
   if(gear)rig.mobile=gear.mobile.map(({pivot,side,pieces})=>({
     pivot,side,mesh:part('ornament'+side,pieces,pivot.x,pivot.y,pivot.z),
   }))
+  if(cfg.revenge){
+    // Floating crown of red crystal teeth, outside the hittable silhouette.
+    const shards=[]
+    for(let i=0;i<8;i++){
+      const a=i*TAU/8, x=.43*Math.sin(a),z=.43*Math.cos(a)
+      const h=i%2?.18:.34
+      shards.push([0x480d26,x,0,z,.35,.12,.12,0,0,a],
+        [color,x,.09,z,.27,.078,.115,0,0,a],
+        [i%2?0xff691e:color,x,.12+h/2,z,.135,h,.135,0,0,a],
+        [0xffedd6,x,.14+h,z,.09,.07,.095,0,0,a])
+    }
+    rig.crown=new THREE.Mesh(keep(blocks(cube,shards)),keep(new THREE.MeshBasicMaterial({vertexColors:true})))
+    rig.crown.position.y=cfg.height/model.scale.y+.48
+    model.add(rig.crown)
+  }
   // Enclose every articulated part over its entire swing, including long
   // barrels, crowns and wings. The broad phase must not clip a visible hit.
   const radius=Math.max(...rig.targets.map(part=>{

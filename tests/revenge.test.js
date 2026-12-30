@@ -1,0 +1,116 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {Scene,Vector3} from 'three'
+import {createEnemies} from '../src/enemies.js'
+import {factions} from '../src/bestiary.js'
+import {vanguards} from '../src/vanguards.js'
+import {beginRevenge,winRevenge,loseRevenge,revengeEnd,crystals,spendCrystals} from '../src/revenge.js'
+
+const player=new Vector3(0,1.65,7)
+function battle(stage,options={},count=3){
+  return createEnemies(new Scene(),{
+    spawn:player,obstacles:[],bounds:{minX:-25,maxX:25,minZ:-28,maxZ:28},
+    enemySpawns:Array.from({length:count},(_,i)=>({x:i*6,z:0})),
+  },stage,options)
+}
+const contract=(key,stage=2)=>({key,mark:0,stage,id:'a1'})
+
+test('a projectile saved after its shooter died still identifies the previous killer',()=>{
+  const first=battle(1)
+  first.list[0].timer=0
+  for(let i=0;i<14;i++)first.update(.04,player)
+  const target=first.list[0]
+  first.injure(target,player,target.position,500,false)
+  const data=first.snapshot()
+  assert.equal(data.rounds[0].owner,target.id)
+  first.dispose()
+  let killer
+  const restored=battle(1,{onDamage:(damage,from,unit,source)=>killer=source})
+  restored.restore(JSON.parse(JSON.stringify(data)))
+  for(let i=0;i<20;i++)restored.update(.04,player)
+  assert.equal(killer.key,target.kind)
+  restored.dispose()
+})
+
+test('a nemesis keeps its identity and active cross attack through a save and network frame',()=>{
+  const run={revenge:contract('sultan',10)}
+  const host=battle(4,{run}),guest=battle(4,{run}),resume=battle(4,{run})
+  host.setPlayers(2)
+  for(let i=0;i<20;i++)host.update(.04,player)
+  resume.restore(host.snapshot())
+  guest.applyFrame(host.frame())
+  for(const fight of [host,guest,resume]){
+    const e=fight.list[0]
+    assert.equal(e.name,"Khar'Zul")
+    assert.equal(e.kind,'sultan')
+    assert.equal(e.boss,false)
+    assert.ok(e.elite&&e.rig.crown)
+    assert.equal(e.attack,'vendetta')
+    assert.equal(fight.snapshot().zones.length,5)
+    fight.dispose()
+  }
+  for(const options of [{run:{...run,sandbox:true}},{run:{revenge:contract('sultan',2)}}]){
+    const fight=battle(4,options)
+    assert.ok(!fight.list.some(e=>e.revenge))
+    fight.dispose()
+  }
+})
+
+test('the 120 killer templates can all fight as a crowned elite',()=>{
+  const keys=factions.flatMap(({front,special,guardian,captain},chapter)=>[
+    ...[...front,...special,guardian,...vanguards[chapter]].map(u=>u.kind),'captain-'+captain.kind,
+    'standard-'+['fanLamp','sunBloom','caldera','manta','snowStar','paperCrane','uplink','scarab','bellCap','rift'][chapter],
+    ['sultan','jade','furnace','admiral','frost','ronin','matrix','ra','spore','abyss'][chapter],
+  ])
+  assert.equal(new Set(keys).size,120)
+  for(const key of keys){
+    const fight=battle(2,{run:{revenge:contract(key)}},1)
+    const e=fight.list[0]
+    assert.ok(e?.revenge,key)
+    for(let i=0;i<200;i++)fight.update(.04,player)
+    assert.ok(e.pattern>=2&&Number.isFinite(e.position.x),key)
+    fight.dispose()
+  }
+})
+
+test('a bounty pays only once across saves, can be spent, and renews after a fresh defeat',t=>{
+  const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  const saved=new Map()
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v),
+  }})
+  t.after(()=>old?Object.defineProperty(globalThis,'localStorage',old):delete globalThis.localStorage)
+  assert.equal(loseRevenge({key:'sentry',mark:0},1),true)
+  assert.match(revengeEnd(),/Khar'Zul/)
+  const run={}
+  beginRevenge(run)
+  assert.equal(winRevenge(run.revenge),true)
+  assert.equal(winRevenge(run.revenge),false)
+  assert.equal(crystals(),250)
+  assert.equal(revengeEnd(),'')
+  assert.equal(spendCrystals(500),false)
+  assert.equal(loseRevenge({key:'beast'},3),true)
+  beginRevenge(run)
+  assert.equal(winRevenge(run.revenge),true)
+  assert.equal(spendCrystals(500),true)
+  assert.equal(crystals(),0)
+})
+
+test('invisible players drop out of target selection, assassin melee has two bonuses',()=>{
+  const fight=battle(1,{},1)
+  const ally={id:1,run:{hp:30},pos:new Vector3(0,1.65,2),stealth:true,feet:0}
+  const e=fight.list[0]
+  e.timer=0
+  fight.update(.04,player,0,[ally],false)
+  assert.equal(e.attack,'')
+  fight.update(.04,player,0,[ally],true)
+  assert.equal(e.target.z,player.z)
+  fight.dispose()
+  for(const [left,fraction] of [[0,.625],[5,1]]){
+    const battle2=battle(1,{},1)
+    const unit=battle2.list[0]
+    const [hit]=battle2.melee(new Vector3(0,.6,1.8),new Vector3(0,0,-1),2.35,{classId:'assassin',ability:{left}})
+    assert.equal(hit.damage,unit.maxHp*fraction)
+    battle2.dispose()
+  }
+})

@@ -1,4 +1,5 @@
 import {Ray,Vector3 as V} from 'three'
+import {receiveMastery} from './mastery.js'
 
 const projectiles=new Set(['saw','mortar','vortex'])
 const center=e=>e.position.clone().addScaledVector(up,e.aimHeight)
@@ -13,6 +14,35 @@ export function createOrdnance(g){
   const ray=new Ray(),contact=new V()
   const {enemies,walls,arena,traces}=g
   const {minX,maxX,minZ,maxZ}=arena.bounds
+  let duel
+  // Credit the gun that caused the damage even if a projectile is still
+  // flying or a burn is still ticking after the shooter switches weapons.
+  function credit(owner,weapon,hits,start=0,returning=0,bossHealth){
+    if(g.run.sandbox)return
+    let kills=0,elites=0,bosses=0,pistolOnly=false
+    const unit=owner?g.coop?.others?.find(p=>p.id===owner):g
+    for(let i=start;i<hits.length;i++){
+      const {enemy,killed}=hits[i]
+      if(weapon==='pistol'&&enemy.boss&&bossHealth!=null){
+        // A gap in remaining health means another source also hit the boss.
+        pistolOnly=bossHealth===1||duel?.owner===owner&&Math.abs(duel.health-bossHealth)<1e-7
+        duel=pistolOnly?{owner,health:enemy.hp/enemy.maxHp}:null
+      }
+      if(!killed)continue
+      kills++
+      if(enemy.boss)bosses++
+      else if(enemy.elite)elites++
+    }
+    if(!kills&&!returning)return
+    const outcome={weapon,kills,elites,bosses,returning,duel:pistolOnly,
+      sliding:!!(owner?unit?.pose?.sliding:g.motion?.slide)}
+    if(owner)g.coop?.room?.send({type:'mastery',stage:g.run.stage,...outcome},owner)
+    else receiveMastery(outcome)
+  }
+  function chill(hit,lucky,run){
+    if((lucky||hit.headshot)&&run.classId==='rift'&&!hit.killed&&!hit.enemy.boss)
+      hit.enemy.chill=Math.max(hit.enemy.chill||0,.8)
+  }
   function range(origin,dir,limit){
     ray.set(origin,dir)
     for(const box of walls){
@@ -67,10 +97,12 @@ export function createOrdnance(g){
       const v=dir.clone().multiplyScalar(id==='saw'?37:id==='mortar'?31:29)
       if(id==='mortar')v.y+=3.8
       traces.flights(flights)
-      flights.push({id,p:pos.clone(),offset:muzzle.clone().sub(pos),v,age:0,owner,run,pos,damage,seen:new Set(),returning:false,pulses:0})
+      flights.push({id,p:pos.clone(),offset:muzzle.clone().sub(pos),v,age:0,owner,run,pos,damage,lucky,seen:new Set(),returning:false,pulses:0})
       return
     }
     const limit=range(pos,dir,125)
+    const start=hits.length
+    const bossHealth=id==='pistol'&&g.boss?.boss?g.boss.hp/g.boss.maxHp:undefined
     const seen=new Set()
     const pierce=id==='railgun'?4:id==='harpoon'?2:1
     let hit
@@ -90,7 +122,7 @@ export function createOrdnance(g){
     let end=pos.clone().addScaledVector(dir,hit?.distance??limit)
     const wall=trace(owner,muzzle,end,id,!!hit,pos)
     if(id==='tesla'&&hit){
-      for(let i=1;i<=3;i++){
+      for(let i=1;i<=4;i++){
         const next=nearby(end,9,seen)[0]
         if(!next)break
         const {e,point}=next
@@ -102,6 +134,10 @@ export function createOrdnance(g){
     }else if((id==='plasma'||id==='anvil')&&(hit||limit<125)){
       end.addScaledVector(dir,-.025)
       hits.push(...area(id,end,damage*(id==='anvil'?.6:.44),run,seen))
+    }
+    if(hits.length>start){
+      for(let i=start;i<hits.length;i++)chill(hits[i],lucky,run)
+      credit(owner,id,hits,start,0,bossHealth)
     }
     return wall
   }
@@ -139,6 +175,7 @@ export function createOrdnance(g){
         if(ray.set(p,dir).at(Math.min(limit,along),contact).distanceTo(point)>e.radius+.31||!visible(p,point))continue
         hits.push(enemies.injure(e,p,point,damage,false,run))
         seen.add(e)
+        if(f.returning)f.returnHits=(f.returnHits||0)+1
       }
       if(f.returning&&(p.distanceTo(f.pos)<travel+.5||limit<travel))return false
       p.addScaledVector(dir,limit<travel?Math.max(0,limit-.001):travel)
@@ -169,7 +206,9 @@ export function createOrdnance(g){
       else if(b.timer<=0){
         const point=center(e)
         blast('ember',point)
-        g.reportHits(b.owner,[enemies.injure(e,point.clone().add(up),point,b.damage,false,b.run)])
+        const hits=[enemies.injure(e,point.clone().add(up),point,b.damage,false,b.run)]
+        credit(b.owner,'ember',hits)
+        g.reportHits(b.owner,hits)
         b.timer+=.33
         if(!--b.left)burns.delete(e)
       }
@@ -179,7 +218,11 @@ export function createOrdnance(g){
       let alive=true
       for(let left=dt;left>0&&alive;left-=1/60)alive=step(f,Math.min(left,1/60),hits)
       if(!alive)flights.splice(i,1)
-      if(hits.length)g.reportHits(f.owner,hits)
+      if(hits.length){
+        for(const hit of hits)chill(hit,f.lucky,f.run)
+        credit(f.owner,f.id,hits,0,f.returnHits)
+        g.reportHits(f.owner,hits)
+      }
     }
   }
   function frame(){
@@ -192,8 +235,9 @@ export function createOrdnance(g){
   }
   function snapshot(){
     return {
-      flights:flights.filter(f=>!f.owner).map(({id,age,damage,seen,v,p,returning,pulses})=>
-        ({id,age,damage,v:v.toArray(),p:p.toArray(),seen:[...seen].map(e=>e.id),returning,pulses})),
+      duel:duel?.owner===0?duel:null,
+      flights:flights.filter(f=>!f.owner).map(({id,age,damage,seen,v,p,returning,pulses,lucky,returnHits})=>
+        ({id,age,damage,v:v.toArray(),p:p.toArray(),seen:[...seen].map(e=>e.id),returning,pulses,lucky,returnHits})),
       burns:[...burns].filter(([,b])=>!b.owner).map(([e,b])=>[e.id,b.timer,b.damage,b.left]),
       chill:enemies.list.filter(e=>e.chill>0).map(e=>[e.id,e.chill]),
     }
@@ -203,6 +247,7 @@ export function createOrdnance(g){
     traces.flights(flights)
     const find=id=>enemies.list.find(e=>e.id===id)
     const local={owner:0,run:g.run,pos:g.pos}
+    if(data.duel?.owner===0&&Number.isFinite(data.duel.health))duel=data.duel
     for(const f of data.flights.slice(0,16)){
       if(!f||!Array.isArray(f.seen)||!projectiles.has(f.id)||!vec(f.v)||!vec(f.p)||![f.age,f.damage,f.pulses].every(Number.isFinite))continue
       flights.push({...f,...local,v:new V().fromArray(f.v),p:new V().fromArray(f.p),seen:new Set(f.seen.map(find).filter(Boolean))})
