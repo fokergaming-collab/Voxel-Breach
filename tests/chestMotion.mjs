@@ -15,6 +15,7 @@ try{
   await page.emulateMedia({reducedMotion:'reduce'})
   const action=id=>page.click('[data-action="'+id+'"]')
   const admin=id=>page.click('[data-admin="'+id+'"]')
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(url,{waitUntil:'networkidle'})
   await action('slot1')
   const version=await page.locator('footer small').textContent()

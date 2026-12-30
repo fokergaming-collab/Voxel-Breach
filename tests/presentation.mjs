@@ -29,6 +29,7 @@ try{
     await route.fulfill({response,body:src+'\nwindow.driver={get game(){return game},input,pause,resume,playScore,stopScore};\n'})
   })
   const shot=name=>page.screenshot({path:'test-results/'+name+'.jpg',quality:94})
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
   await page.locator('[data-action="slot1"]').click()
   await page.locator('[data-action="play"]').click()

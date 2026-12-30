@@ -8,6 +8,7 @@ const errors=[]
 page.on('pageerror',e=>errors.push(e.message))
 const tap=async a=>page.locator('[data-action="'+a+'"]:visible').first().tap({timeout:8000})
 try{
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(process.argv[2]||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
   await tap('slot1')
   await tap('play')

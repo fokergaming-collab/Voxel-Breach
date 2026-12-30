@@ -18,6 +18,7 @@ try{
     const source=(await response.text()).replace('function loop(t){','function loop(t){if(window.freezeRun)return;')
     await route.fulfill({response,body:source+'\nwindow.freezeRun=true;window.driver={get game(){return game},get state(){return state},input};\n'})
   })
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(url,{waitUntil:'networkidle'})
   assert.equal(await page.locator('.save-pick').count(),3)
   await click('slot2')

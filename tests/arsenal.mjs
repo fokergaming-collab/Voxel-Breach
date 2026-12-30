@@ -16,6 +16,7 @@ try{
     const response=await route.fetch()
     await route.fulfill({response,body:await response.text()+'\nexport { THREE }\n'})
   })
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(url,{waitUntil:'networkidle'})
   await page.evaluate(async()=>{
     const {WEAPONS,createViewmodel,createWeaponModel,THREE:T}=await import('/src/weapons.js')

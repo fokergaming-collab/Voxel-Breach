@@ -28,9 +28,10 @@ try{
   })
   const click=a=>page.click('[data-action="'+a+'"]')
   const admin=a=>page.click('[data-admin="'+a+'"]')
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(url,{waitUntil:'networkidle'})
   await click('slot1')
-  assert.equal(await page.locator('footer small').textContent(),'V 2.8.2')
+  assert.equal(await page.locator('footer small').textContent(),'V 2.9.0')
   const wav=await page.request.get(new URL('/audio/vault.wav',url).href)
   assert.ok(wav.ok()&&(await wav.body()).equals(await readFile('public/audio/vault.wav')))
   await click('skills')
@@ -87,5 +88,5 @@ try{
   await page.keyboard.press('KeyE')
   await page.waitForSelector('.drop-panel',{state:'detached'})
   assert.deepEqual(errors,[])
-  console.log('2.8.2 OK',url)
+  console.log('2.9.0 OK',url)
 }finally{await browser.close()}

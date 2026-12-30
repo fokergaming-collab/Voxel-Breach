@@ -13,6 +13,7 @@ try{
     const response=await route.fetch()
     await route.fulfill({response,body:await response.text()+'\nwindow.driver={get game(){return game}, get state(){return state},input,loot};\n'})
   })
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
   for(const a of ['slot1','play'])await page.locator('[data-action='+a+']').first().click()
   await page.evaluate(()=>{

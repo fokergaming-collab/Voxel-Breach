@@ -13,6 +13,7 @@ try{
     await page.evaluate(()=>document.fonts.ready)
     await page.screenshot({path:'test-results/'+name+'.png'})
   }
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(url,{waitUntil:'networkidle'})
   await action('slot1')
   await shot('skills-home')

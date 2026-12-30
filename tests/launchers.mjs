@@ -17,6 +17,7 @@ try{
     await route.fulfill({response,body:src+'\nwindow.driver={get game(){return game},input,WEAPONS}\n'})
   })
   await page.addInitScript(()=>localStorage.setItem('vb1.settings',JSON.stringify({menuVolume:0,scoreMuted:true})))
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(url,{waitUntil:'networkidle'})
   for(const a of ['slot1','play'])await page.locator('[data-action="'+a+'"]').first().click()
   await page.waitForFunction(()=>window.driver.game?.run)

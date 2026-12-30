@@ -12,6 +12,7 @@ const click=action=>page.locator('[data-action="'+action+'"]').first().click({ti
 try{
   await mkdir('test-results',{recursive:true})
   await page.addInitScript(()=>localStorage.setItem('vb1.mastery',JSON.stringify({aurora:{xp:20},quasar:{xp:10}})))
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   const response=await page.goto(url,{waitUntil:'networkidle',timeout:45000})
   assert.ok(response.ok())
   await page.waitForSelector('[data-action="slot1"]')
@@ -20,7 +21,7 @@ try{
   await click('slot1')
   await page.waitForSelector('#front',{timeout:14000})
   await page.evaluate(()=>document.fonts.ready)
-  assert.equal(await page.locator('footer small').textContent(),'V 2.8.2')
+  assert.equal(await page.locator('footer small').textContent(),'V 2.9.0')
   const sound=await page.request.get(new URL('/audio/chest.mp3',url).href)
   assert.equal(sound.ok(),true)
   assert.equal((await sound.body()).byteLength,57293)

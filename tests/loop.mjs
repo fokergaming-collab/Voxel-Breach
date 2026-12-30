@@ -16,6 +16,7 @@ try{
     const source=(await response.text()).replace('function loop(t){','function loop(t){if(window.manual)return;')
     await route.fulfill({response,body:source+'\nwindow.driver={get game(){return game}, get state(){return state},input,activate};\n'})
   })
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
   await click('slot1')
   await click('play')

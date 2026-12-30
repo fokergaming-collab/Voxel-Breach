@@ -20,6 +20,7 @@ try{
     window.manual=true
     localStorage.setItem('vb1.stats',JSON.stringify({classes:['assassin'],selectedClass:'assassin'}))
   })
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
   await click('slot1')
   await click('play')

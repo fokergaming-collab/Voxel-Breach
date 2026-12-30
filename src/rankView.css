@@ -1,0 +1,174 @@
+/* Keep the device buttons above the board when the volume popup is open. */
+#menuTools{z-index:1}
+.rankCup{width:1.55em;flex:none;filter:drop-shadow(0 2px 0 #120e1c88) drop-shadow(0 0 10px #ffae3033)}
+#rankWidget{
+  position:absolute;right:var(--edge);bottom:calc(var(--edge)*.8 + 42px);
+  width:clamp(253px,22vw,375px);max-height:calc(100% - var(--edge)*2 - 102px);
+  display:flex;flex-direction:column;padding:0 10px 10px;
+  border:2px solid #101927;border-radius:19px;
+  background:linear-gradient(155deg,#384b63f5,#1c2940f0 63%,#152137f5);
+  box-shadow:var(--rim),0 12px 30px #04091960;backdrop-filter:blur(8px);
+  font:400 clamp(22px,1.81vw,32px)/1 var(--face)
+}
+.rankTitle,.rankSelf,.rankMini{display:flex;width:100%;align-items:center;gap:.36em}
+.rankTitle{padding:.32em .22em;letter-spacing:.03em;text-transform:uppercase;text-shadow:0 2px 0 #0b1429}
+.rankTitle b{font:inherit;font-size:.81em;color:#ffca62}
+.rankTitle .icon{margin-left:auto;color:#ffcb6b;width:.9em;height:.9em}
+.rankTop,.rankRows{
+  overflow:auto;touch-action:pan-y;scrollbar-color:#506889 #0f182a;scrollbar-width:thin;
+  background:#0f1a2ed9;box-shadow:inset 0 2px 3px #050c1999,0 1px #ffffff18
+}
+.rankTop{width:100%;padding:.17em 0;border-radius:10px}
+.rankMini{height:clamp(21px,3.2vh,33px);padding:0 .52em 0 .28em;font-size:.84em;color:#c5d5eb}
+.rankMini:nth-child(even){background:#b1ccff07}
+.rankName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;color:#f5f8ff}
+.rankMini .rankName,.rankSelf .rankName{font:600 clamp(13px,1.05vw,17px)/1.2 Barlow,sans-serif;text-transform:none;letter-spacing:normal}
+.rankPlace{color:#8aa3c4;text-align:center}
+.rankMini .rankPlace{width:1.55em;flex:none}
+.rankMini b,.rankSelf b{margin-left:auto;white-space:nowrap;font-weight:400}
+.rankMini:nth-child(1),.rankRow[data-rank="1"]{--medal:#ffcf56;--low:#b46011}
+.rankMini:nth-child(2),.rankRow[data-rank="2"]{--medal:#d3e6ff;--low:#7086aa}
+.rankMini:nth-child(3),.rankRow[data-rank="3"]{--medal:#ffa76d;--low:#a64d30}
+:is(.rankMini:nth-child(-n+3),.rankRow:is([data-rank="1"],[data-rank="2"],[data-rank="3"])) .rankPlace{
+  color:#182337;background:var(--medal);box-shadow:inset 0 -2px var(--low),inset 0 1px #fff9;
+  border-radius:.23em;font:400 .9em/1.03 var(--face);width:1.38em;margin-inline:auto
+}
+.rankMini:nth-child(-n+3) .rankPlace{margin-inline:.17em}
+.rankMini:first-child b,.rankRow[data-rank="1"] summary b{color:#ffcf56}
+.rankSelf,.rankPersonal button{
+  background:linear-gradient(110deg,#215367,#164456);color:#89fff5;
+  box-shadow:inset 0 1px #6bffff44,0 2px #0e162a;border-radius:9px
+}
+.rankSelf{margin-top:.34em;text-transform:uppercase;font-size:.88em;padding:.35em .55em;letter-spacing:.02em}
+.rankSelf span:first-child,.rankPersonal strong{color:#fff;font-weight:400}
+.rankMini.isMine .rankName,.rankRow.isMine .rankName{color:#83fdf4}
+.rankMini.isMine .rankName:after,.rankRow.isMine .rankName:after{content:' • Ty';font-size:.86em}
+@media(hover:hover){
+  #rankWidget:hover{border-color:#ffbf56;transform:translateY(-3px)}
+  .rankRow summary:hover{background:#a6c8fe17}
+  .rankPersonal button:hover{filter:brightness(1.2)}
+}
+@media(max-height:550px){
+  #rankWidget{bottom:calc(1vh + 36px);width:min(235px,46vw);font-size:20px;max-height:calc(100% - var(--edge) - 85px);padding:0 7px 7px}
+  .rankTitle{padding:.19em}
+  .rankSelf{margin-top:.25em;padding:.25em .48em}
+  .rankMini{height:clamp(17px,5vh,21px)}
+}
+/* Portrait phones use the full width for the menu. Fit a compact strip
+   below it and add a scrollable preview where height permits. */
+@media(orientation:portrait) and (max-width:760px){
+  #menu:has(#rankWidget) #front{bottom:calc(49px + 9vh);top:auto;gap:1.2vh}
+  #menu:has(#rankWidget) h1{width:min(100%,42vh)}
+  #rankWidget{
+    width:min(77.4vw,44.1vh);bottom:calc(43px + 1vh);right:50%;translate:50%;
+    flex-direction:row;align-items:center;gap:5px;height:7vh;min-height:39px;
+    font-size:min(5vw,2.7vh,25px);padding:0 7px;border-radius:13px
+  }
+  #rankWidget .rankTop,#rankWidget .icon,.rankSelf .rankName{display:none}
+  .rankTitle{flex:1;padding:0;gap:.2em;white-space:nowrap}
+  .rankSelf{width:auto;margin:0;font-size:.82em;gap:.23em;padding:.32em;white-space:nowrap}
+  .rankSelf b{margin-left:.22em}
+  #menu:has(#rankWidget) footer{bottom:1vh}
+}
+@media(orientation:portrait) and (max-width:760px) and (min-height:741px){
+  #menu:has(#rankWidget) #front{bottom:calc(49px + 15vh)}
+  #menu:has(#rankWidget) h1{width:min(100%,36vh)}
+  #rankWidget:has(.rankMini){display:grid;grid-template-columns:1fr auto;height:13vh;gap:3px;padding:4px 7px 7px}
+  #rankWidget .rankTop{display:block;grid-column:1/-1;grid-row:2;max-height:7vh;padding:0}
+  .rankMini{height:2.33vh}
+}
+@media(orientation:portrait) and (max-width:760px) and (max-height:740px){
+  #menu:has(#rankWidget) #front h1{width:33vh}
+  #menu:has(#rankWidget) #front nav{gap:1vh}
+  #menu:has(#rankWidget) #front .btn{font-size:2.6vh}
+  #menu:has(#rankWidget) #front .primary{font-size:3.2vh;height:7vh}
+  #rankWidget{width:min(80vw,44.1vh)}
+}
+@media(orientation:portrait) and (max-height:590px){
+  #menu:has(#rankWidget) #front{transform:translateX(-50%);width:49vh;gap:.7vh}
+  #menu:has(#rankWidget) #front h1{width:27vh}
+}
+
+#screen:has(.rankPage){padding:clamp(6px,3vh,28px) min(2vw,24px);grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.rankPage{
+  width:min(930px,100%);height:min(790px,100%);padding:clamp(10px,2.3vh,22px) clamp(10px,2vw,25px);
+  display:flex;flex-direction:column;--columns:9% minmax(0,1fr) 9% 12% 14% 12% 12% 4%
+}
+.rankPage header,.rankPersonal button,.rankControls,.rankJump{display:flex;align-items:center;gap:13px}
+.rankPage header{margin-bottom:clamp(10px,2vh,18px)}
+.rankPage header .rankCup{width:clamp(48px,8vh,77px)}
+.rankPage h2{margin:0;font:400 clamp(34px,5.25vh,52px)/.93 var(--face);letter-spacing:.015em;text-shadow:0 3px #0c1526}
+.rankPage p{font-size:15px;line-height:1.2;margin:5px 0 0}
+.rankPage .square{flex:none;width:39px;height:39px;border-radius:12px}
+.rankPage header .square{margin-left:auto}
+.rankPersonal button{
+  width:100%;padding:9px 16px;justify-content:center;text-transform:uppercase;
+  font:400 23px/1 var(--face);letter-spacing:.02em
+}
+.rankPersonal .rankName{font:600 16px Barlow,sans-serif;text-transform:none;letter-spacing:normal}
+.rankPersonal b{margin-left:auto;font-weight:400}
+.rankPersonal button .icon{width:1em;height:1em}
+.rankGrid{display:grid;grid-template-columns:var(--columns);align-items:center;text-align:center}
+.rankHead{font:400 19px/1 var(--face);text-transform:uppercase;color:#b5c5dc;padding:15px 0 9px}
+.rankHead span:nth-child(2){text-align:left}
+.rankHead span:last-child{color:#ffcb6b}
+.rankRows{flex:1;border-radius:13px;font:400 clamp(20px,3vh,25px)/1 var(--face)}
+.rankRow:nth-child(even){background:#a8c3f20a}
+.rankRow.isMine{background:#1b516366;box-shadow:inset 4px 0 #62eadd}
+.rankRow summary{cursor:pointer;min-height:clamp(42px,6.2vh,55px);list-style:none;border-bottom:1px solid #bcd6ff12}
+.rankRow summary::-webkit-details-marker{display:none}
+.rankRow summary:focus{outline:2px solid #ffbd55;outline-offset:-2px;border-radius:6px}
+.rankRow summary b{font-weight:400;color:#ffe1a3}
+.rankRow .rankName{font:600 16px Barlow,sans-serif}
+.rankRow :is(.rankKills,.rankBosses,.rankPlace),.rankBreakdown span{overflow-wrap:anywhere}
+.rankRow .icon{color:#97b1cb;width:.8em;height:.8em}
+.rankRow[open] .icon{rotate:90deg}
+.rankBreakdown{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 5%;background:#08112488;font:600 15px/1.2 Barlow,sans-serif;color:#c8d7ee;text-align:center;gap:9px}
+.rankBreakdown b{color:white;padding-left:.3em}
+.rankMore,.rankExtra{display:none}
+.rankStatus{display:grid;justify-items:center;gap:14px;text-align:center;color:#c8d7ee;padding:30px 12px}
+.rankStatus .btn{height:44px;font-weight:400;width:auto}
+.rankControls{margin-top:clamp(10px,2vh,18px);font:400 22px/1 var(--face);text-transform:uppercase}
+.rankControls .square:disabled{opacity:.42;pointer-events:none}
+.rankJump{margin-left:auto;color:#c4d6ef}
+.rankJump input{
+  width:5em;height:39px;border:1px solid #435877;border-radius:10px;
+  background:#0f192a;text-align:center;font:inherit;cursor:text;user-select:text;appearance:textfield
+}
+.rankJump input::-webkit-inner-spin-button{appearance:none}
+.rankJump .square{color:#291705;background:linear-gradient(#ffbd53,#ff8e21);box-shadow:inset 0 2px #ffe6aa,inset 0 -3px #d95c0a,0 2px #11192f}
+@media(max-width:780px){
+  .rankPage{--columns:11% minmax(0,1fr) 13% 17% 15% 6%}
+  .rankGrid :is(.rankKills,.rankBosses){display:none}
+  .rankMore{display:block}
+  .rankBreakdown{grid-template-columns:repeat(3,1fr);padding:12px 2%}
+  .rankPage header{gap:9px}
+  .rankPage p{font-size:13px}
+  .rankControls,.rankJump{gap:7px;font-size:19px}
+}
+@media(max-width:540px){
+  .rankPage{--columns:17% minmax(0,1fr) 24% 8%;border-radius:18px}
+  .rankPage header .rankCup{width:36px}
+  .rankPage h2{font-size:29px}
+  .rankHead{font-size:17px}
+  .rankRow .rankName,.rankPersonal .rankName{font-size:14px}
+  .rankGrid :is(.rankArena,.rankItems),.rankPersonal .rankName,.rankJump label{display:none}
+  .rankExtra{display:block}
+  .rankBreakdown{grid-template-columns:repeat(2,1fr);font-size:13px}
+  .rankPersonal button{font-size:19px;gap:6px;padding:10px}
+  .rankControls,.rankJump{gap:4px;font-size:17px}
+  .rankJump input{width:3.4em}
+  .rankPage .square{width:36px;height:36px}
+}
+@media(max-height:510px){
+  .rankPage{padding:7px 12px 10px;border-radius:16px}
+  .rankPage header{margin-bottom:6px}
+  .rankPage header .rankCup{width:39px}
+  .rankPage h2{font-size:26px}
+  .rankPage p{margin:0;font-size:12px}
+  .rankPersonal button{font-size:18px;padding:6px 12px}
+  .rankHead{padding:7px 0 5px;font-size:16px}
+  .rankRow summary{min-height:34px}
+  .rankControls{margin-top:6px}
+  .rankPage .square,.rankJump input{height:32px}
+}

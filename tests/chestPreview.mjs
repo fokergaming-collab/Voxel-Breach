@@ -12,6 +12,7 @@ try{
     const response=await route.fetch()
     await route.fulfill({response,body:await response.text()+'\nwindow.driver={get game(){return game}, get state(){return state},input,checkpoint};\n'})
   })
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(process.argv[2]||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
   const saved=()=>page.evaluate(()=>['slot1','stats','mastery'].map(key=>localStorage.getItem('vb1.'+key)))
   const admin=name=>page.click('[data-admin="'+name+'"]')

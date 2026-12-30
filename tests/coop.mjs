@@ -49,6 +49,7 @@ async function open(){
     const response=await route.fetch()
     await route.fulfill({response,body:await response.text()+'\nwindow.readGame=()=>game;\n'})
   })
+  await p.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await p.goto(url,{waitUntil:'networkidle'})
   await click(p,'slot1')
   if(probe&&pages.length===2){

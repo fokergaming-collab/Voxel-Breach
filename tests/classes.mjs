@@ -17,6 +17,7 @@ async function open(touch){
     localStorage.setItem('vb1.settings',JSON.stringify({flyovers:false,volume:0}))
     if(!localStorage.getItem('vb1.revenge'))localStorage.setItem('vb1.revenge',JSON.stringify({balance:500,claimed:[]}))
   })
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(url,{waitUntil:'networkidle'})
   return page
 }

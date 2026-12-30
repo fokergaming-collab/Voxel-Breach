@@ -5,6 +5,9 @@ import './session.css'
 import './saves.css'
 import './classes.css'
 import './revenge.css'
+import {ranking} from './ranking.js'
+import {loginPage,mountLogin} from './rankLogin.js'
+import {mountRanking,rankingPage,mountDetails} from './rankView.js'
 import {skillPage,mountSkills} from './skillTree.js'
 import {skillProfile,skillValues,earnedPoints} from './skills.js'
 import {loseRevenge,diamonds,ownedClasses,purchaseClass} from './revenge.js'
@@ -77,6 +80,35 @@ let cardPress=null, cardsReadyAt=0
 const preview=previewer()
 let roll,stopPreview,chosen,confirmPurchase,previewGun
 initUI()
+const board=ranking(stats,mountRanking($('menu'),openRanking),reason=>{
+  if(!running)login(reason)
+  else notice(reason)
+})
+function openRanking(){
+  sfx('click')
+  show('ranking',rankingPage())
+  mountDetails($('screen'),board.load,board.name()?null:()=>login())
+}
+function login(reason){
+  show('login',loginPage())
+  const enter=()=>slot?show('home'):show('slots',slotsPage())
+  mountLogin($('screen'),async name=>{
+    await board.join(name)
+    enter()
+  },()=>{
+    board.skip()
+    enter()
+  },reason)
+}
+// Batch writes during long games. Local stats survive a failed sync and are
+// resubmitted when the browser reconnects or the player returns to the menu.
+setInterval(()=>{
+  if(document.hidden)return
+  if(state==='home')board.refresh()
+  else if(running)board.flush()
+},300000)
+window.addEventListener('online',()=>state==='home'?board.refresh(true):board.flush())
+window.addEventListener('pagehide',board.flush)
 function showMixer(open){
   $('menuAudio').hidden=!open
   $('speaker').setAttribute('aria-expanded',String(open))
@@ -93,7 +125,8 @@ function updateMusic(){
 }
 paintSight(prefs)
 savePrefs()
-show('slots',slotsPage())
+if(board.name()||board.skipped())show('slots',slotsPage())
+else login()
 function notice(s){
   $('notice').textContent=s
   clearTimeout(timer)
@@ -113,6 +146,7 @@ function show(next,html=''){
   updateMusic()
   const playing=next==='playing'
   if(next==='home'){
+    board.refresh()
     const r=readSlot(slot)?.run
     showBalance()
     const points=skillProfile(stats).points
@@ -194,6 +228,7 @@ function checkpoint(announce=false){
 function finish(won,killer=game.lastKiller){
   if(!running)return
   running=false
+  board.flush()
   const guest=game.coop?.guest
   if(!guest){
     if(!game.run.chestPreview)eraseSlot(slot)
@@ -483,7 +518,7 @@ function activate(a){
       break
     case 'launch':if(room?.host&&room.members.length>1)start();break
     case 'controls':show('controls',controlsPage());break
-    case 'stats':show('stats',scorePage(stats));break
+    case 'stats':show('stats',scorePage(stats,board.name()));break
     case 'settings':case 'general':case 'sight':
       scope=a==='sight'
       show('settings',configPage(prefs,scope))
@@ -684,7 +719,7 @@ document.addEventListener('keydown',e=>{
   if(code==='Escape'){
     if(state==='showcase'||state==='previewReel')adminPanel(previewGun)
     else if(state==='pause')resume()
-    else if(['skills','classes','settings','stats','arsenal','controls','leave','admin','slots','reset','coop','lobby','connecting'].includes(state))back()
+    else if(['ranking','skills','classes','settings','stats','arsenal','controls','leave','admin','slots','reset','coop','lobby','connecting'].includes(state))back()
   }else if(state==='pause'&&code==='KeyP')resume()
   else if(state==='home'&&code==='Enter'&&document.activeElement===document.body)activate('play')
   else if(state==='classes'&&code.startsWith('Arrow')){

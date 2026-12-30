@@ -15,6 +15,7 @@ try{
     const src=(await response.text()).replaceAll('requestAnimationFrame(loop)','')
     await route.fulfill({response,body:src+'\nwindow.driver={get game(){return game}, get state(){return state},input,WEAPONS};\n'})
   })
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
   await page.locator('[data-action="slot1"]').tap()
   await page.locator('[data-action="settings"]').tap()

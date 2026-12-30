@@ -9,6 +9,7 @@ try{
   page.setDefaultTimeout(7500)
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
   page.on('console',e=>{if(e.type()==='error'){errors.push(e.text());console.error(e.text())}})
+  await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(process.argv[2]??'http://127.0.0.1:5187/')
   await mkdir('test-results',{recursive:true})
   const open=async()=>{
