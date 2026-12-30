@@ -1,10 +1,11 @@
 import './reward.css'
 import {rarities,colors,weaponStats,isStarterChest} from './progression.js'
-import {sfx} from './audio.js'
+import {sfx,reelAudio} from './audio.js'
 import {icon} from './ui.js'
 import {weaponIcon} from './sprites.js'
 import {WEAPONS} from './arsenal.js'
-import {planReel} from './reel.js'
+import {planReel,reelTicks} from './reel.js'
+import {mountReelEffects} from './reelEffects.js'
 import atlasUrl from './reel.webp'
 
 // Decode once, before the first chest. No WebGL builds or readbacks while rolling.
@@ -28,9 +29,11 @@ function particles(){
     `<i style="left:${(i*38.3)%98+1}%;top:${(i*23.2)%95+3}%;animation-delay:-${i*.23}s"></i>`).join('')+'</div>'
 }
 
-export function startReel(root,item,run){
+export function startReel(root,item,run,reveal){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-  const {first,last,start,stop,duration,entries}=planReel(item,run.stage,reduced)
+  const plan=planReel(item,run.stage,reduced)
+  const {first,last,start,stop,duration,hold,easing,entries}=plan
+  const ticks=reelTicks(plan)
   const cards=entries.map(entry=>{
     const tint=colors[entry.rarity]
     return `<div class="reel-slot" style="--tint:${tint}">
@@ -42,9 +45,14 @@ export function startReel(root,item,run){
       </div>
     </div>`
   }).join('')
-  const sparks=Array.from({length:24},(_,i)=>
-    `<i style="--angle:${i*137.5}deg;--reach:${.66+i%7*.067}em"></i>`).join('')
+  const sparks=Array.from({length:36},(_,i)=>
+    `<i style="--angle:${i*137.5}deg;--reach:${.75+i%7*.13}em"></i>`).join('')
+  const trails=Array.from({length:20},(_,i)=>
+    `<i style="top:${(i+.5)*5}%;width:${8+i%6*4}%;animation-delay:-${i*.137}s"></i>`).join('')
+  root.style.setProperty('--spin-time',duration+'ms')
+  root.style.setProperty('--shift',last-stop)
   root.innerHTML=`${particles()}
+    <div class="reel-trails" aria-hidden="true">${trails}</div>
     <header>${icon('PackageOpen')} Skrzynia ${isStarterChest(run.stage)?'minibossa':'bossa'} <b>${run.stage}</b></header>
     <div class="reel-frame" aria-hidden="true">
       <div class="reel-window"><div class="reel-track">${cards}</div></div>
@@ -52,52 +60,68 @@ export function startReel(root,item,run){
       <div class="reel-sparks">${sparks}</div>
     </div>
     <button data-action="reveal">Pomiń <kbd>Spacja</kbd>${icon('ChevronsRight')}</button>`
-  const track=root.querySelector('.reel-track'),slots=track.children
+  const track=root.querySelector('.reel-track')
   const target=root.querySelector('.reel-target')
-  root.style.setProperty('--shift',last-stop)
-  // The track is one slot wide. Percentage keyframes survive rotation and zoom.
-  // Read eased progress from the compositor so pointer, sound and card agree.
+  const fx=mountReelEffects(root,reduced)
+  // One composited strip. The window lights the centre continuously, so
+  // crossing the pointer never triggers a card resize or repaint.
   const keyframe=p=>({transform:`translate3d(${-100*(p+.5)}%,0,0)`})
-  const spin=track.animate([keyframe(start),keyframe(stop)],{
-    delay:reduced?0:180,duration,fill:'both',
-    easing:reduced?`steps(${last-first},end)`:'cubic-bezier(.23,.72,.55,1)'
-  })
-  let current=first,lockedAt=null
-  slots[first].classList.add('focus')
-  sfx('reel')
-  function update(t){
-    if(document.hidden)return false
-    if(lockedAt!==null)return t-lockedAt>=(reduced?440:780)
+  const spin=track.animate([keyframe(start),keyframe(stop)],{duration,fill:'both',easing})
+  let current=first,locked=false,timer,deadline
+  let stopAudio=reelAudio(duration,ticks)
+  // Keep the stop and reveal on one clock, even when the browser
+  // throttles animation frames while compositing the flash.
+  function schedule(remaining){
+    deadline=performance.now()+remaining
+    timer=setTimeout(endPhase,remaining)
+  }
+  function endPhase(){
+    if(document.hidden)return
+    if(locked){reveal();return}
+    locked=true
+    spin.finish()
+    schedule(Math.max(0,deadline+hold-performance.now()))
+    track.children[last].classList.add('focus')
+    root.style.setProperty('--loot',colors[item.rarity])
+    root.classList.add('locked')
+    fx.lock()
+    sfx('lockIn')
+  }
+  schedule(duration)
+  function update(){
+    if(document.hidden||locked)return
     const progress=spin.effect.getComputedTiming().progress
     const next=Math.round(start+(stop-start)*progress)
     if(next!==current){
-      slots[current].classList.remove('focus')
-      slots[next].classList.add('focus')
       current=next
-      const click=sfx('tick')
-      if(click)click.playbackRate.value=.83+.43*(current-first)/(last-first)
-      if(!reduced){
-        // A short mechanical recoil, more pronounced as the ticks spread out.
-        const lift=next>=last-3?.11:.055
-        target.animate([{transform:'scaleY(1)'},{transform:`scaleY(${1+lift})`},{transform:'scaleY(1)'}],
-          {duration:next>=last-3?165:50,easing:'ease-out'})
+      fx.tick()
+      if(!reduced&&next>=last-4){
+        target.animate([{transform:'scaleY(1.08)'},{transform:'scaleY(1)'}],
+          {duration:145,easing:'ease-out'})
       }
     }
-    if(progress===1){
-      lockedAt=t
-      root.style.setProperty('--loot',colors[item.rarity])
-      root.classList.add('locked')
-      sfx('lockIn')
-    }
-    return false
   }
+  let remaining
   return {
     update,
-    cancel(){spin.cancel()},
+    cancel(){clearTimeout(timer);spin.cancel();fx.dispose();stopAudio?.()},
     setHidden(hidden){
-      if(lockedAt===null&&spin.playState!=='finished'){
-        if(hidden)spin.pause()
-        else spin.play()
+      fx.pause(hidden)
+      root.classList.toggle('paused',hidden)
+      if(hidden){
+        clearTimeout(timer)
+        remaining=Math.max(0,deadline-performance.now())
+        stopAudio?.()
+        stopAudio=null
+        if(!locked)spin.pause()
+      }else if(remaining!=null){
+        if(!locked){
+          spin.currentTime=duration-remaining
+          spin.play()
+          stopAudio=reelAudio(duration,ticks,duration-remaining)
+        }
+        schedule(remaining)
+        remaining=null
       }
     }
   }

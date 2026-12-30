@@ -1,35 +1,74 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {planReel} from '../src/reel.js'
+import {planReel,reelTicks} from '../src/reel.js'
 import {randomSource} from '../src/random.js'
 import {chestWeapons} from '../src/progression.js'
 
-test('one assigned weapon under the pointer, from either edge to near centre',()=>{
+test('one assigned weapon under the pointer after a six-second reveal',()=>{
   const random=randomSource('chest')
-  const offsets=new Set()
+  const distances=new Set()
   for(const stage of [5,10,100]){
     const weapons=chestWeapons(stage)
     const allowed=new Set(weapons.map(w=>w.id))
     for(let i=0;i<500;i++){
       const item=Object.freeze({id:weapons[i%weapons.length].id,rarity:2+i%3})
-      const {entries,first,last,stop,duration}=planReel(item,stage,false,random)
-      const shift=stop-last
-      offsets.add(Math.floor(shift*10))
-      assert.ok(Math.abs(shift)>.034&&Math.abs(shift)<.426)
-      assert.ok(duration>=4050&&duration<=4500)
-      assert.ok(first>=3&&last-first>=23&&entries.length-last>3)
+      const {entries,first,last,start,stop,duration,hold}=planReel(item,stage,false,random)
+      distances.add(last-first)
+      assert.equal(duration+hold,6000)
+      assert.equal(start,first)
+      assert.ok(Math.abs(stop-last)<=.440001)
+      assert.ok(first>=3&&entries.length-last>3)
       assert.equal(entries[Math.round(stop)],item)
       assert.equal(entries.filter(w=>w.id===item.id).length,1)
       assert.ok(entries.every((w,j)=>allowed.has(w.id)&&w.id!==entries[j-1]?.id))
     }
   }
-  assert.equal(offsets.size,10)
+  assert.deepEqual(distances,new Set([34,35,36,37,38,39]))
 })
 
-test('reduced motion steps through whole cards and preserves legendary edition',()=>{
+test('landing point is uniform from the left to the right rim in both modes',()=>{
+  const item={id:'vortex',rarity:4}
+  for(const reduced of [false,true]){
+    for(let i=0;i<100;i++){
+      const {last,stop}=planReel(item,10,reduced,()=>i/100)
+      assert.ok(Math.abs(stop-last-(i/100-.5)*.88)<1e-10)
+      assert.equal(Math.round(stop),last)
+    }
+  }
+})
+
+test('one click per boundary, progressively farther apart up to either edge',()=>{
+  for(const r of [0,.5,.99999]){
+    const plan=planReel({id:'mortar',rarity:3},10,false,()=>r)
+    const ticks=reelTicks(plan)
+    assert.equal(ticks.length,plan.last-plan.first)
+    let previous=0
+    for(const [i,time] of ticks.entries()){
+      const t=time/plan.duration
+      assert.ok(t>0&&t<1)
+      const pos=plan.start+(plan.stop-plan.start)*(2.7*t-2.4*t*t+.7*t*t*t)
+      assert.ok(Math.abs(pos-plan.first-i-.5)<.0001)
+      const gap=time-(ticks[i-1]??0)
+      assert.ok(gap>previous)
+      previous=gap
+    }
+  }
+})
+
+test('miniboss reel varies the order each time the small pool is exhausted',()=>{
+  const item={id:chestWeapons(5)[0].id,rarity:3}
+  const {entries}=planReel(item,5,false,randomSource('laps'))
+  const size=chestWeapons(5).length-1
+  const ids=entries.map(w=>w.id)
+  const lap1=ids.slice(0,size),lap2=ids.slice(size,size*2)
+  assert.notDeepEqual(lap1,lap2)
+  assert.deepEqual(new Set(lap1),new Set(lap2))
+})
+
+test('reduced motion travels a shorter distance and preserves legendary edition',()=>{
   const item={id:'mortar',rarity:4,mk:2}
-  const {start,stop,entries}=planReel(item,100,true)
-  assert.ok(Math.abs(stop-start-5)<1e-10)
-  assert.notEqual(stop,Math.round(stop))
+  const {first,last,stop,entries,duration,hold}=planReel(item,100,true)
+  assert.equal(last-first,8)
+  assert.equal(duration+hold,6000)
   assert.equal(entries[Math.round(stop)],item)
 })

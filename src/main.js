@@ -264,7 +264,7 @@ function level(){
 }
 function loot(){
   show('reel','<section class="reel" aria-label="Losowanie broni"></section>')
-  roll=startReel($('screen').firstElementChild,game.drop,game.run)
+  roll=startReel($('screen').firstElementChild,game.drop,game.run,reveal)
 }
 function reveal(){
   const item=game.drop
@@ -707,7 +707,7 @@ function loop(t){
     // Local menus release the controls while the host keeps simulating.
     game.update(dt,input,true)
   }
-  if(state==='reel'&&roll.update(t))reveal()
+  if(state==='reel')roll.update()
   if(state==='arsenal'||state==='loot')preview.draw(t*.001)
   else if(state==='admin')admin?.draw(t*.001)
   if(running&&(state==='playing'||room?.host)&&t-lastSave>10000)checkpoint()

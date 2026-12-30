@@ -48,7 +48,7 @@ export function initUI(muted){
     </button>
     <div id="tools"></div>
   </div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.6.0</small></footer>`
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.7.0</small></footer>`
   tools(muted)
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`
@@ -93,6 +93,7 @@ export function controlsPage(){
     <p>Drzewa i budynki na minimapie to stałe elementy terenu. Zielony plus oznacza apteczkę. Podejdź do niej, żeby odzyskać do 5 PZ. Liczba pod mapą pokazuje, ile apteczek zostało.</p>
     <p>Na arenie 5 miniboss zostawia skrzynię z bronią automatyczną. Kolejne skrzynie czekają po każdym bossie. Pokonaj wszystkich wrogów, wybierz karty za awanse (1–3) i otwórz skrzynię przed przejściem przez portal.</p>
     <p>Kucnij, celuj i strzelaj krótkimi seriami. Do 50. areny nóż zabija dwoma cięciami lub jednym trafieniem krytycznym. Potem słabnie.</p>
+    <p>Efekty dźwiękowe skrzyni powstały z użyciem ElevenLabs (elevenlabs.io).</p>
     <p class="mobileInfo">Na ekranie dotykowym poruszaj się lewym kciukiem. Przeciągaj po prawej stronie, aby celować. Przytrzymaj celownik, aby strzelać. Dotknij strzałek w dół, żeby kucnąć lub wstać.</p>`)
 }
 export function scorePage(stats){

@@ -32,22 +32,31 @@ try{
     if(driver.state!=='reel')throw Error('Unexpected screen '+driver.state)
   })
   await page.waitForSelector('.reel')
-  assert.ok(await page.locator('.reel-art i').count()>25)
-  // Sample the browser's real easing independent of frame rate.
-  const speeds=await page.locator('.reel-track').evaluate(track=>{
-    const spin=track.getAnimations()[0].effect
-    const {duration,easing}=spin.getTiming()
-    const probe=new Animation(new KeyframeEffect(null,[],{duration,easing,fill:'both'}))
-    let before=0
-    return Array.from({length:10},(_,i)=>{
-      probe.currentTime=duration*(i+1)/10
-      const progress=probe.effect.getComputedTiming().progress
-      const distance=progress-before
-      before=progress
-      return distance
+  assert.ok(await page.locator('.reel-art i').count()>40)
+  // Measure the strip itself, including direction and any CSS transforms.
+  async function checkSpin(){
+    const {positions,duration,delay,offset}=await page.locator('.reel-track').evaluate(track=>{
+      const spin=track.getAnimations()[0],time=spin.currentTime
+      const {duration,delay}=spin.effect.getTiming()
+      const positions=Array.from({length:61},(_,i)=>{
+        spin.currentTime=duration*i/60
+        return track.getBoundingClientRect().left
+      })
+      const winner=[...track.children].find(el=>el.querySelector('b').textContent==='Osobliwość')
+      const b=winner.getBoundingClientRect()
+      const offset=(b.x+b.width/2-innerWidth/2)/b.width
+      spin.currentTime=time
+      return {positions,duration,delay,offset}
     })
-  })
-  assert.ok(speeds[0]>.24&&speeds[9]<.01&&speeds.every((v,i)=>v>0&&(!i||v<speeds[i-1])))
+    assert.equal(delay,0)
+    assert.equal(duration,5400)
+    const speeds=positions.slice(1).map((x,i)=>positions[i]-x)
+    assert.ok(speeds.every((v,i)=>v>0&&(!i||v<speeds[i-1])))
+    assert.ok(speeds[0]>speeds[30]*3&&speeds[30]>speeds[59]*20)
+    assert.ok(Math.abs(offset)<.445,offset)
+    return offset
+  }
+  const expectedOffset=await checkSpin()
   await page.keyboard.press('KeyQ')
   assert.equal(await page.evaluate(()=>driver.state),'reel')
   await page.waitForTimeout(1250)
@@ -60,7 +69,7 @@ try{
     const b=el.getBoundingClientRect()
     return (b.x+b.width/2-innerWidth/2)/b.width
   })
-  assert.ok(Math.abs(delta)>.03&&Math.abs(delta)<.43,delta)
+  assert.ok(Math.abs(delta-expectedOffset)<.005,delta)
   await shot('reel-lock')
   await page.waitForSelector('.drop-panel')
   assert.equal(await page.locator('.drop-panel h2').textContent(),'Osobliwość')
@@ -80,7 +89,16 @@ try{
   await page.keyboard.press('Space')
   assert.equal(await page.locator('.drop-panel h2').textContent(),'Osobliwość')
   await page.emulateMedia({reducedMotion:'reduce'})
-  await page.evaluate(()=>driver.loot())
+  // Force an off-centre landing to catch accidental snapping in the renderer.
+  await page.evaluate(()=>{
+    const saved=Math.random
+    try{
+      Math.random=()=>.875
+      driver.loot()
+    }finally{Math.random=saved}
+  })
+  const reducedOffset=await checkSpin()
+  assert.ok(Math.abs(reducedOffset+.33)<.005,reducedOffset)
   assert.equal(await page.evaluate(()=>driver.state),'reel')
   await page.waitForFunction(()=>!!document.querySelector('.reel.locked'))
   assert.equal(await page.locator('.focus b').textContent(),'Osobliwość')

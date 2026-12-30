@@ -1,8 +1,14 @@
-# Voxel Breach 2.6.0
+# Voxel Breach 2.7.0
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
 Voxel Breach to strzelanka roguelike z widokiem z pierwszej osoby. Graj solo lub zaproś do trzech znajomych. Przejdź przez 100 proceduralnie generowanych aren, pokonaj 10 bossów i wejdź do ostatniego portalu. Gra wymaga przeglądarki z WebGL 2.
+
+## Nowości w wersji 2.7.0
+
+- **Skrzynie** mają sześciusekundową animację. Taśma rusza od razu, płynnie hamuje i zatrzymuje się w losowym miejscu na karcie. Zmiana rozmiaru okna zachowuje punkt zatrzymania.
+- **Efekty trafienia** obejmują iskry przy wskaźniku, świetlne pasy zbiegające się z obu stron i falę uderzeniową w kolorze zdobytej broni.
+- **Dźwięki skrzyń** powstały z użyciem [ElevenLabs](https://elevenlabs.io/). Rytm zapadki podąża za taśmą, a finał ma osobne brzmienie dla broni rzadkiej, epickiej i legendarnej.
 
 ## Nowości w wersji 2.6.0
 
@@ -169,7 +175,9 @@ Przy strzelaniu z biodra broń trzymasz z prawej strony. Przycelowanie ustawia p
 
 W grze solo otwórz **F7 → Teleport**, wybierz etap i kliknij **Skrzynia bez walki**, aby przetestować nagrodę po bossie na arenach 10, 20, aż do 100. Wrogowie są już pokonani. Test nie nadpisuje kampanii ani statystyk.
 
-Taśma z modelami broni zwalnia i zatrzymuje się na nagrodzie. Przy systemowym ograniczeniu ruchu zobaczysz krótką sekwencję modeli bez przewijania. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania. Skrzynia zawiera broń co najmniej rzadką, której nie masz w bieżącym ekwipunku. W pierwszej kolejności wypadają modele, których jeszcze nie udało ci się zebrać w tej przeglądarce. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki w danej przeglądarce.
+Po otwarciu wieka bronie przesuwają się z prawej do lewej przez 5,4 sekundy. Przez ostatnie 0,6 sekundy widzisz wyróżnioną kartę, a potem model 3D. Wskaźnik może trafić zarówno blisko środka, jak i tuż przy krawędzi karty. Przy systemowym ograniczeniu ruchu taśma pokonuje krótszą drogę bez smug i rozbłysków. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania.
+
+Skrzynia zawiera broń co najmniej rzadką, której nie masz w bieżącym ekwipunku. W pierwszej kolejności wypadają modele, których jeszcze nie udało ci się zebrać w tej przeglądarce. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki w danej przeglądarce.
 
 ## Uruchomienie lokalne
 
@@ -252,6 +260,7 @@ node tests/guardians.mjs
 - `src/audio.js` — miks Web Audio i synteza awaryjna. W `public/audio/arsenal.wav` znajduje się 17 efektów broni i noża, a w `public/audio/mechanics.wav` 84 efekty z połączenia próbek Sound i syntezy. Gra może zsyntezować 50 efektów dla dziesięciu modeli. Osobne dźwięki towarzyszą eksplozji granatu, powrotowi tarczy i impulsom grawitacyjnym. Z ElevenLabs pochodzą dźwięk siłownika skrzyni w `public/audio/chest.mp3` oraz cztery kroki do chodu i sprintu w `public/audio/boots.wav`.
 - `public/audio/kometa.wav` — dwa efekty z ElevenLabs dla granatnika. Przy niedostępnym nagraniu gra korzysta z syntezy.
 - `src/reel.webp` — miniatury podstawowych modeli na taśmie. Po zmianie modeli lub ich kolejności uruchom `node tests/renderReel.mjs` przy działającym serwerze deweloperskim. Prezentacja po losowaniu pokazuje model 3D ze skórką i dodatkami gracza.
+- `src/reelEffects.js` steruje iskrami przy wskaźniku. W `public/audio/reel.wav` jest siedem efektów zmiksowanych z dwunastu nagrań ElevenLabs Sound Effects v2 i syntezy gry.
 - `public/breach.webp` — tło menu wygenerowane w ImageGen.
 
 ## Publikacja

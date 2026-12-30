@@ -152,6 +152,9 @@ export function unlockSound(){
     // ElevenLabs SFX v2, trimmed heel strikes from q7lAD0a5d9TZf8C6KT2K
     // (walk) and DGRaulHZV2Zt6vyIv6FR (run), alternating feet in each gait.
     loadSprite('boots',{walkL:240,walkR:240,runL:240,runR:240})
+    // ElevenLabs SFX v2 layered with the local mechanism and bass transients.
+    loadSprite('reel',{reel:2000,tick:60,reelCharge:2400,lockIn:760,
+      'reward:2':1200,'reward:3':1400,'reward:4':1600})
     loadChest()
     scoreBuffer(0)
   }
@@ -228,7 +231,7 @@ const levels={
   kill:.47, bossKill:.69, hurt:.46, death:.67, level:.46, step:.13,
   melee:.29, enemyShot:.21, bossCharge:.46, bossShot:.52, bossImpact:.72, open:.54, warp:.32, heal:.42,
   masonry:.22,ricochet:.19,
-  jump:.25, land:.29, slide:.28, chestDrop:.51, reel:.36, tick:.23, lockIn:.53, reward:.51,
+  jump:.25, land:.29, slide:.28, chestDrop:.51, reel:.36, tick:.23, reelCharge:.31, lockIn:.58, reward:.51,
   insert:.42, knife:.39, knifeHit:.55, stage:.32, flyby:.15, aim:.18, summon:.28, reveal:.49
 }
 
@@ -558,11 +561,18 @@ function bake(name,gun){
       tone(3,60,.23,2010,1750)
       tone(4,55,.26,366,144)
       break
+    case 'reelCharge':
+      noise(0,725,.69,340,4100,640)
+      tone(0,710,.25,145,798,635)
+      tone(215,475,.12,496,1720,407)
+      break
     case 'lockIn':
       latch(0,.68)
       latch(74,1.29)
       noise(0,253,1.13,100,790)
-      tone(0,268,.61,228,45)
+      tone(0,370,.84,172,38)
+      tone(28,424,.49,78,43,12)
+      glint(74,1.15)
       tone(78,203,.22,1670,1430)
       break
     case 'reward':{
@@ -708,6 +718,36 @@ function bake(name,gun){
 }
 
 const cooldown={tick:.035,bossImpact:.09,hover:.055,enemyShot:.048,melee:.045,kill:.038,step:.12,masonry:.085,ricochet:.15}
+// Anchor the suction peak to the stop, independent of where the pointer
+// crosses the final card. Resume both layers in phase after a tab switch.
+export function reelAudio(duration,ticks,elapsed=0){
+  if(!ctx||muted||!volume||elapsed>=duration)return
+  const gain=ctx.createGain(),now=ctx.currentTime
+  gain.connect(bus)
+  const sources=[]
+  function schedule(name,at,rate=1){
+    if(!bank.has(name))bank.set(name,bake(name))
+    const buffer=bank.get(name)
+    const delay=((at??duration-buffer.duration*1000)-elapsed)/1000
+    if(delay<=-buffer.duration)return
+    const source=ctx.createBufferSource()
+    source.buffer=buffer
+    source.playbackRate.value=rate
+    source.connect(gain)
+    source.start(now+Math.max(0,delay),Math.max(0,-delay))
+    sources.push(source)
+  }
+  schedule('reel',0)
+  schedule('reelCharge')
+  ticks.forEach((time,i)=>{
+    if(time>=elapsed)schedule('tick',time,.78+.62*(i+1)/ticks.length)
+  })
+  return ()=>{
+    const t=ctx.currentTime
+    gain.gain.setTargetAtTime(0,t,.006)
+    for(const source of sources)source.stop(t+.04)
+  }
+}
 const delay={hit:.026,crit:.026,kill:.079,bossKill:.083}
 export function sfx(name,gun,distance=0){
   if(!ctx||muted||!volume)return

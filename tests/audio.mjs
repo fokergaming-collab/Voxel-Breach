@@ -23,7 +23,7 @@ try{
         async decodeAudioData(bytes){
           const sprite=new DataView(bytes).getUint32(0)===0x52494646 // RIFF
           const buffer=await super.decodeAudioData(bytes)
-          if(sprite&&++sprites===4)setTimeout(loaded,0)
+          if(sprite&&++sprites===5)setTimeout(loaded,0)
           return buffer
         }
         createBufferSource(){
@@ -68,15 +68,17 @@ try{
       }
       const impact=audio.sfx('impact','mortar',8)
       for(const gun of ['saw','vortex'])audio.sfx('impact',gun,8)
-      for(const name of ['bossImpact','bossCharge','kill','reel','tick','lockIn'])audio.sfx(name)
+      for(const name of ['bossImpact','bossCharge','kill','reel','tick','reelCharge','lockIn'])audio.sfx(name)
       for(let i=0;i<5;i++)audio.sfx('reward',i)
       const buffers=sources.map(s=>s.buffer)
+      const reel=buffers.slice(-9).map(b=>Math.round(b.duration*1000))
       const boots=['walk','walk','sprint','sprint'].map((gait,i)=>{
         Object.defineProperty(context,'currentTime',{configurable:true,value:.34*(i+1)})
         return audio.sfx('step',gait).buffer
       })
       const output=await context.startRendering()
       return {
+        reel,
         boots:boots.map(b=>Math.round(b.duration*1000)),
         feet:new Set(boots).size,
         sizes:buffers.slice(0,baseCount).map(b=>Math.round(b.duration*1000)),
@@ -95,7 +97,11 @@ try{
     assert.ok(result.valid)
     assert.deepEqual(result.boots,Array(4).fill(offline?174:240))
     assert.equal(result.feet,offline?1:4)
-    assert.equal(result.total,191)
+    assert.equal(result.total,192)
+    if(!offline){
+      assert.deepEqual(result.reel.slice(0,4),[2000,60,2400,760])
+      assert.deepEqual(result.reel.slice(-3),[1200,1400,1600])
+    }
     assert.equal(result.count,134)
     assert.equal(result.mechanisms,50)
     assert.deepEqual(result.mortar,offline?[352,683]:[500,1400])
