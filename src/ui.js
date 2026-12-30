@@ -59,7 +59,7 @@ export function initUI(){
       <div id="fullscreenTool"></div>
     </div>
   </div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.9.0</small></footer>`
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.9.1</small></footer>`
   updateFullscreen()
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`

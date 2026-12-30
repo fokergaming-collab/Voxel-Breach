@@ -31,15 +31,25 @@ test('one name per browser key, validated snapshots, no private fields, persiste
   assert.equal((await send(null,'?offset=-1')).status,400)
   assert.equal((await send(null,'?limit=999')).status,400)
   const first=await (await send({...a,progress:{...empty,best:8,score:123456}})).json()
-  assert.deepEqual(first.me,{...empty,name:a.name,rank:1,best:8,score:8000})
+  assert.deepEqual(first.me,{...empty,name:a.name,rank:1,best:8,score:800})
   assert.equal((await send(player('żÓŁW'))).status,409)
   const retry=await (await send({...a,name:'Other',progress:{...empty,skills:1}})).json()
   assert.equal(retry.me.name,a.name)
-  assert.equal(retry.me.score,8001)
+  assert.equal(retry.me.score,825)
   board.close()
   board=localRanking(file)
   assert.deepEqual(await (await send()).json(),{total:1,rows:[retry.me],offset:0,me:null})
   assert.deepEqual(await (await send(a)).json(),retry)
+})
+
+test('existing profiles are rescored and reordered on read without logging in or rewriting storage',async t=>{
+  const players=[
+    {...empty,name:'Adam',best:10,kills:40},
+    {...empty,name:'Ewa',best:9,kills:60,skills:1,bosses:1}
+  ]
+  const send=await serve(t,rankingHandler({read:()=>({players})}))
+  const data=await (await send()).json()
+  assert.deepEqual(data.rows.map(p=>[p.rank,p.name,p.score]),[[1,'Ewa',1250],[2,'Adam',1200]])
 })
 
 test('simultaneous name claims and updates retry version conflicts without losing scores',async t=>{
@@ -61,6 +71,6 @@ test('simultaneous name claims and updates retry version conflicts without losin
   await Promise.all([send({...b,progress:{...empty,best:9}}),send({...b,progress:{...empty,skins:2}})])
   const read=await (await send(b)).json()
   assert.equal(read.total,2)
-  assert.equal(read.me.score,9002)
+  assert.equal(read.me.score,950)
   assert.equal(version,4)
 })

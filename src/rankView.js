@@ -1,4 +1,5 @@
 import './rankView.css'
+import {rankPoints,unlocks} from './rankRules.js'
 import {icon,square} from './ui.js'
 
 // Draw the same little cup at two resolutions in the menu and in the full table.
@@ -16,7 +17,6 @@ const cup=`<svg class="rankCup" viewBox="0 0 32 28" shape-rendering="crispEdges"
   <path fill="#fff8b7" d="M2 14h1v2h2v1H3v2H2v-2H0v-1h2zm26 4h1v1h1v1h-1v1h-1v-1h-1v-1h1zM26 0h2v2h-2z"/>
 </svg>`
 const number=n=>n.toLocaleString('pl-PL')
-const unlocks=r=>r.weapons+r.classes+r.skills+r.skins
 const pageSize=50
 
 // Nicknames come from other players. Insert them as text, even on an older server.
@@ -58,7 +58,7 @@ export function mountRanking(menu,onOpen){
 export function rankingPage(){
   return `<section class="panel rankPage" aria-label="Ranking graczy">
     <header>${cup}<div><h2>Ranking graczy</h2>
-      <p>Najwyższa arena × 1000 pkt + 1 pkt za każde odkrycie.</p></div>
+      <p>Najwyższa arena × ${rankPoints.arena} pkt · Eliminacja +${rankPoints.kill} pkt · Odkrycie +${rankPoints.discovery} pkt · Premia za bossa +${rankPoints.boss} pkt</p></div>
       ${square('back','X','Wróć')}
     </header>
     <div class="rankPersonal"></div>

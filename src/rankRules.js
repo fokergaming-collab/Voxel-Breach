@@ -4,6 +4,8 @@ import {classes} from './classes.js'
 import {nodes} from './skills.js'
 
 export const MAX_KILLS=2147483647
+export const rankPoints={arena:100,kill:5,discovery:25,boss:25}
+export const unlocks=r=>r.weapons+r.classes+r.skills+r.skins
 const limits={
   best:LAST_LEVEL,
   weapons:WEAPONS.length-1, // Sęp-12 and Tytan are available from the start.
@@ -48,8 +50,10 @@ export function rankPlayers(players){
   for(const player of players){
     const name=normalizeName(player?.name),progress=validateProgress(player)
     if(!name||!progress)continue
-    const {best,weapons,classes,skills,skins}=progress
-    rows.push({name,...progress,score:best*1000+weapons+classes+skills+skins})
+    // Bosses already count as kills. Their bonus is added once per boss.
+    const score=progress.best*rankPoints.arena+progress.kills*rankPoints.kill+
+      unlocks(progress)*rankPoints.discovery+progress.bosses*rankPoints.boss
+    rows.push({name,...progress,score})
   }
   rows.sort((a,b)=>b.score-a.score||b.bosses-a.bosses||b.kills-a.kills||byName(a,b))
   rows.forEach((row,i)=>row.rank=i+1)

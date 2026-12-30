@@ -36,19 +36,29 @@ test('retries and out-of-order saves preserve each record without adding it twic
   assert.deepEqual(mergeProgress(merged,early),merged)
 })
 
-test('arena beats all unlocks combined, then unlocks, bosses, kills and a deterministic name tie-break',()=>{
+test('points for arenas, kills, discoveries and boss bonuses add up across all runs',()=>{
+  const score=stats=>rankPlayers([{...zero,name:'Adam',...stats}])[0].score
+  assert.equal(score({best:1}),100)
+  assert.equal(score({kills:1}),5)
+  assert.equal(score({kills:1,bosses:1}),30)
+  for(const key of ['weapons','classes','skills','skins'])assert.equal(score({[key]:1}),25)
+  assert.equal(score({best:10,kills:100,weapons:2,classes:1,skills:3,skins:4,bosses:2}),1800)
+  assert.ok(Number.isSafeInteger(score(max)))
+})
+
+test('total points decide rank, ties use bosses, kills and then names',()=>{
   const players=[
-    {...zero,name:'Adam',best:100,kills:3,bosses:1},
-    {...zero,name:'Borys',best:100,kills:4,bosses:1},
+    {...zero,name:'Adam',best:100,kills:2,bosses:1,skins:1},
+    {...zero,name:'Borys',best:100,kills:7,bosses:1},
     {...zero,name:'celina',best:100,kills:2,bosses:2},
     {...zero,name:'Dora',best:100,kills:2,bosses:2},
     {...zero,name:'Ewa',best:100,weapons:1,classes:2,skills:3,skins:4,token:'private',score:0,rank:30},
-    {...max,name:'Filip',best:99},
+    {...zero,name:'Filip',best:99,kills:50},
   ]
   const rows=rankPlayers(players)
-  assert.deepEqual(rows.map(p=>p.name),['Ewa','celina','Dora','Borys','Adam','Filip'])
+  assert.deepEqual(rows.map(p=>p.name),['Ewa','Filip','celina','Dora','Borys','Adam'])
   assert.deepEqual(rows.map(p=>p.rank),[1,2,3,4,5,6])
-  assert.deepEqual(rows[0],{...zero,name:'Ewa',best:100,weapons:1,classes:2,skills:3,skins:4,score:100010,rank:1})
+  assert.deepEqual(rows[0],{...zero,name:'Ewa',best:100,weapons:1,classes:2,skills:3,skins:4,score:10250,rank:1})
   assert.deepEqual(rows,rankPlayers(players.reverse()))
   assert.deepEqual(rankPlayers([{...zero,name:'<x>'},{name:'John'},null]),[])
 })

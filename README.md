@@ -1,16 +1,17 @@
-# Voxel Breach 2.9.0
+# Voxel Breach 2.9.1
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
 Voxel Breach to strzelanka roguelike z widokiem z pierwszej osoby. Graj solo lub zaproś do trzech znajomych. Przejdź przez 100 proceduralnie generowanych aren, pokonaj 10 bossów i wejdź do ostatniego portalu. Gra wymaga przeglądarki z WebGL 2.
 
-## Ranking graczy w wersji 2.9.0
+## Ranking graczy w wersji 2.9.1
 
 Przy pierwszym uruchomieniu wybierz unikalną nazwę (3–16 znaków, w tym przynajmniej jedna litera). Możesz używać polskich liter, cyfr, myślnika i podkreślenia. Wielkość liter nie zmienia właściciela nazwy. Gra zapamiętuje profil bez hasła w tej przeglądarce. Wszystkie trzy zapisy korzystają z jednego profilu, a dotychczasowe osiągnięcia wliczają się do wyniku. **Graj offline** pozwala pominąć logowanie. Do rankingu możesz dołączyć później z jego pełnego widoku.
 
 W prawym dolnym rogu menu znajdziesz **TOP 10** i swój wynik. Kliknij puchar, żeby przejrzeć całą tabelę, wskaż gracza, żeby zobaczyć jego odkrycia, albo wpisz numer miejsca. Kliknięcie **Twoje miejsce** przewija tabelę do Twojego wiersza. Na małych ekranach w pionie skrót do rankingu jest pod przyciskami menu.
 
-- Wynik to numer najdalszej osiągniętej areny × 1000 oraz 1 pkt za każdą odkrytą broń, kupioną klasę, odblokowaną umiejętność i zdobytą skórkę broni. Sęp-12, Tytan, kolejne rangi tej samej umiejętności i trening nie dodają punktów.
+- Wynik to numer najdalszej osiągniętej areny × 100 pkt, 5 pkt za każdą eliminację, 25 pkt za każde odkrycie i dodatkowe 25 pkt za każdego bossa. Pokonanie bossa daje więc łącznie 30 pkt. Nowe zasady obejmują również wcześniejsze wyniki.
+- Odkrycia obejmują zdobyte bronie, kupione klasy, odblokowane umiejętności i zdobyte skórki broni. Sęp-12, Tytan, kolejne rangi tej samej umiejętności i trening nie dodają punktów.
 - Przy remisie decydują kolejno pokonani bossowie, eliminacje i nazwa gracza. Serwer wylicza wynik i zachowuje najwyższą wartość każdego licznika. Rozgrywka odbywa się w przeglądarce, więc serwer nie może potwierdzić autentyczności każdej eliminacji.
 - Publiczne są nazwa, miejsce, wynik i liczniki. Zapisy rozgrywek pozostają na urządzeniu. Wyczyszczenie danych witryny usuwa lokalny klucz profilu. Sama znajomość nazwy nie pozwala odzyskać dostępu ani przejąć cudzego wyniku. Inna przeglądarka lub komputer wymaga osobnej nazwy.
 - Postęp trafia do rankingu po powrocie do menu, na końcu gry i co 5 minut podczas rozgrywki, jeśli się zmienił. Po utracie połączenia gra ponawia synchronizację po jego odzyskaniu lub przy kolejnym wejściu do menu.
