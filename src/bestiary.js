@@ -1,5 +1,5 @@
 // Each chapter has three frontline units, two specialists and a guardian.
-// The captain wears the first specialist's kit but has its own rotation.
+// Captains have a separate key, helmet and attack rotation.
 const foot = {hp:72, xp:28, speed:2.25, range:8}
 const scout = {hp:46, xp:22, speed:3.45, range:10}
 const hunter = {hp:56, xp:24, speed:4.15, range:1.45}
@@ -16,7 +16,8 @@ function unit(kind,name,body,stats,shell,color,...moves) {
 function chapter(trim,name,hint,moves,...units) {
   for (const u of units) u.trim=trim
   const captain={
-    ...units[3],name,hint,moves,elite:true,hp:700,xp:65,scale:1.5,color:0xffbd36,
+    ...units[3],kind:'captain-'+units[3].kind,baseKind:units[3].kind,
+    name,hint,moves,elite:true,hp:700,xp:65,scale:1.5,color:0xffbd36,
     // At low health, weave the local guardian's opening move into the
     // rotation. Keep the elite's signature attack as the anchor.
     counter:units[5].moves[0]===moves[0]?units[5].moves[1]:units[5].moves[0],
@@ -105,3 +106,18 @@ export const factions = [
     unit('gargoyle','Gargulec','drone',marksman,0x901396,0xf558ff,'laser','burst'),
     unit('bell','Dzwonnik pustki','spirit',spirit,0x4c217f,0xff478f,'pulse','pinch','vortex')),
 ]
+
+// Each arena can send up to five of a frontline species across its waves,
+// four of the first specialist and two of the second. Give each a distinct
+// physical loadout without changing the encounter's combat or XP budget.
+const kits=['Groty','Pancerz','Skrzydła','Proporce']
+export const loadouts=new Map()
+for(const {front,special} of factions){
+  for(const [i,base] of [...front,...special].entries()){
+    const variants=kits.slice(0,[4,4,4,3,1][i]).map((label,index)=>({
+      ...base,kind:base.kind+'-'+(index+1),baseKind:base.kind,kit:index+1,
+      name:base.name+' · '+label,
+    }))
+    loadouts.set(base,[base,...variants])
+  }
+}

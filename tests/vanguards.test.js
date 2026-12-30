@@ -15,10 +15,10 @@ function encounter(stage){
   return {units,player,hits,advance}
 }
 
-test('30 different silhouettes, stats, actual firing patterns and weak points under charge',()=>{
+test('40 different silhouettes, stats, actual firing patterns and weak points under charge',()=>{
   const geometry=new Set(),stats=new Set(),patterns=new Set(),names=new Set()
   for(let stage=9;stage<=99;stage+=10){
-    for(const [index,slot] of [1,4,6].entries()){
+    for(const [index,slot] of [1,4,6,5].entries()){
       const {units,player,hits,advance}=encounter(stage)
       const e=units.list[slot]
       const {hp,speed,range,xp,signature}=e.cfg
@@ -45,7 +45,7 @@ test('30 different silhouettes, stats, actual firing patterns and weak points un
       units.dispose()
     }
   }
-  for(const set of [names,stats,patterns,geometry])assert.equal(set.size,30)
+  for(const set of [names,stats,patterns,geometry])assert.equal(set.size,40)
 })
 
 test('old saves keep the original actors, new saves and guests retain individual attacks',()=>{
@@ -60,9 +60,13 @@ test('old saves keep the original actors, new saves and guests retain individual
   units.restore(old)
   assert.ok(units.list.every(e=>!e.cfg.signature))
   assert.equal(units.list[1].kind,factions[9].front[0].kind)
+  units.restore({...old,expanded:true})
+  assert.equal(units.list[5].kind,factions[9].front[1].kind)
+  assert.equal(units.list[6].kind,'gate')
   guest.applyFrame(units.frame())
   assert.deepEqual(guest.list.map(e=>e.kind),units.list.map(e=>e.kind))
   units.restore(current)
+  assert.equal(units.list[5].kind,'bat')
   guest.applyFrame(units.frame())
   assert.deepEqual(guest.list.map(e=>e.kind),units.list.map(e=>e.kind))
   assert.equal(guest.list[6].attack,'breach')

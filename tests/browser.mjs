@@ -19,7 +19,7 @@ try{
   await click('slot1')
   await page.waitForSelector('#front',{timeout:14000})
   await page.evaluate(()=>document.fonts.ready)
-  assert.equal(await page.locator('footer small').textContent(),'V 2.5.0')
+  assert.equal(await page.locator('footer small').textContent(),'V 2.6.0')
   const sound=await page.request.get(new URL('/audio/chest.mp3',url).href)
   assert.equal(sound.ok(),true)
   assert.equal((await sound.body()).byteLength,57293)

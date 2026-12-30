@@ -42,6 +42,8 @@ const loads={
 }
 const V=T.Vector3, forward=new V(0,0,1)
 const hot=new T.Color(0xfff6c6), white=new T.Color(0xffffff)
+const amber=new T.Color(0xffab22),fire=new T.Color(0xff5311),soot=new T.Color(0x413837)
+const smoke=new T.Color(0xc3b9ab),iron=new T.Color(0x31403c)
 
 // One batch of blocks and one of soft, additive halos. Per-instance alpha
 // lets a dozen overlapping impacts fade independently in just two draws.
@@ -170,7 +172,7 @@ export function createBallistics(scene,arena) {
   const tangent=new V(),bitangent=new V()
   const tint=new T.Color(),core=new T.Color()
   const dust=new T.Color(arena.mapColors?.high||0xd8bc9c).lerp(white,.16)
-  const pool=Array.from({length:192},()=>({p:new V(),v:new V(),color:new T.Color(),life:0}))
+  const pool=Array.from({length:320},()=>({p:new V(),v:new V(),color:new T.Color(),life:0}))
   let cursor=0,active=false,disposed=false,muzzle=false
 
   function emit(type,p,color,size,life){
@@ -293,10 +295,61 @@ export function createBallistics(scene,arena) {
       last.copy(corner)
     }
     emit('bloom',target,tint,1.15,.19)
+    for(let i=0;i<5;i++){
+      const spark=emit('spark',target,i%2?tint:white,.026,.13+Math.random()*.11)
+      spark.v.randomDirection().multiplyScalar(5)
+    }
+  }
+  function launch(start,direction){
+    if(disposed)return
+    const tip=tmp.copy(start).addScaledVector(direction,.19)
+    emit('bloom',tip,amber,.92,.122)
+    for(let i=0;i<10;i++){
+      const gas=emit('dust',tip,smoke,.12+Math.random()*.12,.24+Math.random()*.19)
+      gas.v.randomDirection().multiplyScalar(1.7).addScaledVector(direction,2+Math.random()*4)
+      gas.v.y+=.76
+      const spark=emit('spark',tip,i%2?hot:amber,.012,.08+Math.random()*.09)
+      spark.v.randomDirection().multiplyScalar(3.2).addScaledVector(direction,6+Math.random()*6)
+    }
+  }
+  function detonate(p,radius){
+    // The smoke starts behind the incandescent core, carrying on after the
+    // flash has faded. The shell's pressure front spreads to the damage radius.
+    for(let i=0;i<15;i++){
+      const cloud=emit('smoke',p,i%2?soot:dust,.72+Math.random()*.68,.66+Math.random()*.46)
+      cloud.v.randomDirection().multiplyScalar(1.2+Math.random()*2.9)
+      cloud.v.y=Math.abs(cloud.v.y)+1.55
+    }
+    const wave=emit('wave',p,amber,radius,.34)
+    wave.inward=false
+    for(let i=0;i<20;i++){
+      const plume=emit('flame',p,i%3?fire:amber,.68+Math.random()*.78,.24+Math.random()*.2)
+      plume.v.randomDirection().multiplyScalar(.7+Math.random()*1.23)
+      if(p.y<1)plume.v.y=Math.abs(plume.v.y)
+    }
+    // A few long, bright jets carry fragments beyond the short-lived fireball.
+    for(let i=0;i<11;i++){
+      dir.randomDirection().multiplyScalar(8+Math.random()*9)
+      dir.y=Math.abs(dir.y)*.77+1
+      for(let j=0;j<3;j++){
+        const spark=emit('spark',p,j?amber:hot,.069-j*.018,.32+Math.random()*.37)
+        spark.v.randomDirection().multiplyScalar(j*.94).addScaledVector(dir,1-j*.19)
+      }
+    }
+    emit('bloom',p,fire,7,.49)
+    emit('bloom',p,hot,5,.18)
+    if(p.y<.13&&arena.impact){
+      tmp.copy(p).y+=.27
+      end.copy(p).y=-.12
+      if(arena.impact(tmp,end,normal,surfaceColor)&&normal.y>.98)
+        craters.add(end,normal,.32,surfaceColor.multiplyScalar(.47))
+    }
   }
   function blast(id,p){
+    if(disposed)return
     if(!['mortar','vortex','anvil','plasma','ember','saw'].includes(id))return
     const radius={mortar:5,vortex:6,anvil:4,plasma:2.8,ember:.45,saw:.83}[id]
+    if(id==='mortar')return detonate(p,radius)
     tint.setHex(loads[id][0])
     emit('bloom',p,tint,radius*1.14,.24)
     if(radius>1){
@@ -327,14 +380,28 @@ export function createBallistics(scene,arena) {
     const p=projectilePos.copy(position)
     if(offset&&!pulses&&!returning)p.addScaledVector(offset,1-T.MathUtils.smoothstep(age,0,.24))
     if(v&&!pulses){
-      for(let i=1;i<=5;i++){
-        const lag=i*.012
-        if(age<lag)break
+      const grenade=id==='mortar'
+      for(let i=1;i<=(grenade?13:5);i++){
+        const lag=i*(grenade?.014:.012)
+        if(age<lag+(grenade?.02:0))break
         obj.position.copy(position).addScaledVector(v,-lag)
+        // Reconstruct the parabolic trail backwards, even from a co-op frame.
+        if(grenade)obj.position.y-=8*lag*lag
         if(offset&&!returning)obj.position.addScaledVector(offset,1-T.MathUtils.smoothstep(age-lag,0,.24))
-        obj.rotation.set(clock*6+i,clock*9+i,0)
-        obj.scale.setScalar((6-i)*.024)
-        blocks.draw(obj,pulseColor,(6-i)*.115)
+        if(grenade){
+          obj.rotation.set(clock*6+i,clock*7+i,i)
+          obj.scale.setScalar(.119+i*.014)
+          blocks.draw(obj,i<3?amber:smoke,(14-i)*.028)
+          if(i<6){
+            obj.quaternion.setFromUnitVectors(forward,tmp.copy(v).normalize())
+            obj.scale.set(.041,.041,.44)
+            blocks.draw(obj,i<3?hot:fire,(6-i)*.17,.54)
+          }
+        }else{
+          obj.rotation.set(clock*6+i,clock*9+i,0)
+          obj.scale.setScalar((6-i)*.024)
+          blocks.draw(obj,pulseColor,(6-i)*.115)
+        }
       }
     }
     obj.position.copy(p)
@@ -358,9 +425,18 @@ export function createBallistics(scene,arena) {
         blocks.draw(obj,i%2?white:pulseColor,.93)
       }
     }else{
-      obj.scale.set(.2,.2,.26)
-      blocks.draw(obj,pulseColor,1)
-      obj.scale.set(.236,.232,.13)
+      if(v)obj.quaternion.setFromUnitVectors(forward,tmp.copy(v).normalize())
+      obj.rotateZ(clock*13)
+      obj.scale.set(.195,.195,.34)
+      blocks.draw(obj,iron,1,.75)
+      obj.translateZ(.13)
+      obj.scale.set(.191,.191,.11)
+      blocks.draw(obj,amber,1,.58)
+      obj.translateZ(-.28)
+      obj.scale.set(.22,.22,.076)
+      blocks.draw(obj,fire,1)
+      obj.translateZ(-.05)
+      obj.scale.set(.133,.133,.05)
       blocks.draw(obj,hot,1)
     }
     obj.position.copy(p)
@@ -389,6 +465,22 @@ export function createBallistics(scene,arena) {
       if(f.type==='wave'){
         const s=f.inward?1-t:1-(1-t)**3
         ring(f.p,f.size*s,f.color,(1-t)*.83,0)
+      }else if(f.type==='flame'){
+        const burst=1-(1-t)**4
+        obj.position.addScaledVector(f.v,burst)
+        obj.position.y+=age*1.78
+        obj.rotation.set(f.size*7+age*4,f.size*14,age*5)
+        const s=f.size*(.4+burst)*(1-t*t)
+        obj.scale.set(s,s*1.14,s)
+        blocks.draw(obj,f.color,.92*(1-t*t))
+        obj.scale.multiplyScalar(.84-t*.2)
+        blocks.draw(obj,core.copy(hot).lerp(amber,Math.min(1,t*1.6)),.95*(1-t))
+      }else if(f.type==='smoke'){
+        obj.position.addScaledVector(f.v,age*(1-t*.54))
+        obj.position.y+=age*.8
+        obj.rotation.set(f.size*19+age*1.8,age*2,f.size*8)
+        obj.scale.setScalar(f.size*(.37+t*1.15))
+        blocks.draw(obj,f.color,.52*Math.sin(Math.PI*t)*(1-t))
       }else if(f.type==='beam'){
         trace(f,t)
       }else if(f.type==='flash'){
@@ -436,5 +528,5 @@ export function createBallistics(scene,arena) {
     craters.dispose()
     pool.length=0
   }
-  return {shot,arc,blast,flights,update,dispose}
+  return {shot,arc,launch,blast,flights,update,dispose}
 }

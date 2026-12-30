@@ -114,6 +114,21 @@ try{
   }),'fire resumed or portal stayed locked')
   await page.keyboard.press('KeyE')
   assert.equal(await page.evaluate(()=>driver.game.run.stage),2)
+  await page.evaluate(()=>{
+    const g=driver.game
+    g.enemies.update=()=>{}
+    Object.assign(g.run.bonuses,{momentum:15,guard:20})
+    Object.assign(g.run,{streak:3,streakUntil:g.run.elapsed+1,hp:g.run.maxHp/4})
+    tick()
+  })
+  assert.equal(await page.locator('#streak:visible span').textContent(),'×3 +15%')
+  assert.ok(await page.locator('#status.guarded').isVisible())
+  await page.evaluate(()=>{
+    driver.game.run.hp++
+    tick(26)
+  })
+  assert.ok(await page.locator('#streak').isHidden())
+  assert.equal(await page.locator('#status.guarded').count(),0)
   assert.deepEqual(errors,[])
   console.log('OK held fire, delayed upgrades, accidental clicks, two choices and portal')
 }finally{

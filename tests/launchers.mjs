@@ -40,7 +40,10 @@ try{
         e.position.z=g.pos.z-[10,11,12][i]
         e.shadow.position.set(e.position.x,.022,e.position.z)
       }
-      g.pitch=Math.atan2(a.position.y+a.aimHeight-g.pos.y,10)
+      // The launcher adds upward velocity. Account for the arc when targeting
+      // a short enemy so random spread cannot carry the grenade over its head.
+      const t=10/31,rise=id==='mortar'?3.8*t-8*t*t:0
+      g.pitch=Math.atan2(a.position.y+a.aimHeight-g.pos.y-rise,10)
       advance(40)
       g.shoot()
     }

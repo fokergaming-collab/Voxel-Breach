@@ -1,4 +1,5 @@
 import {paintAbility} from './classArt.js'
+import {inStreak,wounded} from './classes.js'
 import {announceRevenge} from './revenge.js'
 import {terrain,radar,paintKey} from './radar.js'
 import {displayThreat} from './enemyWarning.js'
@@ -139,9 +140,10 @@ export function display(g,input){
     text('hp',r.hp)
     if(injury)pop($('status'),[{transform:'scale(1.14) rotate(-4deg)'},{transform:'none'}],230)
   }
-  $('status').classList.toggle('wounded',r.hp<=r.maxHp*.25)
+  $('status').classList.toggle('wounded',wounded(r))
+  $('status').classList.toggle('guarded',wounded(r)&&!!r.bonuses.guard)
   $('life').style.clipPath='inset('+((1-r.hp/r.maxHp)*74+12)+'% 0 0)'
-  describe('status','Zdrowie '+r.hp+' z '+r.maxHp)
+  describe('status','Zdrowie '+r.hp+' z '+r.maxHp+(wounded(r)&&r.bonuses.guard?' · Ostatni bastion −'+r.bonuses.guard+'% obrażeń':''))
   text('level',r.level)
   $('badge').classList.toggle('pending',r.pending>0)
   describe('badge','Poziom postaci '+r.level+(r.pending?' · Ulepszenie po walce':''))
@@ -187,12 +189,14 @@ export function display(g,input){
   text('objective',remain)
   describe('threats','Pozostali wrogowie '+remain)
   const streak=$('streak')
-  streak.hidden=!(r.streak>=2&&r.streakUntil>r.elapsed)
+  streak.hidden=!inStreak(r)
   if(!streak.hidden){
     const label=streak.querySelector('span')
-    if(label.textContent!=='×'+r.streak){
-      label.textContent='×'+r.streak
-      describe('streak',(g.coop?'Seria drużyny':'Seria eliminacji')+' '+r.streak)
+    const boost=r.bonuses.momentum?' +'+r.bonuses.momentum+'%':''
+    const count='×'+r.streak+boost
+    if(label.textContent!==count){
+      label.textContent=count
+      describe('streak',(g.coop?'Seria drużyny':'Seria eliminacji')+' '+r.streak+(boost?boost+' obrażeń broni':''))
       pop(streak,[{transform:'scale(1.25)'},{transform:'none'}],210)
     }
     streak.querySelector('i').style.transform='scaleX('+Math.min(1,(r.streakUntil-r.elapsed)/STREAK_WINDOW)+')'

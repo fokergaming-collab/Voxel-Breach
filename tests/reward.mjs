@@ -32,6 +32,22 @@ try{
     if(driver.state!=='reel')throw Error('Unexpected screen '+driver.state)
   })
   await page.waitForSelector('.reel')
+  assert.ok(await page.locator('.reel-art i').count()>25)
+  // Sample the browser's real easing independent of frame rate.
+  const speeds=await page.locator('.reel-track').evaluate(track=>{
+    const spin=track.getAnimations()[0].effect
+    const {duration,easing}=spin.getTiming()
+    const probe=new Animation(new KeyframeEffect(null,[],{duration,easing,fill:'both'}))
+    let before=0
+    return Array.from({length:10},(_,i)=>{
+      probe.currentTime=duration*(i+1)/10
+      const progress=probe.effect.getComputedTiming().progress
+      const distance=progress-before
+      before=progress
+      return distance
+    })
+  })
+  assert.ok(speeds[0]>.24&&speeds[9]<.01&&speeds.every((v,i)=>v>0&&(!i||v<speeds[i-1])))
   await page.keyboard.press('KeyQ')
   assert.equal(await page.evaluate(()=>driver.state),'reel')
   await page.waitForTimeout(1250)
@@ -42,9 +58,10 @@ try{
   assert.equal(await page.locator('.focus b').textContent(),'Osobliwość')
   const delta=await page.locator('.focus').evaluate(el=>{
     const b=el.getBoundingClientRect()
-    return b.x+b.width/2-innerWidth/2
+    return (b.x+b.width/2-innerWidth/2)/b.width
   })
-  assert.ok(Math.abs(delta)<1)
+  assert.ok(Math.abs(delta)>.03&&Math.abs(delta)<.43,delta)
+  await shot('reel-lock')
   await page.waitForSelector('.drop-panel')
   assert.equal(await page.locator('.drop-panel h2').textContent(),'Osobliwość')
   assert.equal(await page.locator('.drop-medal b').textContent(),'Legendarna')

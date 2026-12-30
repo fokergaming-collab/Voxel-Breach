@@ -95,6 +95,7 @@ test('reload preserves active weapon, upgrades, jumping, pickups, waves and time
   const g=setup()
   Object.assign(g.run,{pending:2,level:3,hp:79,elapsed:73,xp:332,precision:.9,sandbox:true})
   g.run.mods.scope=1
+  g.run.bonuses={charge:7,boost:2,magnet:35,momentum:11,guard:12,gyro:20}
   for(const w of WEAPONS)equipDrop(g.run,{id:w.id,rarity:3})
   g.item.ammo=1
   Object.assign(g.motion,{feet:.4,vy:1,grounded:false})

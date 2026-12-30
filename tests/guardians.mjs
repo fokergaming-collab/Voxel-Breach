@@ -1,4 +1,4 @@
-// Inspect the guardians or the 30 additional units in their home arenas.
+// Inspect the guardians or the 40 additional units in their home arenas.
 import {chromium} from 'playwright'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -16,8 +16,9 @@ try{
     await route.fulfill({response,body:await response.text()+'\nexport { THREE }\n'})
   })
   await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
-  const vanguards=process.argv.includes('--vanguards')
-  const sheets=await page.evaluate(async vanguards=>{
+  const mode=process.argv.includes('--new')?'reinforcements':process.argv.includes('--vanguards')?'vanguards':'guardians'
+  const sheets=await page.evaluate(async mode=>{
+    const vanguards=mode==='vanguards',newcomers=mode==='reinforcements'
     const {createEnemies,THREE:T}=await import('/src/enemies.js')
     const {createArena}=await import('/src/arena.js')
     const renderer=new T.WebGLRenderer({antialias:true})
@@ -26,15 +27,15 @@ try{
     const camera=new T.PerspectiveCamera(42,width/height,.055,320)
     const grids=['idle','charge'].map(()=>{
       const sheet=document.createElement('canvas')
-      sheet.width=width*(vanguards?6:5)
+      sheet.width=width*(vanguards?8:5)
       sheet.height=height*(vanguards?5:2)
       return sheet.getContext('2d')
     })
-    for(let i=0;i<(vanguards?30:10);i++){
-      const stage=vanguards?9+Math.floor(i/3)*10:2+i*10
+    for(let i=0;i<(vanguards?40:10);i++){
+      const stage=vanguards?9+Math.floor(i/4)*10:(newcomers?8:2)+i*10
       const world=new T.Scene(),arena=createArena(world,stage,9381)
       const enemies=createEnemies(world,arena,stage)
-      const g=enemies.list[vanguards?[1,4,6][i%3]:2]
+      const g=enemies.list[vanguards?[1,4,6,5][i%4]:newcomers?5:2]
       for(const e of enemies.list)if(e!==g)e.model.visible=e.shadow.visible=false
       enemies.list.splice(0,enemies.list.length,g)
       const {x,z}=arena.spawn
@@ -47,7 +48,7 @@ try{
         enemies.update(.016,camera.position)
         if(index)for(let f=0;f<18;f++)enemies.update(g.duration/22,camera.position)
         renderer.render(world,camera)
-        const cols=vanguards?6:5
+        const cols=vanguards?8:5
         const u=(i%cols)*width,v=Math.floor(i/cols)*height
         ctx.drawImage(renderer.domElement,u,v,width-1,height-1)
         ctx.fillStyle='#141926ec'
@@ -62,11 +63,11 @@ try{
     }
     renderer.dispose()
     return grids.map(ctx=>ctx.canvas.toDataURL('image/jpeg',.94))
-  },vanguards)
+  },mode)
   for(const [i,sheet] of sheets.entries()){
-    const filename=(vanguards?'vanguards':'guardians')+(i?'-charge':'')+'.jpg'
+    const filename=mode+(i?'-charge':'')+'.jpg'
     await writeFile('test-results/'+filename,Buffer.from(sheet.split(',')[1],'base64'))
   }
   assert.deepEqual(errors,[])
-  console.log('Rendered '+(vanguards?30:10)+' rigs and attack poses')
+  console.log('Rendered '+(mode==='vanguards'?40:10)+' rigs and attack poses')
 }finally{await browser.close()}

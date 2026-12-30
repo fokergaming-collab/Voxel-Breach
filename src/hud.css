@@ -38,6 +38,7 @@
 #life{position:absolute;inset:0;transition:clip-path .22s}
 .wounded #hp,#weapon.low #ammo{color:#ff6863}
 .wounded #heart{animation:beat .72s ease-in-out infinite}
+.guarded #heart:after{content:'';position:absolute;right:-.02em;bottom:.03em;width:.43em;height:.47em;clip-path:polygon(50% 0,100% 15%,100% 65%,50% 100%,0 65%,0 15%);background:linear-gradient(90deg,#7efaff 50%,#149aec 50%);box-shadow:inset 0 .11em #e8ffff}
 @keyframes beat{25%{transform:scale(1.14)}55%{transform:scale(.94)}}
 #weapon{right:var(--gap);bottom:var(--gap);font-size:3.85em;gap:.11em}
 #weapon>svg{width:.47em;rotate:8deg}

@@ -1,5 +1,5 @@
 import {Ray,Vector3 as V} from 'three'
-import {classFor,active} from './classes.js'
+import {classFor,active,cooldown} from './classes.js'
 import {pivotHeight,firingLine} from './sentry.js'
 
 function clearShot(g,p,q){
@@ -54,7 +54,7 @@ export function cast(g,unit=g){
     point.y=0
     for(const box of g.walls)if(point.x>=box.min.x&&point.x<=box.max.x&&point.z>=box.min.z&&point.z<=box.max.z)point.y=Math.max(point.y,box.max.y)
   }
-  Object.assign(a,{cd:c.cd,left:c.duration,tick:0,point:point.toArray(),yaw:unit===g?g.yaw:unit.pose.yaw})
+  Object.assign(a,{cd:cooldown(r,c),left:c.duration,tick:0,point:point.toArray(),yaw:unit===g?g.yaw:unit.pose.yaw})
   if(c.id==='engineer')Object.assign(a,{pitch:0,range:22,volley:0,firedAt:0})
   return true
 }

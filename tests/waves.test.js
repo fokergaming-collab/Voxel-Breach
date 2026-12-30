@@ -1,8 +1,58 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {MathUtils,Scene,Vector3} from 'three'
+import {createHash} from 'node:crypto'
 import {arenaLayout} from '../src/arenaLayout.js'
 import {createEnemies} from '../src/enemies.js'
+
+// Compare the actual vertex data, ignoring colour. A renamed or recoloured
+// copy must not count as a new model.
+function silhouette(enemy){
+  const hash=createHash('sha256')
+  for(const part of enemy.rig.targets)hash.update(part.geometry.attributes.position.array)
+  return hash.digest('hex')
+}
+
+for(const coop of [false,true])test('all waves have unique models and equal chapter pools in '+(coop?'co-op':'solo'),()=>{
+  const campaign=new Map(),shapes=new Set(),names=new Set()
+  for(let chapter=0;chapter<10;chapter++){
+    const models=new Set(),species=new Set()
+    for(let local=1;local<=10;local++){
+      const stage=chapter*10+local
+      const player=new Vector3(0,1.65,26)
+      const arena={spawn:player,exit:{x:0,z:-25},obstacles:[],bounds:{minX:-30,maxX:30,minZ:-30,maxZ:30},
+        enemySpawns:Array.from({length:16},(_,i)=>({x:i%4*4,z:-Math.floor(i/4)*4}))}
+      const fight=createEnemies(new Scene(),arena,stage,{timed:true,coop})
+      const seen=new Set()
+      while(fight.remaining){
+        assert.ok(fight.list.length)
+        for(const e of [...fight.list]){
+          assert.ok(!seen.has(e.kind),stage+' repeats '+e.kind)
+          seen.add(e.kind)
+          const shape=silhouette(e)
+          assert.ok(!shapes.has(shape),e.name+' repeats on arena '+stage)
+          shapes.add(shape)
+          if(!campaign.has(e.kind)){
+            assert.ok(!names.has(e.name),e.name)
+            names.add(e.name)
+            campaign.set(e.kind,chapter)
+          }
+          assert.equal(campaign.get(e.kind),chapter,e.kind)
+          if(!e.elite&&!e.boss){
+            models.add(e.kind)
+            species.add(e.cfg.kit?e.cfg.baseKind:e.kind)
+          }
+          fight.injure(e,player,e.position,1e6)
+        }
+        for(let i=0;fight.remaining&&i<20;i++)fight.update(.05,player)
+      }
+      fight.dispose()
+    }
+    assert.equal(models.size,27)
+    assert.equal(species.size,11)
+  }
+  assert.equal(campaign.size,290)
+})
 
 test('reserves survive gaps, spawn safely and bring ten different support models',()=>{
   MathUtils.seededRandom(2247)

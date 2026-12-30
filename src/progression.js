@@ -106,7 +106,29 @@ const upgrades=[
   ['crit','Czuły punkt','Scan',3,21,'Szansa na podwójne obrażenia',(r,n)=>r.crit=n/100,' p.p.'],
   ['armor','Pancerz','ShieldPlus',3,24,'Redukcja obrażeń',(r,n)=>r.resistance=n/100,' p.p.'],
   ['power','Siła ognia','Target',4,14,'Obrażenia broni',(r,n)=>r.damage=1+(n+(r.bonuses.barrel||0))/100],
+  ['charge','Kondensator','TimerReset',7,21,'Czas odnowy mocy klasy'],
+  ['boost','Biostymulant','Syringe',2,5,'Leczenie z apteczki',null,' PZ'],
+  ['magnet','Magnes','Magnet',30,90,'Zasięg zbierania apteczek'],
+  ['momentum','Gorąca seria','Flame',10,30,'Obrażenia broni w serii ×2 lub wyższej'],
+  ['guard','Ostatni bastion','Shield',12,36,'Otrzymane obrażenia przy ≤25% PZ'],
+  ['gyro','Żyroskop','Orbit',20,60,'Dodatkowy rozrzut w ruchu i skoku'],
 ]
+const reductions=new Set(['slide','charge','guard','gyro'])
+function cardDetails(option,rarity,r){
+  const [key,name,icon,base,cap,label,apply,suffix='%']=option
+  const current=r.bonuses[key]||0
+  const amount=Math.min(cap-current,Math.round(base*[1,1.12,1.25,1.4,1.6][rarity]))
+  const mod=key in r.mods
+  return {key,name,icon,label,mod,rarity,bonus:(reductions.has(key)?'−':'+')+amount+suffix,
+    select(){
+      if(mod)r.mods[key]++
+      r.bonuses[key]=current+amount
+      apply?.(r,current+amount,amount)
+      if(key==='mag')for(const item of r.inventory)item.ammo=weaponStats(r,item).mag
+      r.pending--
+    }
+  }
+}
 export function deal(r,random=Math.random){
   const allowed=upgrades.filter(([k,,,,cap])=>!(r.mods[k]>=3 || r.bonuses[k]>=cap))
   const mods=allowed.filter(([k])=>k in r.mods)
@@ -116,22 +138,10 @@ export function deal(r,random=Math.random){
       i===1&&r.level===2?allowed.filter(([k])=>k==='speed'):allowed
     const opt=pick(choices,random)
     allowed.splice(allowed.indexOf(opt),1)
-    const [key,name,icon,base,cap,label,apply,suffix='%']=opt
     const weights=[48,31,15,5,1].map((w,n)=>cards.some(c=>c.rarity===n)?0:w)
     let ticket=random()*weights.reduce((a,b)=>a+b,0)
     const rarity=weights.findIndex(w=>(ticket-=w)<0)
-    const current=r.bonuses[key]||0
-    const amount=Math.min(cap-current,Math.round(base*[1,1.12,1.25,1.4,1.6][rarity]))
-    const mod=key in r.mods
-    cards.push({key,name,icon,label,mod,rarity,bonus:(key==='slide'?'−':'+')+amount+suffix,
-      select(){
-        if(mod) r.mods[key]++
-        r.bonuses[key]=current+amount
-        apply?.(r,current+amount,amount)
-        if(key==='mag') for(const item of r.inventory)item.ammo=weaponStats(r,item).mag
-        r.pending--
-      }
-    })
+    cards.push(cardDetails(opt,rarity,r))
   }
   return cards
 }

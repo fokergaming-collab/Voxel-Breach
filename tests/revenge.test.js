@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene,Vector3} from 'three'
 import {createEnemies} from '../src/enemies.js'
-import {factions} from '../src/bestiary.js'
+import {factions,loadouts} from '../src/bestiary.js'
 import {vanguards} from '../src/vanguards.js'
 import {beginRevenge,winRevenge,loseRevenge,revengeEnd,diamonds,purchaseClass,ownedClasses} from '../src/revenge.js'
 
@@ -56,19 +56,29 @@ test('a nemesis keeps its identity and active cross attack through a save and ne
   }
 })
 
-test('the 120 killer templates can all fight as a crowned elite',()=>{
+test('the 290 killer templates can all fight as a crowned elite',()=>{
   const keys=factions.flatMap(({front,special,guardian,captain},chapter)=>[
-    ...[...front,...special,guardian,...vanguards[chapter]].map(u=>u.kind),'captain-'+captain.kind,
+    ...[...front,...special].flatMap(cfg=>loadouts.get(cfg)).map(u=>u.kind),
+    guardian.kind,...vanguards[chapter].map(u=>u.kind),captain.kind,
     'standard-'+['fanLamp','sunBloom','caldera','manta','snowStar','paperCrane','uplink','scarab','bellCap','rift'][chapter],
     ['sultan','jade','furnace','admiral','frost','ronin','matrix','ra','spore','abyss'][chapter],
   ])
-  assert.equal(new Set(keys).size,120)
+  assert.equal(new Set(keys).size,290)
   for(const key of keys){
     const fight=battle(2,{run:{revenge:contract(key)}},1)
     const e=fight.list[0]
     assert.ok(e?.revenge,key)
     for(let i=0;i<200;i++)fight.update(.04,player)
     assert.ok(e.pattern>=2&&Number.isFinite(e.position.x),key)
+    fight.dispose()
+  }
+})
+
+test('a returning local killer never meets a duplicate in its own arena',()=>{
+  for(const key of ['carpet','djinn','drone-2','beast-1']){
+    const fight=battle(2,{run:{revenge:contract(key)}},16)
+    assert.ok(fight.list[0].revenge)
+    assert.equal(new Set(fight.list.map(e=>e.kind)).size,fight.list.length)
     fight.dispose()
   }
 })

@@ -1,5 +1,5 @@
 import {beginRevenge,winRevenge} from './revenge.js'
-import {setClass,active,firingDelay,adjustedDamage} from './classes.js'
+import {setClass,active,firingDelay,adjustedDamage,damageTaken} from './classes.js'
 import {cast,tickAbilities} from './abilities.js'
 import {classEffects} from './classEffects.js'
 import * as T from 'three'
@@ -105,8 +105,7 @@ export class Game {
         if(this.clear)return
         const stats=victim?.run??this.run
         if(stats.hp<=0||active(stats,'titan'))return
-        const armor=stats.classId==='titan'?.9:1
-        stats.hp=Math.max(0,stats.hp-Math.max(1,Math.round(amount*armor*(1-stats.resistance))))
+        stats.hp=Math.max(0,stats.hp-damageTaken(stats,amount))
         if(!stats.hp)this.lastKiller=killer
         if(victim){
           victim.direction=Math.atan2(from.x-victim.pos.x,victim.pos.z-from.z)

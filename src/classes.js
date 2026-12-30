@@ -22,8 +22,21 @@ export const selectedClass=stats=>{
   return available(c,stats)?c:classes[0]
 }
 export const active=(run,id)=>run.classId===id&&run.ability?.left>0
+export const cooldown=(r,c)=>c.cd*(1-(r.bonuses.charge||0)/100)
 export const firingDelay=(r,w)=>active(r,'berserker')?w.interval/2:w.interval
-export const adjustedDamage=(r,w)=>r.classId==='berserker'&&r.hp<r.maxHp*.5?{...w,damage:Math.round(w.damage*1.2)}:w
+export const inStreak=r=>r.streak>=2&&r.elapsed<r.streakUntil
+export const wounded=r=>r.hp<=r.maxHp*.25
+// The host tracks the team's streak, but only the shooter's cards apply.
+export function adjustedDamage(r,w,team=r){
+  const fury=r.classId==='berserker'&&r.hp<r.maxHp*.5?1.2:1
+  const momentum=inStreak(team)?1+(r.bonuses.momentum||0)/100:1
+  return fury===1&&momentum===1?w:{...w,damage:Math.round(w.damage*fury*momentum)}
+}
+export function damageTaken(r,amount){
+  const armor=r.classId==='titan'?.9:1
+  const guard=wounded(r)?1-(r.bonuses.guard||0)/100:1
+  return Math.max(1,Math.round(amount*armor*(1-r.resistance)*guard))
+}
 
 // Only plain simulation data goes in saves and network frames.
 export function setClass(run,id,reset=false){

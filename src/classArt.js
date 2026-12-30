@@ -1,4 +1,4 @@
-import {classFor} from './classes.js'
+import {classFor,cooldown} from './classes.js'
 
 // Silhouettes, shadow facets and highlights share the same 48-unit pixel grid.
 const shapes={
@@ -51,7 +51,7 @@ export function paintAbility(run,touch,clear){
   }
   const state=run.hp<=0||clear?'off':a.left>0?'active':a.cd>0?'wait':'ready'
   const time=state==='wait'?String(Math.ceil(a.cd)):''
-  const ratio=state==='active'?a.left/c.duration:state==='wait'?Math.max(0,1-a.cd/c.cd):1
+  const ratio=state==='active'?a.left/c.duration:state==='wait'?Math.max(0,1-a.cd/cooldown(run,c)):1
   const label=state==='ready'?'Gotowe':state==='off'?'Poza walką':state==='active'?'Aktywne':'Odnowa '+time+' s'
   if(el.dataset.state!==state||el.dataset.time!==time){
     el.dataset.state=state

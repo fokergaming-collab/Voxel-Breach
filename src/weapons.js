@@ -868,6 +868,14 @@ function addFlash(rig) {
   } else if(id==='saw') {
     for(const s of [-1,1])for(let i=0;i<3;i++)
       fx.segment(i===1?0xffffff:rig.accent,[126*s,0,0],[s*(170+i*31),28-i*29,-135+i*31],12,8,2)
+  } else if(id==='mortar') {
+    // A hollow gas cone with short slotted jets around the recoiling barrel.
+    fx.tube(0xffedb5,0,0,-51,93,92,55,10)
+    fx.tube(0xff6824,0,0,-114,144,36,117,10)
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,x=Math.cos(a),y=Math.sin(a)
+      fx.segment(i%2?tint:0xffde81,[60*x,60*y,-37],[177*x,177*y,i%2?-139:-224],26,21,5)
+    }
   } else {
     fx.box(0xfff9d1, 0, 0, -68, 61, 58, 135, 14)
     fx.tube(tint, 0, 0, -53, 53, 76, 25, 8)
@@ -875,7 +883,6 @@ function addFlash(rig) {
       const a = n*Math.PI/3
       fx.segment(tint, [0, 0, -32], [90*Math.sin(a), 90*Math.cos(a), n%2 ? -100 : -158], 19, 15, 3)
     }
-    if(id==='mortar')fx.tube(0xff6932,0,0,-88,141,42,99,10)
   }
   rig.flash = fx.mesh(rig.group, 'Rozbłysk', true)
   rig.flash.material.transparent = true
@@ -1141,8 +1148,9 @@ export function createViewmodel(scene) {
     const handling = small ? 1 : id==='minigun' ? .86 : rig.optical ? .92 : .95
     const hip = (1-aim)**handling
     const align = 4*hip*(1-hip)
-    const recoil = shot>.65 ? 0 : Math.min(1, shot*52) * Math.exp(-Math.max(0, shot-.019) * 19)
-    const settle = Math.sin(Math.PI*smooth(shot,.087,.242))*.095
+    const mortar=weapon.id==='mortar'
+    const recoil = shot>.65 ? 0 : Math.min(1, shot*52) * Math.exp(-Math.max(0, shot-.019) * (mortar?12:19))
+    const settle = Math.sin(Math.PI*smooth(shot,mortar?.16:.087,mortar?.39:.242))*.095
     const pop = (recoil-settle) * kick * (1-aim*.77) * (1-.24*crouch)
     const sway = hip * (.007+run*.006) * (1-.45*crouch)
     const height = eye*.001
@@ -1215,10 +1223,16 @@ export function createViewmodel(scene) {
       spinDisc(cylinder,spin,116*(1-feed))
       cylinder.visible=shot>.17
     }
-    flash.visible = shot < .059
+    flash.visible = shot < (mortar?.092:.059)
     if (flash.visible) {
-      flash.scale.setScalar((1-shot*9)*(1+kick*2)*(weapon.id==='echo'?.15:.62-.22*aim))
-      flash.material.opacity = (1-shot*16)*(.5-.28*aim)
+      if(mortar){
+        const t=shot/.092
+        flash.scale.setScalar((.71+.73*t)*(1-.33*aim))
+        flash.material.opacity=(1-t)**2*(.68-.36*aim)
+      }else{
+        flash.scale.setScalar((1-shot*9)*(1+kick*2)*(weapon.id==='echo'?.15:.62-.22*aim))
+        flash.material.opacity = (1-shot*16)*(.5-.28*aim)
+      }
     }
   }
   // The hands are rendered with their own lens. Match the projected muzzle

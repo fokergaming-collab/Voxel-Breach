@@ -1,7 +1,72 @@
 // Fixed silhouettes use the rig's vertex-colour batch and are hittable.
 const gold=0xffac20, white=0xfff8ea, iron=0x293449, black=0x101524
 
-export function fieldGear({kind,body,shell,color:c,trim,elite}) {
+// Each successive arena outfits its squad differently. Bake the pieces into
+// the torso behind the weak point, using the local faction's metal and enamel.
+// The vanguard trunk has a raised pivot, other torsos start at ground level.
+export function arenaGear({body,aim,trim,shell,color,outfit},pivot){
+  const edge=trim??white, y=aim-pivot
+  const wide=body==='drone'||body==='bird'||body==='glider'
+  const reach=wide?1.03:body==='beast'?.62:.77
+  const parts=[[iron,0,y,-.43,reach*2,.124,.23]]
+  for(const s of [-1,1]){
+    const add=(paint,x,h,z,w,height,d,angle=0)=>parts.push(
+      [paint,s*(reach+x),y+h,z,w,height,d,s*angle])
+    switch(outfit){
+      case 2: // twin beacons
+        add(black,0,.24,-.43,.094,.59,.13)
+        add(edge,0,.53,-.43,.24,.24,.22,.785)
+        add(color,0,.53,-.30,.154,.154,.07,.785)
+        break
+      case 3: // swept blades
+        for(let i=0;i<3;i++){
+          add(i===0?edge:shell,i*.174,.08+i*.14,-.43,.216,.44-i*.075,.18,-.34)
+        }
+        break
+      case 4: // hanging segmented guards
+        for(let i=0;i<3;i++)add(i===1?color:edge,.033*i,-.165*i,-.36+.065*i,.4-i*.063,.142,.263,.14)
+        break
+      case 5: // support squad's shoulder shields
+        add(black,.03,0,-.331,.558,.558,.254,.785)
+        add(shell,.03,0,-.179,.483,.483,.1,.785)
+        add(edge,.03,0,-.109,.319,.319,.087,.785)
+        add(color,.03,0,-.048,.216,.216,.06,.785)
+        break
+      case 6: // forked antennae
+        for(const t of [-1,1]){
+          add(edge,.14*t,.31,-.43,.105,.76,.14,-t*.36)
+          add(color,.26*t,.682,-.43,.154,.203,.166,-t*.36)
+        }
+        break
+      case 7: // blocky side thrusters
+        add(iron,.099,0,-.42,.346,.81,.441,-.28)
+        add(shell,.147,.13,-.24,.39,.45,.2,-.28)
+        add(edge,.046,-.24,-.24,.368,.099,.218,-.28)
+        add(color,-.04,-.439,-.42,.21,.23,.26,-.28)
+        break
+      case 8: // paired crescent horns
+        for(let i=0;i<5;i++){
+          const a=i*.53
+          add(i===4?color:edge,.34*Math.sin(a),.33*(1-Math.cos(a)),-.43,.213,.19,.21,a)
+        }
+        break
+      case 9: // layered pauldrons
+        for(let i=0;i<3;i++){
+          add(i===1?edge:shell,.06+i*.095,.227-i*.19,-.32,.625-i*.1,.168,.34,-.24)
+          add(color,.06+i*.095,.227-i*.19,-.138,.29-i*.054,.063,.03,-.24)
+        }
+        break
+      case 10: // pointed crests of the boss's guard
+        for(let i=0;i<3;i++){
+          add(i===1?color:edge,.12+i*.103,.48-i*.26,-.431,.187,.89,.217,-.39-i*.38)
+        }
+        break
+    }
+  }
+  return parts
+}
+
+export function fieldGear({kind,baseKind,body,shell,color:c,trim,elite,kit}) {
   const parts=[]
   const block=(...coords)=>parts.push(coords)
   const pair=(paint,x,y,z,w,h,d,tilt=0,rx=0,ry=0)=>{
@@ -36,8 +101,42 @@ export function fieldGear({kind,body,shell,color:c,trim,elite}) {
     pair(gold,.73,top-.24,-.36,.19,.89,.23,-.27)
     pair(white,.87,top+.2,-.36,.15,.13,.22,-.27)
     pair(gold,.13,top,.22,.33,.13,.13,.42)
+    // Serrated gold crest and a broad mantle, distinct from the specialist.
+    for(let i=0;i<3;i++)pair(i===1?white:gold,.48+i*.21,top-.12-i*.18,-.43,.25,.72,.21,-.51-i*.27)
+    block(gold,0,top+.13,-.32,.37,.37,.25,.785)
+    block(c,0,top+.13,-.174,.202,.202,.089,.785)
   }
-  switch(kind) {
+  if(kit){
+    const y={machine:1.49,beast:1.21,crab:1.04,idol:.79,drone:.46}[body]
+    const x=body==='drone'?.98:body==='idol'?.83:.68
+    // Keep the centre line clear for headshots and the moving rig parts.
+    pair(iron,x*.65,y,-.47,x,.18,.27)
+    if(kit===1){
+      for(let i=0;i<3;i++){
+        const a=.27+i*.42
+        pair(shell,x+.18*i,y+.43-i*.19,-.46,.219,.92-i*.096,.323,-a)
+        pair(trim,x+.18*i+.43*Math.sin(a),y+.43-i*.19+.43*Math.cos(a),-.46,.149,.246,.221,-a)
+        pair(c,x+.18*i,y+.43-i*.19,-.29,.073,.521-i*.069,.053,-a)
+      }
+    }else if(kit===2){
+      pair(black,x+.119,y,-.151,.606,.893,.61,-.18)
+      pair(shell,x+.134,y,.138,.509,.822,.179,-.18)
+      pair(trim,x+.212,y+.389,.138,.592,.142,.239,-.18)
+      for(let i=0;i<3;i++)pair(i===0?c:iron,x+.182-i*.033,y+.148-i*.188,.242,.321,.094,.084,-.18)
+    }else if(kit===3){
+      for(let i=0;i<5;i++){
+        pair(i%2?shell:trim,x+i*.181,y+.103*i,-.575,.221,1.08-i*.114,.168,.298)
+        pair(c,x+.143+i*.159,y-.454+i*.159,-.568,.194,.154,.172,.298)
+      }
+    }else{
+      pair(iron,x+.17,y+.324,-.49,.082,1.521,.096,-.091)
+      pair(trim,x+.26,y+1.092,-.493,.19,.19,.165,.785)
+      pair(shell,x+.459,y+.582,-.483,.431,.877,.082,-.091)
+      pair(c,x+.458,y+.65,-.422,.235,.234,.073,.785)
+      pair(trim,x+.434,y+.269,-.411,.433,.08,.113,-.091)
+    }
+  }
+  switch(baseKind??kind) {
     // Bazaar. Brasswork, desert veils and a curled stinger.
     case 'sentry':
       block(trim,0,2.22,0,.89,.16,.71)

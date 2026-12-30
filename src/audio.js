@@ -146,6 +146,9 @@ export function unlockSound(){
     main.gain.value=muted?0:volume
     loadSprite('arsenal',arsenal)
     loadSprite('mechanics',mechanics)
+    // ElevenLabs SFX v2, Kometa. Launcher: u71sHKQ8KuNPWuOYYHPU + 47e4VXfvfmtnwKAxvq53.
+    // Detonation: vEmniIlJOE8Q1jN5FTBP + 9yAtgWu9c6igT251aXVy. Fallback in bake().
+    loadSprite('kometa',{'fire:mortar':500,'impact:mortar':1400})
     // ElevenLabs SFX v2, trimmed heel strikes from q7lAD0a5d9TZf8C6KT2K
     // (walk) and DGRaulHZV2Zt6vyIv6FR (run), alternating feet in each gait.
     loadSprite('boots',{walkL:240,walkR:240,runL:240,runR:240})

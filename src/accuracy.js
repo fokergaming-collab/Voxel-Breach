@@ -6,7 +6,8 @@ export function spreadCone({motion:m,gun,run,aim}){
   const ads=1-.63*aim
   const walking=.016*Math.min(2,m.speed/5.9)
   const airborne=m.grounded ? .026*m.land/.07 : .044+.012*Math.min(1,Math.abs(m.vy)/9)
-  const drift=((walking+.028*m.bloom)*brace+airborne)*run.precision*ads
+  const motionPenalty=(walking*brace+airborne)*(1-(run.bonuses?.gyro||0)/100)
+  const drift=(motionPenalty+.028*m.bloom*brace)*run.precision*ads
   const radius=gun.spread*ads*(gun.pellets===1?brace:1-.2*support)
   return {radius,drift}
 }

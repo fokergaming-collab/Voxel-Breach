@@ -112,6 +112,7 @@ function show(next,html=''){
   admin=null
   stopAudition()
   preview.stop()
+  roll?.cancel()
   roll=null
   reset()
   state=next
@@ -263,7 +264,7 @@ function level(){
 }
 function loot(){
   show('reel','<section class="reel" aria-label="Losowanie broni"></section>')
-  roll=startReel($('screen').firstElementChild,game.drop,game.run,preview)
+  roll=startReel($('screen').firstElementChild,game.drop,game.run)
 }
 function reveal(){
   const item=game.drop
@@ -561,6 +562,7 @@ document.addEventListener('pointerlockchange',()=>{
 window.addEventListener('blur',()=>{if(state==='playing')pause()})
 document.addEventListener('visibilitychange',()=>{
   updateMusic()
+  roll?.setHidden(document.hidden)
   if(!document.hidden)return
   if(state==='playing')pause()
   checkpoint()
@@ -705,7 +707,7 @@ function loop(t){
     // Local menus release the controls while the host keeps simulating.
     game.update(dt,input,true)
   }
-  if(state==='reel'&&roll(t))reveal()
+  if(state==='reel'&&roll.update(t))reveal()
   if(state==='arsenal'||state==='loot')preview.draw(t*.001)
   else if(state==='admin')admin?.draw(t*.001)
   if(running&&(state==='playing'||room?.host)&&t-lastSave>10000)checkpoint()

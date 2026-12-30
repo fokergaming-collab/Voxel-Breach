@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import {enemyHealthScale,chapterIndex,isBossLevel,isEliteLevel,CHAPTER_SIZE,LAST_LEVEL} from './campaign.js'
 import {buildRig,poseInsignia} from './enemyModels.js'
-import {factions} from './bestiary.js'
+import {factions,loadouts} from './bestiary.js'
 import {createFragments} from './fragments.js'
 import {vanguards} from './vanguards.js'
 import {revengeConfig,killerIdentity} from './revenge.js'
@@ -33,14 +33,14 @@ const standards = [
   ['manta','Płaszczka sztormu',0x105489,0x26fff7,'hedge'],
   ['snowStar','Gwiazda zamieci',0x2965ae,0xa0faff,'rain'],
   ['paperCrane','Żuraw sakury',0xae1648,0xff98ae,'hedge'],
-  ['uplink','Przekaźnik',0x8529cf,0xff4adc,'fissure'],
+  ['uplink','Węzeł impulsów',0x8529cf,0xff4adc,'fissure'],
   ['scarab','Skarabeusz słońca',0x136b67,0xffbb27,'rain'],
   ['bellCap','Muchomor bojowy',0x9a3579,0xc3ff5a,'acid'],
   ['rift','Szczelina pustki',0x472167,0xe15cff,'rain'],
 ]
 function standard(chapter){
   const [kind,name,shell,color,attack]=standards[chapter]
-  return {kind,name,shell,color,body:'idol',standard:true,hp:145,xp:36,speed:3.1,
+  return {kind:'standard-'+kind,baseKind:kind,name,shell,color,body:'idol',standard:true,hp:145,xp:36,speed:3.1,
     range:16,moves:[attack,'mortar']}
 }
 
@@ -67,11 +67,22 @@ const bosses = [
     shell:0x613686, color:0xc96bff, moves:['storm','dash','wave','spiral','laser'],counter:'storm'},
 ]
 
-// Captains share a kind with their specialist, but retain their own attacks.
-const catalogueKey=cfg=>cfg.elite?'captain-'+cfg.kind:cfg.standard?'standard-'+cfg.kind:cfg.kind
+// The same IDs identify enemy models in the arena and in revenge contracts.
 const catalogue=new Map(factions.flatMap(({front,special,guardian,captain},chapter)=>
   [...front,...special,guardian,captain,...vanguards[chapter],standard(chapter),{...bosses[chapter],boss:true}]
-    .map(cfg=>[catalogueKey(cfg),cfg])))
+    .flatMap(cfg=>loadouts.get(cfg)??[cfg]).map(cfg=>[cfg.kind,cfg])))
+
+function equipRoster(plan,local){
+  const next=new Map()
+  for(const [i,base] of plan.entries()){
+    const options=loadouts.get(base)
+    if(!options)continue
+    const start=options.length===5?local-1:local-4
+    const index=next.get(base)??THREE.MathUtils.euclideanModulo(start,options.length)
+    plan[i]=options[index]
+    next.set(base,(index+1)%options.length)
+  }
+}
 
 function encounter(stage,available) {
   if(!available)return []
@@ -246,6 +257,15 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     const {kind,boss=false,elite=false,scale=1,body} = config
     const shape=chassis[body]
     const cfg = {...config,fly:shape.fly,aim:shape.aim*scale,radius:shape.radius*scale,height:shape.height*scale}
+    // The local arena selects a second layer of geometry on returning units.
+    // It is reproducible from the stage for saves and co-op, with no wire data.
+    if(expanded===2&&!elite&&!boss){
+      // Show a vanguard's original silhouette on its debut. Stagger kits
+      // among the rest so a wave doesn't all wear the same shoulder pieces.
+      const debut=cfg.signature?2+2*vanguards[chapter].indexOf(config):
+        cfg.standard?2:1+(cfg.kit||0)*3
+      cfg.outfit=1+THREE.MathUtils.euclideanModulo(local-debut,CHAPTER_SIZE)
+    }
     const model = new THREE.Group()
     model.scale.setScalar(scale)
     const material = keep(new THREE.MeshLambertMaterial({vertexColors:true}))
@@ -266,7 +286,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     const base=1+Math.max(0,stage-3)*.0135
     const faction=factions[chapter]
     const veteran=cfg.standard?1.32:config===faction.guardian?2:
-      faction.special.includes(config)?1.35:1
+      faction.special.some(s=>s.kind===(cfg.baseKind??kind))?1.35:1
     const growth=1+Math.min(1.2,(stage-1)*.066)+Math.max(0,stage-3)*.021
     const baseHp=Math.round(cfg.hp*(boss?1:elite?base:growth*veteran)), hp=Math.round(baseHp*multiplier)
     list.push({
@@ -309,15 +329,31 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
   function selectRoster(enabled){
     if(enabled===expanded)return false
     expanded=enabled
-    if(!bossArena&&!isEliteLevel(stage)){
-      for(const [index,slot] of [1,4,6].entries()){
+    // Missing flag = original game, true = three vanguards, 2 = four
+    // vanguards and individual loadouts. Never reinterpret a saved ID.
+    plan.splice(0,plan.length,...original)
+    if(enabled&&!bossArena&&!isEliteLevel(stage)){
+      const slots=enabled===2?[1,4,6,5]:[1,4,6]
+      for(const [index,slot] of slots.entries()){
         if(slot>=roster.length||local<2+index*2)continue
-        plan[slot]=enabled?vanguards[chapter][index]:original[slot]
+        plan[slot]=vanguards[chapter][index]
+      }
+    }
+    if(enabled===2){
+      equipRoster(plan,local)
+      // On a revenge run the crowned killer may already be native to
+      // the arena. Give its ordinary slot to an unused local fighter.
+      if(nemesis){
+        const twin=plan.findIndex(cfg=>cfg!==nemesis&&cfg.kind===nemesis.kind)
+        if(twin>=0){
+          const used=new Set(plan.map(cfg=>cfg.kind))
+          plan[twin]=factions[chapter].front.flatMap(cfg=>loadouts.get(cfg)).find(cfg=>!used.has(cfg.kind))
+        }
       }
     }
     return true
   }
-  selectRoster(true)
+  selectRoster(2)
   queue.splice(0,queue.length,...plan.slice(opening))
   // Keep the full plan for restoring in-progress arenas with longer reserves.
   // Fresh fights trim the tail, paying more XP per kill to preserve level pacing.
@@ -418,7 +454,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     // original wave plan, not the current list of living enemies.
     const config=plan[ownerId]
     if(config&&!identities.has(ownerId)){
-      identities.set(ownerId,killerIdentity(config.revenge?.key??catalogueKey(config),config.revenge?.mark))
+      identities.set(ownerId,killerIdentity(config.revenge?.key??config.kind,config.revenge?.mark))
     }
     const killer=identities.get(ownerId)
     if(victim?.id){
@@ -1226,7 +1262,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     if(!changed&&list.length===ids.length&&list.every((e,i)=>e.id===ids[i]))return true
     for(let i=list.length-1;i>=0;i--){
       const e=list[i]
-      if(ids.includes(e.id)&&e.kind===plan[e.id].kind)continue
+      if(!changed&&ids.includes(e.id)&&e.kind===plan[e.id].kind)continue
       if(replicating&&!changed)fragments.shatter(e)
       root.remove(e.model,e.shadow)
       list.splice(i,1)

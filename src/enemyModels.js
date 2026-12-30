@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import {fieldGear} from './enemyGear.js'
+import {fieldGear,arenaGear} from './enemyGear.js'
 import {guardianRig} from './guardianModels.js'
 import {vanguardRig} from './vanguardModels.js'
 
@@ -40,7 +40,7 @@ function blocks(cube, pieces) {
 
 // The pulsing, exposed core is the common weak point. Each pair of
 // appendages pivots around the centre of its own body.
-function standardRig(part,rig,{kind,shell:s,color:c}){
+function standardRig(part,rig,{baseKind:kind,shell:s,color:c}){
   const body=[], fins=[]
   const ivory=0xffefcf
   let beat=.12
@@ -523,7 +523,7 @@ export function buildRig(model, cfg, material, cube, geometry, keep) {
   const royal=cfg.boss||cfg.royal
   const gear=royal?insignia(cfg):null
   function part(name, spec, x=0, y=0, z=0) {
-    const key = (cfg.elite?'elite-':'')+kind+'-'+name
+    const key = (cfg.elite?'elite-':'')+kind+'-'+(cfg.outfit||0)+'-'+name
     if (!geometry.has(key)) {
       if (shell&&!name.startsWith('ornament')) for (const piece of spec) {
         if ([red,0x8430ca,0x074f6d,0xb7235c,0xe43b20].includes(piece[0])) piece[0]=shell
@@ -532,6 +532,9 @@ export function buildRig(model, cfg, material, cube, geometry, keep) {
         else if (piece[0]===0x772053) piece[0]=iron
       }
       if (name==='body'||name==='hull') spec.push(...(gear?.fixed??fieldGear(cfg)))
+      if(cfg.outfit>1&&['body','hull','standard','torso','trunk'].includes(name)){
+        spec.push(...arenaGear(cfg,y))
+      }
       if (cfg.moves.includes('laser')&&name==='arm-1'&&!cfg.boss) spec.push(
         [iron,0,-.5,1.08,.15,.15,1.05], [color,0,-.5,1.62,.21,.21,.12])
       geometry.set(key,keep(blocks(cube,spec)))

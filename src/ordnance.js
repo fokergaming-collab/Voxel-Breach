@@ -87,6 +87,8 @@ export function createOrdnance(g){
     const lucky=!guest&&Math.random()<run.crit
     const damage=w.damage*(lucky?2:1)
     const id=w.id
+    // Predict the muzzle puff locally too. The host still owns the projectile and blast.
+    if(id==='mortar')traces.launch(muzzle,dir)
     if(guest){
       if(projectiles.has(id)||id==='tesla')return
       const limit=range(pos,dir,125)
@@ -226,12 +228,20 @@ export function createOrdnance(g){
     }
   }
   function frame(){
-    return flights.map(f=>[f.id,compact(f.p),f.pulses])
+    return flights.map(f=>f.id==='mortar'?[f.id,compact(f.p),0,compact(f.v),Math.round(f.age*100)]:
+      [f.id,compact(f.p),f.pulses])
   }
   function display(data){
     if(!Array.isArray(data)||data.length>32)return
     const valid=data.filter(a=>Array.isArray(a)&&projectiles.has(a[0])&&vec(a[1]))
-    traces.flights(valid.map(([id,p,pulses])=>({id,p:new V().fromArray(p),pulses:!!pulses})))
+    traces.flights(valid.map(([id,p,pulses,v,ticks])=>{
+      const f={id,p:new V().fromArray(p),pulses:!!pulses}
+      if(id==='mortar'&&vec(v)&&Number.isFinite(ticks)){
+        f.v=new V().fromArray(v)
+        f.age=ticks*.01
+      }
+      return f
+    }))
   }
   function snapshot(){
     return {

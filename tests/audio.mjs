@@ -21,8 +21,9 @@ try{
         }
         resume(){}
         async decodeAudioData(bytes){
+          const sprite=new DataView(bytes).getUint32(0)===0x52494646 // RIFF
           const buffer=await super.decodeAudioData(bytes)
-          if((buffer.duration>7||Math.abs(buffer.duration-.96)<.001)&&++sprites===3)setTimeout(loaded,0)
+          if(sprite&&++sprites===4)setTimeout(loaded,0)
           return buffer
         }
         createBufferSource(){
@@ -52,16 +53,21 @@ try{
       audio.mix(.5,false)
       const baseCount=sources.length
       const {WEAPONS}=await import('/src/arsenal.js')
+      let launch
       for(const w of WEAPONS){
         audio.sfx('aim',w.id)
-        if(w.frame)for(const action of ['fire','reload','insert','ready'])audio.sfx(action,w.id)
+        if(w.frame)for(const action of ['fire','reload','insert','ready']){
+          const source=audio.sfx(action,w.id)
+          if(action==='fire'&&w.id==='mortar')launch=source
+        }
       }
       const custom=sources.slice(baseCount)
       for(let chapter=1;chapter<=10;chapter++){
         audio.sfx('summon',chapter)
         audio.sfx('reveal',chapter)
       }
-      for(const gun of ['mortar','saw','vortex'])audio.sfx('impact',gun,8)
+      const impact=audio.sfx('impact','mortar',8)
+      for(const gun of ['saw','vortex'])audio.sfx('impact',gun,8)
       for(const name of ['bossImpact','bossCharge','kill','reel','tick','lockIn'])audio.sfx(name)
       for(let i=0;i<5;i++)audio.sfx('reward',i)
       const buffers=sources.map(s=>s.buffer)
@@ -78,7 +84,8 @@ try{
         count:custom.length, total:buffers.length,
         unique:new Set(custom.map(s=>s.buffer)).size,
         samples:custom.slice(0,84).reduce((sum,s)=>sum+Math.round(s.buffer.duration*1000),0),
-        synthesized:new Set(custom.slice(84).map(s=>s.buffer)).size,
+        mechanisms:new Set(custom.slice(84).map(s=>s.buffer)).size,
+        mortar:[launch,impact].map(s=>Math.round(s.buffer.duration*1000)),
         valid:[...buffers,...boots,output].every(b=>{
           const data=b.getChannelData(0)
           return data.every(v=>Number.isFinite(v)&&Math.abs(v)<1)&&data.some(v=>Math.abs(v)>.1)
@@ -90,7 +97,8 @@ try{
     assert.equal(result.feet,offline?1:4)
     assert.equal(result.total,191)
     assert.equal(result.count,134)
-    assert.equal(result.synthesized,50)
+    assert.equal(result.mechanisms,50)
+    assert.deepEqual(result.mortar,offline?[352,683]:[500,1400])
     if(!offline){
       assert.equal(result.unique,134)
       assert.equal(result.samples,27368)

@@ -336,7 +336,7 @@ export class Coop {
   hitTest(unit,{rays,knife}){
     const {g}=this
     const r=unit.run,item=r.inventory.find(i=>i.id===unit.pose.weapon)
-    const w=adjustedDamage(r,weaponStats(r,item))
+    const w=adjustedDamage(r,weaponStats(r,item),g.run)
     if(!Array.isArray(rays)||rays.length!==(knife?1:w.pellets)||!rays.every(vec))return
     const key=knife?'knifeAt':'fireAt',now=performance.now()
     if(now<unit[key])return

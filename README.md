@@ -1,8 +1,24 @@
-# Voxel Breach 2.5.0
+# Voxel Breach 2.6.0
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
 Voxel Breach to strzelanka roguelike z widokiem z pierwszej osoby. Graj solo lub zaproś do trzech znajomych. Przejdź przez 100 proceduralnie generowanych aren, pokonaj 10 bossów i wejdź do ostatniego portalu. Gra wymaga przeglądarki z WebGL 2.
+
+## Nowości w wersji 2.6.0
+
+- **Losowanie broni** rusza szybko i wyhamowuje przy ostatnich kartach. Rytm kliknięć odpowiada przejściom pod wskaźnikiem. Ten zatrzymuje się w losowym miejscu na karcie, a błysk i iskry podkreślają rzadkość nagrody.
+- **Granatnik Kometa** ma mocniejszy odrzut, błysk przy wylocie, smugę dymu i eksplozję z falą uderzeniową, odłamkami i unoszącym się dymem. Strzał i detonację słychać osobno. Przy trafieniach Cewki pojawiają się iskry.
+- **Wrogowie** zyskali po jednym nowym typie na każdym etapie i warianty wyposażenia z różnymi sylwetkami. Nowe jednostki spotkasz na ósmej i dziewiątej arenie etapu.
+- **Ulepszenia** mają teraz 21 kart. Poniżej znajdziesz sześć nowych i ich łączne limity.
+
+| Karta | Efekt po osiągnięciu limitu |
+| --- | --- |
+| Kondensator | Odnowa mocy klasy krótsza o 21% |
+| Biostymulant | Dodatkowe 5 PZ z każdej apteczki |
+| Magnes | Zasięg zbierania apteczek większy o 90% |
+| Gorąca seria | Obrażenia broni większe o 30% w trakcie serii co najmniej dwóch eliminacji |
+| Ostatni bastion | O 36% mniej obrażeń, gdy masz najwyżej 25% PZ |
+| Żyroskop | O 60% mniejszy dodatkowy rozrzut powodowany przez ruch i skok |
 
 ## Klasy postaci
 
@@ -100,20 +116,20 @@ W wersji 2.2 nowe areny mają średnio o 30% mniej wrogów. Posiłki przybywają
 
 Każdy z 10 etapów obejmuje 10 aren o wymiarach **66 × 72 m**. Pięć układów centrum areny, zmienne trasy do portalu, boczne przejścia pod bramami i losowo rozmieszczone osłony pozwalają okrążyć przeciwników. W zależności od etapu możesz schować się choćby za wozem z przyprawami, posągiem węża lub bębnem taiko.
 
-W kampanii spotkasz **100 rodzajów zwykłych wrogów**. Każdy etap ma dziesięć własnych typów. Na drugiej, czwartej i szóstej arenie etapu poznajesz kolejne trzy jednostki z własnymi atakami. Dołączają do zwykłych fal, zachowując ich liczebność. Starsze zapisy zachowują poprzedni skład rozpoczętej areny. Od poziomu 2 na każdej zwykłej arenie strażnik zastępuje jednego szeregowego wroga. Na trzeciej i ósmej arenie etapu pojawia się na głównej alei. Wypatruj wachlarzowych salw, pocisków zamykających drogę z obu stron, poprzecznego pasa wybuchów i fal uderzeniowych. Na piątej arenie każdego etapu czeka elita, a na dziesiątej boss z obstawą.
+Każdy z dziesięciu etapów ma **11 własnych typów zwykłych wrogów**. Razem z 16 wariantami wyposażenia daje to 27 modeli na etap, do tego elitę i bossa. Na kolejnych arenach oddziały zmieniają wyposażenie, od osłon po zakrzywione rogi. W nowej kampanii każda sylwetka w obrębie etapu ma inną geometrię, również w falach posiłków. Na drugiej, czwartej, szóstej i ósmej arenie etapu poznajesz kolejne cztery jednostki z własnymi atakami. Dołączają do zwykłych fal, zachowując ich liczebność. Starsze zapisy zachowują poprzedni skład rozpoczętej areny. Od poziomu 2 na każdej zwykłej arenie strażnik zastępuje jednego szeregowego wroga. Na trzeciej i ósmej arenie etapu pojawia się na głównej alei. Wypatruj wachlarzowych salw, pocisków zamykających drogę z obu stron, poprzecznego pasa wybuchów i fal uderzeniowych. Na piątej arenie każdego etapu czeka elita, a na dziesiątej boss z obstawą.
 
-| Areny | Etap | Strażnik | Specjaliści | Elita | Boss |
-| --- | --- | --- | --- | --- | --- |
-| 1–10 | Złoty Bazar | Dżinn lampy | Bombardier, Skorpion wydm | Wezyr artylerii | Sułtan Mosiądzu |
-| 11–20 | Dżungla Jadeitu | Bambusowa modliszka | Taran z gąszczu, Trująca orchidea | Biały nosorożec | Jadeitowy Kieł |
-| 21–30 | Krater Żaru | Feniks kaldery | Strzelec lawowy, Bazaltowy krab | Oko kaldery | Hutnik Magmy |
-| 31–40 | Zatoka Mgieł | Meduza latarniowa | Strażnik przypływu, Harpunnik | Kapitan przypływu | Admirał Głębin |
-| 41–50 | Lodowa Przełęcz | Sowa zamieci | Lodowy kieł, Burza gradowa | Książę szronu | Biały Szpon |
-| 51–60 | Ogrody Sakury | Tancerka wachlarzy | Demon bramy, Latające ostrze | Mistrz płatków | Ronin Sakury |
-| 61–70 | Neonowy Horyzont | Rozszczepiacz | Przekaźnik, Zakłócenie | Proxy-9 | Matryca-7 |
-| 71–80 | Dolina Faraonów | Kobra zaćmienia | Kapłan słońca, Złoty skarabeusz | Arcykapłan słońca | Oko Ra |
-| 81–90 | Las Gigantów | Strażnik korzeni | Grzybnia, Purchawka | Matka grzybni | Król Zarodników |
-| 91–100 | Cytadela Otchłani | Dzwonnik pustki | Zwiastun, Gargulec | Herold otchłani | Władca Otchłani |
+| Areny | Etap | Nowy wróg | Strażnik | Specjaliści | Elita | Boss |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1–10 | Złoty Bazar | Klepsydra pustyni | Dżinn lampy | Bombardier, Skorpion wydm | Wezyr artylerii | Sułtan Mosiądzu |
+| 11–20 | Dżungla Jadeitu | Makak bambusowy | Bambusowa modliszka | Taran z gąszczu, Trująca orchidea | Biały nosorożec | Jadeitowy Kieł |
+| 21–30 | Krater Żaru | Kowadło magmy | Feniks kaldery | Strzelec lawowy, Bazaltowy krab | Oko kaldery | Hutnik Magmy |
+| 31–40 | Zatoka Mgieł | Żółw koralowy | Meduza latarniowa | Strażnik przypływu, Harpunnik | Kapitan przypływu | Admirał Głębin |
+| 41–50 | Lodowa Przełęcz | Pingwin polarny | Sowa zamieci | Lodowy kieł, Burza gradowa | Książę szronu | Biały Szpon |
+| 51–60 | Ogrody Sakury | Bęben taiko | Tancerka wachlarzy | Demon bramy, Latające ostrze | Mistrz płatków | Ronin Sakury |
+| 61–70 | Neonowy Horyzont | Kaseta impulsowa | Rozszczepiacz | Przekaźnik, Zakłócenie | Proxy-9 | Matryca-7 |
+| 71–80 | Dolina Faraonów | Obelisk Nilu | Kobra zaćmienia | Kapłan słońca, Złoty skarabeusz | Arcykapłan słońca | Oko Ra |
+| 81–90 | Las Gigantów | Muchołówka olbrzymia | Strażnik korzeni | Grzybnia, Purchawka | Matka grzybni | Król Zarodników |
+| 91–100 | Cytadela Otchłani | Nietoperz otchłani | Dzwonnik pustki | Zwiastun, Gargulec | Herold otchłani | Władca Otchłani |
 
 ## Arsenał i skrzynie
 
@@ -195,10 +211,13 @@ node tests/touch.mjs
 node tests/audio.mjs
 node tests/menuMusic.mjs
 node tests/reward.mjs
+node tests/chestPreview.mjs
+node tests/perks.mjs
 node tests/arsenal.mjs
 node tests/launchers.mjs
 node tests/radar.mjs
 node tests/guardians.mjs --vanguards
+node tests/guardians.mjs --new
 node tests/visuals.mjs
 node tests/impacts.mjs
 node tests/portals.mjs
@@ -228,9 +247,11 @@ node tests/guardians.mjs
 - `src/portal.js`, `portalFrames.js` — modele bram, animowane wiry, światło i cząsteczki.
 - `src/healthDrops.js`, `enemyWarning.js`, `perkArt.js` — apteczki, ostrzeżenia przed atakami i ilustracje kart.
 - `public/audio/score-0.mp3` do `score-19.mp3` — oryginalny motyw Złotego Bazaru z Sound, 9 pozostałych przelotów oraz 10 wejść bossów z ElevenLabs Music v2. [Lista nagrań](MUSIC.md). Przy krótkich zapowiedziach zwykłych aren słychać fragmenty utworu danego etapu.
-- `src/game.js`, `motion.js`, `progression.js`, `objects.js`, `reward.js` — walka, ruch, awanse, nagrody, portal i podgląd wyposażenia.
+- `src/game.js`, `motion.js`, `progression.js`, `objects.js`, `reward.js`, `reel.js` — walka, ruch, awanse, nagrody, portal i podgląd wyposażenia.
 - `src/main.js`, `ui.js`, `settings.js`, `radar.js`, `sprites.js`, `hud.js`, `logo.js` i arkusze CSS — sterowanie i interfejs.
-- `src/audio.js` — miks Web Audio i synteza awaryjna. W `public/audio/arsenal.wav` znajduje się 17 efektów broni i noża, a w `public/audio/mechanics.wav` 84 efekty z połączenia próbek Sound i syntezy. Dziesięć modeli ma łącznie 50 efektów syntezowanych w grze. Osobne dźwięki towarzyszą eksplozji granatu, powrotowi tarczy i impulsom grawitacyjnym. Z ElevenLabs pochodzą dźwięk siłownika skrzyni w `public/audio/chest.mp3` oraz cztery kroki do chodu i sprintu w `public/audio/boots.wav`.
+- `src/audio.js` — miks Web Audio i synteza awaryjna. W `public/audio/arsenal.wav` znajduje się 17 efektów broni i noża, a w `public/audio/mechanics.wav` 84 efekty z połączenia próbek Sound i syntezy. Gra może zsyntezować 50 efektów dla dziesięciu modeli. Osobne dźwięki towarzyszą eksplozji granatu, powrotowi tarczy i impulsom grawitacyjnym. Z ElevenLabs pochodzą dźwięk siłownika skrzyni w `public/audio/chest.mp3` oraz cztery kroki do chodu i sprintu w `public/audio/boots.wav`.
+- `public/audio/kometa.wav` — dwa efekty z ElevenLabs dla granatnika. Przy niedostępnym nagraniu gra korzysta z syntezy.
+- `src/reel.webp` — miniatury podstawowych modeli na taśmie. Po zmianie modeli lub ich kolejności uruchom `node tests/renderReel.mjs` przy działającym serwerze deweloperskim. Prezentacja po losowaniu pokazuje model 3D ze skórką i dodatkami gracza.
 - `public/breach.webp` — tło menu wygenerowane w ImageGen.
 
 ## Publikacja

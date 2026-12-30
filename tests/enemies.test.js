@@ -50,22 +50,22 @@ test('all 100 encounters have the intended ranks and a gradual increase in troop
       prevHP=first.maxHp
     }
     if(stage===1){
-      assert.equal(infantry.size,3)
+      assert.equal(infantry.size,8)
       assert.equal(units.list.length,8)
     }
     if(stage===99)assert.equal(units.list.length,16)
     finish()
   }
-  assert.equal(infantry.size,90)
-  assert.ok(habitats.every(types=>types.size===9))
+  assert.equal(infantry.size,260)
+  assert.ok(habitats.every(types=>types.size===26))
   assert.equal(elites.size,10)
   assert.equal(bosses.size,10)
 })
 
 test('all local species and captains have hittable bodies and exposed weak points',()=>{
   const names=new Set()
-  for(let stage=5;stage<100;stage+=10){
-    for(const n of [stage,stage+4]){
+  for(let stage=1;stage<100;stage+=10){
+    for(let n=stage;n<stage+9;n++){
       const {units,player,finish}=fight(n,16)
       const line=units.list.slice()
       // Move the other troops clear of the test ray.
@@ -73,8 +73,7 @@ test('all local species and captains have hittable bodies and exposed weak point
       for(const e of line){
         if(names.has(e.name))continue
         names.add(e.name)
-        const twin=line.find(other=>other!==e&&other.kind===e.kind&&other.elite===e.elite)
-        if(twin)assert.equal(twin.rig.weak.geometry,e.rig.weak.geometry)
+        assert.equal(line.filter(other=>other.kind===e.kind).length,1)
         e.model.rotation.y=0
         e.position.set(0,e.cfg.fly||0,0)
         assert.ok(e.rig.targets.length<=6)
@@ -88,7 +87,7 @@ test('all local species and captains have hittable bodies and exposed weak point
       finish()
     }
   }
-  assert.equal(names.size,100)
+  assert.equal(names.size,270)
 })
 
 function guardianFight(stage,obstacles=[]){

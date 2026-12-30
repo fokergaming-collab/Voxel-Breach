@@ -15,22 +15,21 @@ try {
   })
   await page.route('**/src/progression.js*',async route=>{
     const response=await route.fetch()
-    await route.fulfill({response,body:await response.text()+'\nexport {upgrades}\n'})
+    await route.fulfill({response,body:await response.text()+'\nexport {upgrades,cardDetails}\n'})
   })
   await mkdir('test-results',{recursive:true})
   await page.goto(process.argv[2]||process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
   await page.locator('[data-action="slot1"]').click()
   const sets=await page.evaluate(async()=>{
-    const {upgrades,freshRun}=await import('/src/progression.js')
+    const {upgrades,freshRun,cardDetails}=await import('/src/progression.js')
     const run={...freshRun(),stage:3,level:2,pending:1}
-    const order=['scope','speed','hp','barrel','regen','armor','grip','sprint','weak','mag','jump','power','crit','slide','reload']
+    const order=['scope','speed','hp','barrel','regen','armor','grip','sprint','weak','mag','jump','power','crit','slide','reload',
+      'charge','boost','magnet','momentum','guard','gyro']
     if(upgrades.some(([key])=>!order.includes(key)))throw Error('Missing perk preview')
     window.offer=(index=0)=>{
       showCards(run,order.slice(index*3,index*3+3).map((id,i)=>{
-        const [key,name,,base,,label,,suffix='%']=upgrades.find(([k])=>k===id)
         const rarity=(index+[2,1,3][i])%5
-        const bonus=(key==='slide'?'−':'+')+Math.round(base*[1,1.12,1.25,1.4,1.6][rarity])+suffix
-        return {key,name,label,mod:key in run.mods,rarity,bonus}
+        return cardDetails(upgrades.find(([k])=>k===id),rarity,run)
       }))
     }
     return order.length/3
