@@ -48,10 +48,10 @@ for(const coop of [false,true])test('all waves have unique models and equal chap
       }
       fight.dispose()
     }
-    assert.equal(models.size,27)
-    assert.equal(species.size,11)
+    assert.equal(models.size,29)
+    assert.equal(species.size,13)
   }
-  assert.equal(campaign.size,290)
+  assert.equal(campaign.size,310)
 })
 
 test('reserves survive gaps, spawn safely and bring ten different support models',()=>{

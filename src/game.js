@@ -183,7 +183,7 @@ export class Game {
   }
   applyWeapon(){
     this.gun=weaponStats(this.run)
-    this.vm.equip(this.item.id,this.item.rarity,this.run.mods,this.run.classId)
+    this.vm.equip(this.item.id,this.item.rarity,{...this.run.mods,evolved:this.gun.evolved},this.run.classId)
     this.events.cancelFire?.()
     this.cooldown=.17*(1-(this.run.skills?.swap||0)/100)
     this.reloading=0
@@ -238,7 +238,7 @@ export class Game {
     this.cooldown=firingDelay(this.run,w)
     this.vm.fire()
     this.vm.muzzle(this.muzzle,this.camera,this.handsCam)
-    sfx('fire',w.id)
+    sfx('fire',w.id,0,w.evolved)
     const hits=[],rays=this.coop?.guest?[]:null
     if(this.coop)this.coop.shot++
     const cone=fireCone(this)

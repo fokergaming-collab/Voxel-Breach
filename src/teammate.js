@@ -2,6 +2,8 @@ import * as T from 'three'
 import {arsenalById,WEAPONS} from './arsenal.js'
 import {spinDisc} from './specialWeapons.js'
 import {createWeaponModel} from './weapons.js'
+import {evolutionAura} from './evolutionAura.js'
+import {turnRelic} from './relicModels.js'
 import {classArmor,dressClass} from './classArmor.js'
 
 export const TEAM_COLORS=['#38dcff','#ffad31','#74fb9b','#d198ff']
@@ -226,7 +228,7 @@ function rig(root,accent,marker,style){
   box(flash,0xffe6a1,0,0,-.056,.174,.038,.089,true)
   box(flash,0xffe6a1,0,0,-.056,.042,.152,.073,true)
   const bake=bind()
-  let gun,weapon,small,magazine,bolt,rotor,disc,barrel,trim,kit,skin,stealth=false
+  let gun,weapon,small,magazine,bolt,rotor,disc,barrel,trim,kit,skin,aura,stealth=false
   let time=0,stride=0,walk=0,run=0,air=0,downed=0,lastShot,fireAge=1,strafe=0,forward=1
   function equip(w,rarity,mods,finish){
     if(gun)release(gun)
@@ -244,6 +246,7 @@ function rig(root,accent,marker,style){
     // pivot so stocks, magazines and muzzles line up with the hands.
     for(const mesh of gun.children)mesh.position.set(0,0,0)
     flash.position.z=new T.Box3().setFromObject(gun).min.z
+    aura=mods.evolved?evolutionAura({group:gun,weapon:w,small,front:flash.position.z*1000}):null
     root.add(gun)
     gun.matrixAutoUpdate=false
   }
@@ -252,17 +255,17 @@ function rig(root,accent,marker,style){
       aim=0,reload=0,slash=0,shot=0,hp=100,vy=0,rarity=0}=state
     const w=arsenalById.get(state.weapon)??WEAPONS[0]
     const mods=state.mods
-    const code=['barrel','mag','grip','scope'].reduce((n,k)=>4*n+clamp(mods?.[k]|0,0,3),0)
+    const code=['barrel','mag','grip','scope'].reduce((n,k)=>4*n+clamp(mods?.[k]|0,0,3),Number(mods?.evolved===true))
     const finish=clamp(state.skin|0,0,6)
     const changed=w!==weapon||trim!==rarity||kit!==code||finish!==skin
     if(changed){
       kit=code
-      equip(w,rarity,{barrel:code>>6,mag:code>>4&3,grip:code>>2&3,scope:code&3},finish)
+      equip(w,rarity,{evolved:!!(code&256),barrel:code>>6&3,mag:code>>4&3,grip:code>>2&3,scope:code&3},finish)
     }
     if(stealth!==!!state.stealth||stealth&&changed){
       stealth=!!state.stealth
       root.traverse(o=>{
-        if(!o.isMesh||o===shadow)return
+        if(!o.isMesh||o===shadow||o.name==='Aura')return
         o.material.opacity=stealth?(o.name==='Wizjer'?.68:.27):1
         o.material.transparent=stealth
         o.material.needsUpdate=true
@@ -305,6 +308,7 @@ function rig(root,accent,marker,style){
     if(bolt)bolt.position.z=(small?34:49)*recoil
     if(disc)spinDisc(disc,time*5+4*(1-recoil),recoil*46)
     if(rotor){
+      turnRelic(w.id,rotor,dt,fireAge)
       if((w.frame||w.id)==='revolver')rotor.position.x=-105*reachMag
       else if((w.frame||w.id)==='minigun'||w.id==='vortex'||w.id==='tesla')rotor.rotation.z+=dt*25*Math.exp(-6*fireAge)
     }
@@ -351,6 +355,7 @@ function rig(root,accent,marker,style){
     animateKit?.(time)
     pose.updateMatrixWorld()
     gun.visible=cut<.23
+    aura?.(time,stealth?1:0,fireAge)
     gun.matrix.copy(grip.matrixWorld).scale(gun.scale)
     gun.matrixWorldNeedsUpdate=true
     bake()

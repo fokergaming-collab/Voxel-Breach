@@ -48,7 +48,7 @@ try{
   assert.equal((await run()).damage,1.03)
   await page.evaluate(()=>{
     const stats=JSON.parse(localStorage.getItem('vb1.stats'))
-    Object.assign(stats,{kills:486,bosses:13,skills:{luck:4,xp:2,eliteXP:1,bossXP:1,regen:2,magnet:2,power:5,grip:3,mag:2,blade:2,edge:2,lunge:1,crit:3,weak:2,scope:1,speed:2,sprint:1,hp:3,armor:2,rest:1,sidearm:3,smg:1}})
+    Object.assign(stats,{collections:{1:{unlocked:["pistol","judgement"]}},kills:486,bosses:13,skills:{luck:4,xp:2,eliteXP:1,bossXP:1,regen:2,magnet:2,power:5,grip:3,mag:2,blade:2,edge:2,lunge:1,crit:3,weak:2,scope:1,speed:2,sprint:1,hp:3,armor:2,rest:1,sidearm:3,smg:1}})
     localStorage.setItem('vb1.stats',JSON.stringify(stats))
   })
   await page.reload({waitUntil:'networkidle'})

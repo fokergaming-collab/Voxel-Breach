@@ -56,8 +56,8 @@ test('all 100 encounters have the intended ranks and a gradual increase in troop
     if(stage===99)assert.equal(units.list.length,16)
     finish()
   }
-  assert.equal(infantry.size,260)
-  assert.ok(habitats.every(types=>types.size===26))
+  assert.equal(infantry.size,280)
+  assert.ok(habitats.every(types=>types.size===28))
   assert.equal(elites.size,10)
   assert.equal(bosses.size,10)
 })
@@ -87,7 +87,7 @@ test('all local species and captains have hittable bodies and exposed weak point
       finish()
     }
   }
-  assert.equal(names.size,270)
+  assert.equal(names.size,290)
 })
 
 function guardianFight(stage,obstacles=[]){

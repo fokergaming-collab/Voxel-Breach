@@ -9,17 +9,17 @@ function encounter(stage){
   const player=new Vector3(0,1.65,7)
   const arena={spawn:player,obstacles:[],bounds:{minX:-30,maxX:30,minZ:-30,maxZ:30},
     enemySpawns:Array.from({length:16},(_,i)=>({x:i%4*4,z:-Math.floor(i/4)*4}))}
-  const hits=[]
-  const units=createEnemies(new Scene(),arena,stage,{onDamage:n=>hits.push(n)})
+  const hits=[],sounds=[]
+  const units=createEnemies(new Scene(),arena,stage,{onDamage:n=>hits.push(n),onSound:key=>sounds.push(key)})
   const advance=frames=>{for(let i=0;i<frames;i++)units.update(.02,player)}
-  return {units,player,hits,advance}
+  return {units,player,hits,sounds,advance}
 }
 
-test('40 different silhouettes, stats, actual firing patterns and weak points under charge',()=>{
+test('60 different silhouettes, stats, actual firing patterns and weak points under charge',()=>{
   const geometry=new Set(),stats=new Set(),patterns=new Set(),names=new Set()
   for(let stage=9;stage<=99;stage+=10){
-    for(const [index,slot] of [1,4,6,5].entries()){
-      const {units,player,hits,advance}=encounter(stage)
+    for(const [index,slot] of [1,4,6,5,2,0].entries()){
+      const {units,player,hits,sounds,advance}=encounter(index===4?stage-6:stage)
       const e=units.list[slot]
       const {hp,speed,range,xp,signature}=e.cfg
       assert.equal(e.kind,vanguards[Math.floor(stage/10)][index].kind)
@@ -42,10 +42,42 @@ test('40 different silhouettes, stats, actual firing patterns and weak points un
       assert.equal(units.shoot(player,dir,12,0)?.headshot,true,e.name)
       advance(81)
       assert.ok(hits.length,e.name)
+      if(index>=4)assert.deepEqual(sounds,[signature.sound],e.name)
       units.dispose()
     }
   }
-  for(const set of [names,stats,patterns,geometry])assert.equal(set.size,40)
+  for(const set of [names,stats,patterns,geometry])assert.equal(set.size,60)
+})
+
+test('constellation attacks keep their caster and timed salvo through restore and replication',()=>{
+  const {units,advance}=encounter(97)
+  const guest=encounter(97).units
+  const prior={...units.snapshot(),expanded:2}
+  for(const e of units.list)e.timer=e.id===0?0:10
+  advance(21)
+  const current=units.snapshot()
+  assert.equal(current.expanded,3)
+  assert.equal(units.list[0].kind,'sickle')
+  assert.equal(units.list[0].attack,'reap')
+  units.restore(prior)
+  assert.equal(units.list[0].kind,'archon-1')
+  guest.applyFrame(units.frame())
+  assert.equal(guest.list[0].kind,units.list[0].kind)
+  units.restore(current)
+  advance(28)
+  const volley=units.snapshot()
+  assert.ok(volley.rounds.length)
+  assert.ok(volley.units[0].volley>0)
+  guest.applyFrame(units.frame())
+  assert.equal(guest.list[0].kind,'sickle')
+  assert.equal(guest.list[0].volley,units.list[0].volley)
+  advance(10)
+  const shots=units.frame().rounds
+  units.restore(volley)
+  advance(10)
+  assert.deepEqual(units.frame().rounds,shots)
+  units.dispose()
+  guest.dispose()
 })
 
 test('old saves keep the original actors, new saves and guests retain individual attacks',()=>{

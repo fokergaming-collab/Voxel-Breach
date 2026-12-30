@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { WEAPONS,createViewmodel,createWeaponModel } from '../src/weapons.js'
+import {EVOLUTIONS} from '../src/evolutions.js'
 
 // A depth buffer can't choose between two differently painted triangles on
 // the same plane. Test their edge normals to exclude mere contact at seams.
@@ -24,7 +25,7 @@ test('receiver paint, brake rings and attachments have no overlapping coplanar f
   for(let scope=0;scope<4;scope++)for(let grip=0;grip<4;grip++){
     if(scope||grip)kits.push({scope,grip,barrel:scope^grip,mag:scope^[0,2,3,1][grip]})
   }
-  for(const w of WEAPONS)for(const kit of kits){
+  for(const w of WEAPONS)for(const kit of [...kits,...kits.map(k=>({...k,evolved:true}))]){
     const gun=createWeaponModel(w.id,0,kit)
     // All batches have the same centering offset, so compare raw millimetres.
     const planes=new Map()
@@ -47,6 +48,80 @@ test('receiver paint, brake rings and attachments have no overlapping coplanar f
       mesh.material.dispose()
     }
   }
+})
+
+test('every evolution has distinct geometry, a clear sight line and pooled hand effects',()=>{
+  const scene=new T.Scene(),vm=createViewmodel(scene)
+  const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1))
+  const shape=gun=>gun.children.map(m=>m.geometry.attributes.position.count)
+  for(const {id} of WEAPONS){
+    const base=createWeaponModel(id),form=createWeaponModel(id,2,{evolved:true},3)
+    assert.equal(form.name,EVOLUTIONS[id].name)
+    assert.equal(form.userData.skin,3)
+    assert.notDeepEqual(shape(base),shape(form),id)
+    const bounds=new T.Box3().setFromObject(form).getSize(new T.Vector3())
+    assert.ok(bounds.x<.6 && bounds.y<.7 && bounds.z<1.3,id+' dimensions')
+    for(const gun of [base,form])for(const mesh of gun.children){
+      mesh.geometry.dispose()
+      mesh.material.dispose()
+    }
+    for(const rank of [0,3]){
+      vm.equip(id,3,{evolved:true,scope:rank,grip:rank,mag:rank,barrel:rank})
+      vm.update(.48)
+      const aura=scene.getObjectByName('Aura')
+      assert.ok(aura?.visible && aura.isInstancedMesh,id)
+      assert.ok(aura.count>=16 && aura.count<=aura.instanceMatrix.count,id+' pooled particles')
+      assert.ok(aura.instanceMatrix.array.every(Number.isFinite),id+' valid transforms')
+      assert.ok(!aura.material.depthWrite && aura.material.transparent,id+' glow')
+      const version=aura.instanceMatrix.version
+      vm.update(.03)
+      assert.ok(aura.instanceMatrix.version>version,id)
+      vm.update(.4,{aim:1})
+      assert.ok(!aura.visible,id)
+      scene.updateMatrixWorld()
+      const visible=scene.children[0].children.filter(m=>m.visible)
+      assert.equal(ray.intersectObjects(visible).length,0,id+' ADS')
+      vm.fire()
+      vm.update(.03)
+      scene.updateMatrixWorld()
+      assert.ok(scene.children[0].matrixWorld.elements.every(Number.isFinite),id)
+    }
+  }
+  vm.dispose()
+  assert.equal(scene.children.length,0)
+})
+
+test('reduced motion retains the glow and a gentler evolution effect',t=>{
+  const original=globalThis.matchMedia
+  t.after(()=>{
+    if(original)globalThis.matchMedia=original
+    else delete globalThis.matchMedia
+  })
+  const scene=new T.Scene(),vm=createViewmodel(scene)
+  globalThis.matchMedia=()=>({matches:true})
+  for(const id of ['pistol','tesla','abyss','frost']){
+    vm.equip(id,0,{evolved:true})
+    vm.update(.48)
+    const aura=scene.getObjectByName('Aura')
+    assert.ok(aura?.visible,id)
+    vm.update(.03,{aim:.5})
+    assert.ok(aura.material.uniforms.opacity.value<1)
+    vm.equip(id)
+    assert.equal(scene.getObjectByName('Aura'),undefined)
+  }
+  vm.dispose()
+})
+
+test('the compass cross rotates one step per shot, independently of frame rate',()=>{
+  const scene=new T.Scene(),vm=createViewmodel(scene)
+  for(const dt of [.01,.03,.18]){
+    vm.equip('compass')
+    vm.update(.48)
+    vm.fire()
+    for(let i=0;i<.21;i+=dt)vm.update(dt)
+    assert.ok(Math.abs(scene.getObjectByName('Bęben').rotation.z-Math.PI/4)<1e-6)
+  }
+  vm.dispose()
 })
 
 test('upgraded parts seat on the receiver, then follow rotating or moving barrels',()=>{

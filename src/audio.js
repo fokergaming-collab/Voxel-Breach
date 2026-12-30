@@ -1,7 +1,9 @@
+import {attackSounds} from './vanguards.js'
 import {arsenalById} from './arsenal.js'
 import {scorePlan} from './score.js'
 import {forgeSounds} from './forgeSounds.js'
 import {vaultSounds} from './vaultSounds.js'
+import {combatSounds,evolutionSounds} from './combatSounds.js'
 
 /* Each cue is a single mono buffer, even for rapid fire. */
 let ctx, main, bus, scoreGain, volume=.6, muted=false, scoreVolume=1
@@ -157,6 +159,7 @@ export function unlockSound(){
     // Keep prize keys separate so a late forge download can't replace them.
     loadSprite('vault',vaultSounds)
     loadSprite('forge',forgeSounds)
+    loadSprite('combat',combatSounds)
     loadChest()
     scoreBuffer(0)
   }
@@ -230,6 +233,20 @@ const weapons={
   quasar:   [.61, 1.42, .69, 1],
   seraph:   [1.11, 1.15, .65, 1],
   judgement:[.52, 2.45, .78, 1],
+  rivet:    [1.32, .77, .57, 0],
+  coach:    [.71, 1.53, .74, 0],
+  compass:  [1.08, .93, .61, 0],
+  spear:    [.85, 1.38, .68, 0],
+  scorpion: [1.44, .54, .48, 1],
+  bell:     [.83, 1.57, .68, 1],
+  lotus:    [1.27, .99, .56, 1],
+  icicle:   [.94, 1.83, .72, 1],
+  kraken:   [.8, .59, .47, 1],
+  phoenix:  [.74, 1.8, .75, 0],
+  nebula:   [.69, 1.96, .72, 1],
+  tempest:  [1.14, 1.09, .6, 1],
+  chronos:  [.87, 1.42, .69, 0],
+  abyss:    [.53, 2.5, .76, 1],
 }
 const levels={
   hover:.09, click:.26, reload:.3, ready:.34, hit:.49, crit:.55,
@@ -478,6 +495,24 @@ function bake(name,gun){
         latch(53,1.52)
       }
       break
+    case 'enemyChime':
+      level=.29
+      glint(0,.69)
+      glint(64,.95)
+      tone(0,320,.29,820,249)
+      noise(0,170,.62,810,4600)
+      break
+    case 'enemySurge':
+      level=.27
+      tone(0,253,.41,1260,99)
+      for(let i=0;i<6;i++)noise(14*i,65,.93-i*.09,550,5500)
+      break
+    case 'enemyRumble':
+      level=.35
+      tone(0,413,.48,169,42)
+      noise(0,390,1.3,64,1300)
+      noise(83,436,.98,109,900)
+      break
     case 'enemyShot':
       noise(14,266,.74,90,900,8)
       tone(25,221,.19,220,53,6)
@@ -604,6 +639,20 @@ function bake(name,gun){
       glint(74,1.15)
       tone(78,203,.22,1670,1430)
       break
+    case 'arsenalReveal':{
+      // Short and front-loaded so a whole row can unlock in sequence.
+      level=.42+.025*gun
+      tone(0,218+gun*24,.69,213,50)
+      noise(0,190,1.22,170,3800)
+      for(let i=0;i<5+gun;i++){
+        const at=17+i*17
+        noise(at,44,.48-i*.028,1270,6720)
+        tone(at,76,.18-i*.011,720+i*121,308+i*73)
+      }
+      glint(39,.8+gun*.09)
+      if(gun>=3)tone(57,420,.17,1397,1440,9)
+      break
+    }
     case 'reward':{
       const rarity=Math.max(0,Math.min(6,gun||0))
       const p=.79+rarity*.076
@@ -779,7 +828,7 @@ function bake(name,gun){
   return buffer
 }
 
-const cooldown={tick:.035,bossImpact:.09,hover:.055,enemyShot:.048,melee:.045,kill:.038,step:.12,masonry:.085,ricochet:.15}
+const cooldown={tick:.035,bossImpact:.09,hover:.055,enemyShot:.048,enemyChime:.09,enemySurge:.075,enemyRumble:.13,melee:.045,kill:.038,step:.12,masonry:.085,ricochet:.15}
 // Anchor the suction peak to the stop, independent of where the pointer
 // crosses the final card. Reconstruct the same transients after a tab switch.
 export function reelAudio(duration,ticks,elapsed=0){
@@ -828,9 +877,49 @@ export function reelAudio(duration,ticks,elapsed=0){
     for(const source of sources)source.stop(t+.04)
   }
 }
+// Bake once per form, never per round. A late sprite load invalidates just
+// the mixes using that recording. Each cue still plays on a single voice.
+const mixes=new Map()
+function blend(key,base,accent,rate,delay,level,maxSeconds=Infinity){
+  const cached=mixes.get(key)
+  if(cached?.base===base&&cached.accent===accent)return cached.buffer
+  const offset=Math.round(delay*ctx.sampleRate/1000)
+  const len=Math.min(Math.floor((accent.length-1)/rate),Math.round(maxSeconds*ctx.sampleRate))
+  const buffer=ctx.createBuffer(1,Math.max(base.length,len+offset),ctx.sampleRate)
+  const out=buffer.getChannelData(0),src=accent.getChannelData(0)
+  out.set(base.getChannelData(0))
+  const release=Math.min(len*.35,ctx.sampleRate*.065)
+  for(let i=0;i<len;i++){
+    const x=i*rate,j=Math.floor(x)
+    out[offset+i]+=level*(src[j]+(x-j)*(src[j+1]-src[j]))*Math.min(1,(len-i-1)/release)
+  }
+  for(let i=0;i<out.length;i++)out[i]=.87*Math.tanh(out[i]*1.18)
+  mixes.set(key,{base,accent,buffer})
+  return buffer
+}
+function evolvedShot(model,base){
+  const [texture,rate,delay]=evolutionSounds[model.id]
+  const key='fire:'+texture
+  if(!bank.has(key))bank.set(key,bake('fire',texture))
+  // Keep the receiver's tail. Limit the second layer on automatic weapons.
+  return blend('fire:'+model.id,base,bank.get(key),rate,delay,.68,model.interval*1.6)
+}
+function mechanism(name,model,base){
+  const [pitch,,,energy]=weapons[model.id]
+  const shells=model.frame==='shotgun'||model.frame==='revolver'
+  const key=name==='aim'?'aim:'+model.frame:
+    name==='reload'?(energy?'cell':shells?'shells':'reload'):
+    name==='insert'&&energy?'charge':name
+  const recording=bank.get(key)
+  if(!recording)return base
+  return blend(name+':'+model.id,base,recording,.57+.43*pitch,name==='ready'?8:0,name==='aim'?.62:.77)
+}
 const delay={hit:.026,crit:.026,kill:.079,bossKill:.083}
-export function sfx(name,gun,distance=0){
+export function sfx(name,gun,distance=0,evolved=false){
   if(!ctx||muted||!volume)return
+  const attack=attackSounds.get(name)
+  const variant=name
+  if(attack)name=attack[0]
   const now=ctx.currentTime
   if(now-(last.get(name)??-1)<(cooldown[name]||0))return
   if(name==='step'&&now-(last.get('land')??-1)<.1)return
@@ -841,7 +930,7 @@ export function sfx(name,gun,distance=0){
   const specific=name+':'+gun
   const custom=procedural||specific in mechanics&&bank.has(specific)
   let key=custom?specific:name==='fire'?'fire:'+sample:
-    ['reward','summon','reveal','aim'].includes(name)?specific:name
+    ['reward','summon','reveal','arsenalReveal','aim'].includes(name)?specific:name
   if(name==='reward'&&bank.has('prize:'+gun))key='prize:'+gun
   const handling=name==='reload'||name==='insert'||name==='ready'
   if(handling&&gun&&!custom){
@@ -861,7 +950,13 @@ export function sfx(name,gun,distance=0){
   if(!buffer)return
   last.set(name,now)
   const source=ctx.createBufferSource()
-  source.buffer=buffer
+  if(attack){
+    const [,accent,rate,offset]=attack
+    if(!bank.has(accent))bank.set(accent,bake(accent))
+    source.buffer=blend(variant,buffer,bank.get(accent),rate,offset,.58,.35)
+  }else if(name==='fire'&&evolved&&model&&evolutionSounds[gun])source.buffer=evolvedShot(model,buffer)
+  else if(procedural&&(handling||name==='aim'))source.buffer=mechanism(name,model,buffer)
+  else source.buffer=buffer
   const variance=['open','stage','flyby','lockIn','reward'].includes(name)?0:name==='tick'?.08:name==='step'?.045:name==='fire'?.055:.027
   const pitch=name==='skill'?.92+.045*Math.min(10,Math.max(1,Number(gun)||1)):
     custom?1:handling||name==='aim'?(weapons[sample]?.[0]??1)*(model?.pitch??1):name==='fire'?(model?.pitch??1):1
@@ -888,3 +983,6 @@ export function sfx(name,gun,distance=0){
 // Keep the incoming melee warning distinct from the player's blade.
 export function melee(hit){sfx(hit?'knifeHit':'knife')}
 export function stage(){sfx('stage')}
+export function arsenalReveal(tier){
+  return sfx('arsenalReveal',Math.min(6,Math.max(0,Math.trunc(tier)||0)))
+}

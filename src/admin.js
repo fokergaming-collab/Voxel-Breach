@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {WEAPONS,createViewmodel,SLASH_DURATION} from './weapons.js'
+import {isEvolved} from './evolutions.js'
 import {equipDrop,weaponStats,rarities,colors,loot,weaponRarity} from './progression.js'
 import {CHAPTER_SIZE,chapterIndex,isEliteLevel,isBossLevel,startsChapter} from './campaign.js'
 import {palettes} from './arena.js'
@@ -20,10 +21,12 @@ const {smoothstep}=T.MathUtils
 const two=n=>String(n).padStart(2,'0')
 const control=(key,label,image,cl='')=>`<button data-admin="${key}" class="${cl}">${icon(image)}${label}</button>`
 
-function grant(game,w,rarity,all){
+function grant(game,w,rarity,all,evolved){
   const run=game.run
   run.sandbox=true
   function give(g){
+    if(evolved)(run.trainingForms??={})[g.id]=true
+    else if(run.trainingForms)delete run.trainingForms[g.id]
     const current=run.inventory.find(item=>item.id===g.id)
     equipDrop(run,{...current,id:g.id,rarity:Math.max(current?.rarity??0,rarity)})
   }
@@ -82,13 +85,15 @@ function studio(mods,classId){
     yaw+=(e.clientX-lastX)*.013
     lastX=e.clientX
   }
-  function select(g,rank,animation,pov,color){
+  function select(g,rank,animation,pov,color,evolved){
     if(first!==pov||slot!==color){
       mate?.dispose()
       vm.dispose()
       mate=pov?null:createTeammate(scene,color,{marker:false,classId})
     }
-    if(pov&&(!first||g!==weapon||rank!==rarity)){
+    const changed=mods.evolved!==evolved
+    mods={...mods,evolved}
+    if(pov&&(!first||g!==weapon||rank!==rarity||changed)){
       vm.equip(g.id,rank,mods,classId)
       vm.update(.48)
     }
@@ -164,6 +169,7 @@ export function openAdmin(game,{back,resume,teleport,showcase,selected:previous}
   const root=document.getElementById('admin')
   const preview=studio(run.mods,run.classId)
   let tab=previous?'preview':'guns',weapon=previous??WEAPONS.find(g=>g.id===game.item.id)
+  let simulate=!!run.trainingForms?.[weapon.id]
   let rank=previous?weaponRarity(weapon.id):game.item.rarity,stage=run.stage
   let clip='fire',pov=false,color=0,paused=false,speed=1,pending
   const timers=[]
@@ -173,7 +179,7 @@ export function openAdmin(game,{back,resume,teleport,showcase,selected:previous}
   }
   function audition(sound){
     const {id,reload}=weapon
-    sfx(sound,id)
+    sfx(sound,id,0,simulate||isEvolved(run,id))
     if(sound==='reload'){
       timers.push(setTimeout(()=>sfx('insert',id),reload*720),
         setTimeout(()=>sfx('ready',id),reload*1000))
@@ -231,12 +237,16 @@ export function openAdmin(game,{back,resume,teleport,showcase,selected:previous}
     }
     const owned=run.inventory.find(item=>item.id===weapon.id)
     const selected=tab==='preview'?weaponRarity(weapon.id):Math.max(rank,owned?.rarity??0)
-    const stats=weaponStats(run,{...owned,id:weapon.id,rarity:selected})
+    const earned=isEvolved({...run,sandbox:false},weapon.id)
+    const evolved=simulate||earned
+    const sample={...run,sandbox:true,trainingForms:{[weapon.id]:evolved}}
+    const stats=weaponStats(sample,{...owned,id:weapon.id,rarity:selected})
     const first=tab==='clips'&&pov
     detail.innerHTML=`<div class="admin-scene ${first?'first':''}">
       ${first?'':`<div class="uniform">${TEAM_COLORS.map((c,i)=>`<button aria-label="Gracz ${i+1}" data-color="${i}" aria-pressed="${i===color}" style="--accent:${c}"></button>`).join('')}</div>`}
       ${first?'':`<span>${icon('RotateCw')} Przeciągnij</span>`}</div>
-      <div class="admin-name"><h3>${weapon.name}</h3><span>${weapon.type}</span></div>`
+      <div class="admin-name"><h3>${evolved?stats.name:weapon.name}</h3>
+        ${tab!=='clips'?`<label class="admin-evo"><input type="checkbox" ${evolved?'checked':''} ${earned?'disabled':''}> Ewolucja</label>`:`<span>${weapon.type}</span>`}</div>`
     if(tab==='guns')detail.insertAdjacentHTML('beforeend',`
       <label class="admin-rarity">Rzadkość<select style="color:${colors[selected]}">
         ${rarities.map((title,i)=>`<option value="${i}" ${i===selected?'selected':''} ${i<owned?.rarity?'disabled':''}>${i+1} ★ · ${title}</option>`).join('')}</select>
@@ -254,7 +264,7 @@ export function openAdmin(game,{back,resume,teleport,showcase,selected:previous}
       <div class="admin-rate">${control('pause',paused?'Odtwórz':'Pauza',paused?'Play':'Pause')}
         ${[.25,.5,1].map(value=>`<button data-speed="${value}" aria-pressed="${value===speed}">${String(value).replace('.',',')}×</button>`).join('')}</div>`)
     find('.admin-scene').prepend(preview.canvas)
-    preview.select(weapon,selected,tab==='clips'?clip:'idle',first,color)
+    preview.select(weapon,selected,tab==='clips'?clip:'idle',first,color,evolved)
     if(tab==='clips')for(const button of root.querySelectorAll('.admin-views button'))
       button.setAttribute('aria-pressed',String((button.dataset.admin==='hands')===pov))
   }
@@ -265,11 +275,15 @@ export function openAdmin(game,{back,resume,teleport,showcase,selected:previous}
       resume()
     }
     else{
-      grant(game,weapon,Number(find('.admin-rarity select').value),action==='all')
+      grant(game,weapon,Number(find('.admin-rarity select').value),action==='all',simulate)
       resume()
     }
   }
   root.onchange=e=>{
+    if(e.target.matches('.admin-evo input')){
+      simulate=e.target.checked
+      renderDetail()
+    }
     if(e.target.matches('.admin-rarity select')){
       rank=Number(e.target.value)
       renderDetail()

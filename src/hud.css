@@ -50,6 +50,9 @@
   background:#fff;clip-path:polygon(50% 0,100% 100%,0 100%);translate:-50% 0
 }
 #gun .gun-tier{position:absolute;font:700 .205em/1 Arial,sans-serif;bottom:100%;left:50%;translate:-50% 0;white-space:nowrap;color:var(--paint);-webkit-text-stroke:0;text-shadow:0 1px 3px #000}
+#gun.evolved{display:grid;justify-items:center;gap:.03em}
+#gun.evolved svg{height:.68em;width:.68em;filter:drop-shadow(0 .035em 0 #111325) drop-shadow(0 0 .11em color-mix(in srgb,var(--paint) 60%,transparent))}
+#gun.evolved span{font-size:.265em;line-height:.9;white-space:nowrap;color:color-mix(in srgb,var(--paint) 46%,white)}
 #gun.multiple::before{bottom:130%}
 #gun.multiple::after{top:105%;rotate:180deg}
 #weapon.low>svg{filter:hue-rotate(-35deg)}
@@ -125,6 +128,60 @@
 #messages{top:calc(var(--gap) + var(--map-height) + .4em);right:var(--gap);display:grid;justify-items:end;gap:7px;font-size:1.18em}
 #messages div{color:#ffda74;animation:notify 1.8s both}
 @keyframes notify{0%{opacity:0;transform:translateX(12px)}10%,85%{opacity:1}100%{opacity:0}}
+#sideFeed{top:calc(var(--gap) + 5.2em);left:var(--gap);display:grid;justify-items:start}
+#sideFeed #team:not(:empty){margin-bottom:.55em}
+#rewards{filter:drop-shadow(0 .14em .14em #090b1e54)}
+.reward-toast{
+  --light:color-mix(in srgb,var(--accent) 72%,white);
+  display:none;position:relative;align-items:center;gap:.48em;padding:.35em .9em .4em .45em;
+  white-space:nowrap;width:max-content;text-shadow:0 .09em #060e20;
+  background:linear-gradient(108deg,color-mix(in srgb,var(--accent) 34%,#13182c),#161e32 48%,#0d1629f2);
+  border:.12em solid #0b1120;border-radius:.72em;
+  box-shadow:inset 0 .1em #ffffff2e,inset 0 -.16em #03091982,0 .11em #0b1120;
+  overflow:hidden
+}
+.reward-toast:first-child{display:flex;animation:reward-in 3s both}
+.reward-toast.evolution-toast{animation-duration:3.5s}
+.reward-toast:before{
+  content:'';position:absolute;inset:auto 0 0;height:.14em;
+  background:linear-gradient(90deg,var(--accent),var(--light));transform-origin:left;
+  animation:reward-clock linear both;animation-duration:inherit
+}
+.reward-toast:after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(110deg,transparent 35%,#fff3 49%,#fff1 54%,transparent 55%);
+  animation:reward-glint .56s .18s ease-out both
+}
+.reward-medal{position:relative;width:2.22em;flex:none;animation:reward-pop .52s both}
+.reward-medal svg{display:block;width:100%;height:auto;filter:drop-shadow(0 .1em #251430) drop-shadow(0 0 .38em color-mix(in srgb,var(--accent) 50%,transparent))}
+.reward-medal:before,.reward-medal:after{
+  content:'';position:absolute;z-index:1;right:2%;top:0;width:.63em;height:.63em;background:#fff;
+  clip-path:polygon(35% 0,65% 0,65% 35%,100% 35%,100% 65%,65% 65%,65% 100%,35% 100%,35% 65%,0 65%,0 35%,35% 35%);
+  animation:reward-flare .74s .28s both
+}
+.reward-medal:after{top:70%;left:0;scale:.7;background:var(--light);animation-delay:.47s}
+.reward-toast strong{font:400 2.12em/.95 var(--face);color:var(--light);letter-spacing:-.03em}
+.reward-toast div:last-child{font-size:1.12em;line-height:.98;letter-spacing:.025em}
+.reward-toast span{display:block;font:600 .61em/1.26 Barlow,sans-serif;letter-spacing:0;text-transform:none;color:#c3d4ed}
+.evolution-toast div:last-child{font-size:1.36em}
+.evolution-toast span{color:var(--light);text-transform:uppercase;letter-spacing:.12em;font-size:.48em}
+@keyframes reward-in{
+  0%{opacity:0;transform:translateX(-65%)}
+  6%{opacity:1;transform:translateX(.32em)}
+  10%,87%{opacity:1;transform:none}
+  100%{opacity:0;transform:translateX(-1em)}
+}
+@keyframes reward-pop{0%,12%{transform:scale(.3) rotate(-24deg)}55%{transform:scale(1.16) rotate(9deg)}100%{transform:none}}
+@keyframes reward-glint{from{transform:translateX(-90%)}to{transform:translateX(80%)}}
+@keyframes reward-clock{0%,8%{transform:scaleX(1)}100%{transform:scaleX(0)}}
+@keyframes reward-flare{0%{transform:scale(0)}35%{transform:scale(1.2)}100%{transform:translateY(-.55em) scale(0)}}
+@keyframes reward-fade{0%,100%{opacity:0}5%,90%{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  /* The end event advances the queue even when global motion is off. */
+  .reward-toast:first-child{animation:reward-fade 3s both!important}
+  .reward-toast:before,.reward-medal{animation:none}
+  .reward-toast:after,.reward-medal:before,.reward-medal:after{display:none}
+}
 .number{pointer-events:none;translate:-50% -100%;z-index:1}
 .number span{display:block;font:400 clamp(38px,5.4vh,68px)/.8 var(--face);color:white;-webkit-text-stroke:.13em #160f22;paint-order:stroke fill;text-shadow:0 .09em #333448,0 .14em #160f22;position:relative;text-align:center}
 .critical span{font-size:clamp(54px,7.8vh,92px);color:#ffeb48;text-shadow:0 .075em #ed5116,0 .14em #29130e;rotate:-6deg}
@@ -172,6 +229,20 @@
   #touch #jump{bottom:51%;width:clamp(39px,min(6.6vw,12.5vh),68px)}
   .touch-top{left:auto;right:calc(var(--small-radar) + 22px);gap:4px}
   #gain{right:calc(100% + .23em)}
+  .reward-toast span{font-size:max(10px,.65em)}
+  .evolution-toast span{font-size:max(10px,.5em)}
+}
+@media(orientation:landscape) and (max-height:470px){
+  #sideFeed{top:calc(var(--gap) + 4.8em)}
+  #sideFeed #team:not(:empty){font-size:.92em;gap:.08em;margin-bottom:.3em}
+  #sideFeed:has(#rewards:not(:empty)) #team b{display:none}
+  #team:not(:empty)+#rewards .reward-toast{padding:.15em .6em .2em .3em;gap:.32em}
+  #team:not(:empty)+#rewards .reward-medal{width:1.55em}
+  #team:not(:empty)+#rewards .skill-toast span{display:none}
+}
+@media(orientation:landscape) and (max-height:345px){
+  #team:not(:empty)+#rewards{font-size:.87em}
+  #team:not(:empty)+#rewards .evolution-toast span{display:none}
 }
 @media(orientation:portrait){
   #hud{--gap:3vw;--track:48vw;--radar:23vw;font-size:clamp(11px,3.35vw,22px)}
@@ -183,7 +254,12 @@
   #threats{font-size:1.62em}
   #status,#weapon{font-size:3.55em;bottom:max(var(--gap),env(safe-area-inset-bottom))}
   #boss{width:76%;top:calc(var(--gap) + var(--map-height) + .88em)}
+  #sideFeed{top:calc(var(--gap) + var(--map-height) + 4em);right:var(--gap);grid-auto-flow:column;justify-content:space-between}
+  #sideFeed #team:empty{display:none}
+  #sideFeed #team:not(:empty){font-size:.95em}
+  #rewards{font-size:1.08em}
   #intro{top:max(26%,calc(30vw + 4em));font-size:1.25em}
+  #hud:has(#rewards:not(:empty)) #intro{top:max(26%,calc(var(--gap) + var(--map-height) + 6.6em))}
   #intro b{font-size:1.8em}
   #prompt{bottom:14%;font-size:1.08em}
   .touch-top{left:48%;right:auto;top:14vw;transform:translateX(-50%);gap:.58em}

@@ -4,6 +4,8 @@
 }
 #admin header,#admin .configTabs button,#admin .btn,
 .admin-name,.admin-rarity,.admin-notice{display:flex;align-items:center;gap:10px}
+.admin-evo{display:flex;align-items:center;gap:4px;color:#87fbe6;font:20px/1 var(--face);cursor:pointer}
+.admin-evo input{width:17px;height:17px;accent-color:#87fbe6;cursor:pointer}
 #admin header,.admin-name{justify-content:space-between}
 #admin header{margin-bottom:var(--gap)}
 #admin header h2{margin-bottom:0;font:400 clamp(29px,5vh,42px)/1 var(--face)}

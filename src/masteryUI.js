@@ -19,8 +19,11 @@ onMastery(({weapon,level,unlock,won,gain})=>{
   setTimeout(()=>toast.remove(),3100)
 })
 
-function challengeList(id){
-  const ordered=[...challenges].sort((a,b)=>Number(b.id===id)-Number(a.id===id))
+function challengeList(id,{unlocked,pending}){
+  const ordered=challenges.filter(c=>!c.id||(unlocked.includes(c.id)&&!pending.includes(c.id)))
+    .sort((a,b)=>Number(b.id===id)-Number(a.id===id))
+  const hint=ordered.length<challenges.length?
+    '<li class="more-tasks">'+lock+'Odkrywaj broń w skrzyniach, aby odsłonić kolejne wyzwania.</li>':''
   return ordered.map(c=>{
     const value=challengeProgress(c)
     const done=value===c.target
@@ -28,14 +31,14 @@ function challengeList(id){
       <div><b>${c.name}</b> <span>${done?'✓ ':''}${value}/${c.target}</span></div>
       ${c.text}
     </li>`
-  }).join('')
+  }).join('')+hint
 }
 
-export function mountMastery(id,preview){
+export function mountMastery(id,preview,collection){
   const panel=document.querySelector('.armory')
   const bench=document.createElement('article')
   bench.className='gun-bench'
-  bench.append(...panel.querySelectorAll('.spin,small,h3,.weapon-note,.fittings,.numbers'))
+  bench.append(...panel.querySelectorAll('.spin,small,h3,.weapon-note,.fittings,.numbers,#evolutionPreview'))
   const area=document.createElement('aside')
   area.className='mastery'
   panel.querySelector('.catalog-tools').before(bench,area)
@@ -55,7 +58,7 @@ export function mountMastery(id,preview){
     }).join('')}</div>
     <div class="finish-select" aria-live="polite"><b></b><button></button></div>
     <div class="mastery-heading">Wyzwania <span>+ ${challengeXP} XP za każde</span></div>
-    <ul>${challengeList(id)}</ul>
+    <ul>${challengeList(id,collection)}</ul>
   `
   const use=area.querySelector('.finish-select button')
   const title=area.querySelector('.finish-select b')
@@ -82,5 +85,10 @@ export function mountMastery(id,preview){
     if(!equipSkin(id,selected))return
     equipped=selected
     select(selected)
+  }
+  const tasks=area.querySelector('ul')
+  return ()=>{
+    const updated=challengeList(id,collection)
+    if(tasks.innerHTML!==updated)tasks.innerHTML=updated
   }
 }

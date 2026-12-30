@@ -23,7 +23,7 @@ try{
         async decodeAudioData(bytes){
           const sprite=new DataView(bytes).getUint32(0)===0x52494646 // RIFF
           const buffer=await super.decodeAudioData(bytes)
-          if(sprite&&++sprites===6)setTimeout(loaded,0)
+          if(sprite&&++sprites===7)setTimeout(loaded,0)
           return buffer
         }
         createBufferSource(){
@@ -52,6 +52,7 @@ try{
       audio.sfx('flyby')
       audio.mix(.8,true)
       audio.sfx('fire','pistol')
+      audio.arsenalReveal(4)
       audio.sfx('flyby')
       audio.mix(0,false)
       audio.melee(false)
@@ -88,6 +89,25 @@ try{
       for(let i=0;i<7;i++)audio.sfx('reward',i)
       const buffers=sources.map(s=>s.buffer)
       const reel=buffers.slice(-11).map(b=>Math.round(b.duration*1000))
+      const {combatSounds,evolutionSounds}=await import('/src/combatSounds.js')
+      const combat=Object.entries(combatSounds).map(([key,duration])=>{
+        const [name,id]=key.split(':')
+        // kill and bossKill have already played at this timestamp.
+        if(name==='kill'||name==='bossKill')return true
+        const source=name==='arsenalReveal'?audio.arsenalReveal(+id):audio.sfx(name,id)
+        const {buffer}=source
+        const data=buffer.getChannelData(0)
+        return (offline||Math.round(buffer.duration*1000)===duration)&&
+          data.every(v=>Number.isFinite(v)&&Math.abs(v)<1)&&data.some(v=>Math.abs(v)>.12)
+      })
+      const forms=WEAPONS.map(({id})=>{
+        const base=audio.sfx('fire',id).buffer
+        const evolved=audio.sfx('fire',id,0,true).buffer
+        const repeat=audio.sfx('fire',id,8,true).buffer
+        const data=evolved.getChannelData(0)
+        return evolutionSounds[id]&&base!==evolved&&evolved===repeat&&
+          data.every(v=>Number.isFinite(v)&&Math.abs(v)<.9)&&data.some(v=>Math.abs(v)>.15)
+      })
       const tickTimes=[10,28,47,63,90,1821,4261,5531]
       const spin=(duration,elapsed)=>{
         const idx=sources.length
@@ -101,9 +121,14 @@ try{
         Object.defineProperty(context,'currentTime',{configurable:true,value:.34*(i+1)})
         return audio.sfx('step',gait).buffer
       })
+      const {attackSounds}=await import('/src/vanguards.js')
+      const attacks=[...attackSounds.keys()].map((key,i)=>{
+        Object.defineProperty(context,'currentTime',{configurable:true,value:2+i*.2})
+        return audio.sfx(key).buffer
+      })
       const output=await context.startRendering()
       return {
-        reel,full,resume,calm,killPeaks,
+        reel,full,resume,calm,killPeaks,combat,forms,attacks:new Set(attacks).size,
         measured:['reel','tick','reelCharge','lockIn',...Array.from({length:7},(_,i)=>'prize:'+i)].map(key=>vaultSounds[key]),
         forge:Object.entries(forge).every(([key,buffer])=>offline||Math.round(buffer.duration*1000)===forgeSounds[key]),
         forgeCount:new Set(Object.values(forge)).size,
@@ -117,17 +142,21 @@ try{
         samples:custom.slice(0,84).reduce((sum,s)=>sum+Math.round(s.buffer.duration*1000),0),
         mechanisms:new Set(custom.slice(84).map(s=>s.buffer)).size,
         mortar:[launch,impact].map(s=>Math.round(s.buffer.duration*1000)),
-        valid:[...buffers,...boots,output].every(b=>{
+        valid:[...buffers,...boots,...attacks,output].every(b=>{
           const data=b.getChannelData(0)
           return data.every(v=>Number.isFinite(v)&&Math.abs(v)<1)&&data.some(v=>Math.abs(v)>.1)
         })
       }
     },{sampleRate,offline})
     assert.ok(result.valid)
+    assert.ok(result.combat.every(Boolean))
+    assert.equal(result.attacks,20)
+    assert.equal(result.forms.length,60)
+    assert.ok(result.forms.every(Boolean))
     assert.deepEqual(result.boots,Array(4).fill(offline?174:240))
     assert.equal(result.feet,offline?1:4)
     assert.deepEqual(result.killPeaks,[25,46])
-    assert.equal(result.total,258)
+    assert.equal(result.total,328)
     assert.equal(result.forgeCount,14)
     assert.ok(result.forge)
     assert.ok(result.upgrade)
@@ -139,11 +168,11 @@ try{
       assert.deepEqual(result.resume.ends.slice(0,2),[2400,2400])
       assert.deepEqual(result.calm.ends.slice(1,3),[3375,3375])
     }
-    assert.equal(result.count,194)
-    assert.equal(result.mechanisms,110)
+    assert.equal(result.count,264)
+    assert.equal(result.mechanisms,180)
     assert.deepEqual(result.mortar,offline?[352,683]:[500,1400])
     if(!offline){
-      assert.equal(result.unique,194)
+      assert.equal(result.unique,264)
       assert.equal(result.samples,27368)
     }
     assert.equal(result.sizes.length,23)

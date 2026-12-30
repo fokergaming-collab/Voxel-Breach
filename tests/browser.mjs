@@ -1,6 +1,7 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
+import {WEAPONS} from '../src/arsenal.js'
 const url=process.argv[2]||'http://127.0.0.1:5187/'
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
 const page=await browser.newPage({viewport:{width:1366,height:768}})
@@ -11,6 +12,7 @@ const shot=async n=>{await page.screenshot({path:'test-results/'+n+'.jpg',qualit
 const click=action=>page.locator('[data-action="'+action+'"]').first().click({timeout:8000})
 try{
   await mkdir('test-results',{recursive:true})
+  await page.addInitScript(unlocked=>localStorage.setItem('vb1.stats',JSON.stringify({collections:{1:{unlocked}}})),WEAPONS.map(w=>w.id))
   await page.addInitScript(()=>localStorage.setItem('vb1.mastery',JSON.stringify({aurora:{xp:20},quasar:{xp:10}})))
   await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   const response=await page.goto(url,{waitUntil:'networkidle',timeout:45000})
@@ -21,7 +23,7 @@ try{
   await click('slot1')
   await page.waitForSelector('#front',{timeout:14000})
   await page.evaluate(()=>document.fonts.ready)
-  assert.equal(await page.locator('footer small').textContent(),'V 3.0.2')
+  assert.equal(await page.locator('footer small').textContent(),'V 3.1.0')
   const sound=await page.request.get(new URL('/audio/chest.mp3',url).href)
   assert.equal(sound.ok(),true)
   assert.equal((await sound.body()).byteLength,57293)
@@ -37,14 +39,14 @@ try{
   await click('arsenal')
   await page.waitForTimeout(500)
   await shot('armory')
-  assert.equal(await page.locator('.catalog button').count(),46)
+  assert.equal(await page.locator('.catalog button').count(),60)
   assert.equal(await page.locator('.audition,[data-action=showcase],[data-action^="listen-"]').count(),0)
   const names=()=>page.locator('.catalog button').evaluateAll(all=>all.map(b=>b.ariaLabel))
   assert.deepEqual(await page.locator('#weaponSort option').allTextContents(),['Rzadkość','Nazwa','Mistrzostwo'])
   assert.equal(await page.locator('#weaponSort').inputValue(),'rarity')
   const byRarity=await names()
   assert.deepEqual(byRarity.slice(0,5),['Sęp-12','Gawron','Wektor','Młot','Bastion'])
-  assert.deepEqual(byRarity.slice(-4),['Żniwiarz','Kwazar','Serafin','Sąd Ostateczny'])
+  assert.deepEqual(byRarity.slice(-4),['Serafin','Sąd Ostateczny','Chronos','Otchłań'])
   await page.selectOption('#weaponSort','name')
   const byName=byRarity.slice().sort(new Intl.Collator('pl',{numeric:true}).compare)
   assert.deepEqual(await names(),byName)
@@ -53,7 +55,7 @@ try{
   await page.selectOption('#weaponSort','mastery')
   assert.deepEqual((await names()).slice(0,3),['Zorza','Kwazar','Sęp-12'])
   await page.selectOption('#weaponFilter','5')
-  assert.deepEqual(await names(),['Kwazar','Żniwiarz'])
+  assert.deepEqual(await names(),['Kwazar','Żniwiarz','Mgławica','Nawałnica'])
   await page.keyboard.press('Escape')
   await click('arsenal')
   assert.deepEqual(await names(),byRarity)
@@ -72,10 +74,10 @@ try{
     assert.ok(await page.locator('#screen').evaluate(s=>s.scrollWidth<=s.clientWidth))
   }
   await page.setViewportSize({width:1280,height:720})
-  await click('view45')
+  await click('view59')
   assert.match(await page.locator('.armory-grade').textContent(),/Divine/)
   await page.selectOption('#weaponFilter','6')
-  assert.equal(await page.locator('.catalog button').count(),2)
+  assert.equal(await page.locator('.catalog button').count(),4)
   await page.selectOption('#weaponFilter','')
   await click('next')
   assert.equal(await page.locator('.armory h3').textContent(),'Sęp-12')

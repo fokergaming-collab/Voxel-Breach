@@ -10,6 +10,9 @@ import {bonus} from './skills.js'
 import {colors,rarities,STREAK_WINDOW} from './progression.js'
 import {startsChapter,isBossLevel,LAST_LEVEL} from './campaign.js'
 import {weaponIcon} from './sprites.js'
+import {token} from './skillArt.js'
+import {EVOLUTIONS,evolutionColor} from './evolutions.js'
+import {evolutionArt} from './evolutionArt.js'
 const text=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v}
 const describe=(id,v)=>{
   const el=$(id)
@@ -69,6 +72,31 @@ export function message(s){
   feed.appendChild(node)
   setTimeout(()=>node.remove(),1800)
 }
+// Only the front item animates. A hidden HUD (e.g. picking several cards)
+// postpones the animation until gameplay resumes, without running a timer.
+function rewardToast(kind,color,art,body){
+  const toast=document.createElement('div')
+  toast.className='reward-toast '+kind
+  toast.style.setProperty('--accent',color)
+  toast.innerHTML=`<div class="reward-medal">${art}</div>${body}`
+  toast.onanimationend=e=>{
+    if(e.target===toast&&!e.pseudoElement)toast.remove()
+  }
+  return toast
+}
+export function skillToast(gain,balance){
+  const feed=$('rewards'),previous=feed.querySelector('.skill-toast')
+  const amount=gain+Number(previous?.dataset.amount||0)
+  const toast=rewardToast('skill-toast','#ffbd32',token,
+    `<strong>+${amount}</strong><div>Pkt umiejętności<span>Do wydania · ${balance} pkt</span></div>`)
+  toast.dataset.amount=amount
+  if(previous)previous.replaceWith(toast)
+  else feed.append(toast)
+}
+export function evolutionToast(id){
+  $('rewards').append(rewardToast('evolution-toast',evolutionColor(id),evolutionArt(id),
+    `<div><span>Ewolucja broni</span>${EVOLUTIONS[id].name}</div>`))
+}
 function pop(el,keyframes,ms){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
   for(const a of el.getAnimations())a.cancel()
@@ -101,6 +129,7 @@ export function pulse(kill,crit){
 export function prepareStage(g){
   for(const el of $('status').querySelectorAll('.healed'))el.remove()
   $('messages').replaceChildren()
+  $('rewards').replaceChildren()
   for(const {node} of floats)node.remove()
   floats.clear()
   const stage=g.run.stage
@@ -156,12 +185,15 @@ export function display(g,input){
   text('mag','/ '+w.mag)
   const gun=$('gun')
   gun.classList.toggle('multiple',r.inventory.length>1)
-  if(gun.dataset.id!==item.id||gun.dataset.rarity!==String(item.rarity)){
+  if(gun.dataset.id!==item.id||gun.dataset.rarity!==String(item.rarity)||gun.classList.contains('evolved')!==!!w.evolved){
     gun.dataset.id=item.id
     gun.dataset.rarity=item.rarity
+    gun.classList.toggle('evolved',!!w.evolved)
     gun.setAttribute('aria-label',w.name+' · '+rarities[item.rarity])
-    gun.style.setProperty('--paint',item.rarity?colors[item.rarity]:'#'+w.color.toString(16).padStart(6,'0'))
-    gun.innerHTML=weaponIcon(item.id)+'<b class="gun-tier">'+'★'.repeat(item.rarity+1)+'</b>'
+    const paint=item.rarity?colors[item.rarity]:'#'+w.color.toString(16).padStart(6,'0')
+    gun.style.setProperty('--paint',w.evolved?evolutionColor(item.id):paint)
+    const graphic=w.evolved?evolutionArt(item.id)+'<span>'+EVOLUTIONS[item.id].name+'</span>':weaponIcon(item.id)
+    gun.innerHTML=graphic+'<b class="gun-tier">'+'★'.repeat(item.rarity+1)+'</b>'
     pop(gun,[{transform:'translateX(.5em) rotate(-14deg)',opacity:0},{transform:'none',opacity:1}],220)
   }
   $('weapon').classList.toggle('low',item.ammo<=w.mag*.25)

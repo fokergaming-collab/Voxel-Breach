@@ -5,7 +5,7 @@ import {rankProgress,rankRecords,recordArena,recordKills,loadRecords} from '../s
 import {receiveMastery,equipSkin} from '../src/mastery.js'
 
 const zero={best:0,weapons:0,classes:0,skills:0,skins:0,kills:0,bosses:0}
-const max={best:100,weapons:45,classes:6,skills:60,skins:276,kills:2147483647,bosses:2147483647}
+const max={best:100,weapons:59,classes:6,skills:60,skins:360,kills:2147483647,bosses:2147483647}
 
 test('names preserve display case but compare without case or Unicode composition differences',()=>{
   assert.equal(normalizeName(' KamilKOX '),'KamilKOX')

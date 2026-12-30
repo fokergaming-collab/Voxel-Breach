@@ -1,7 +1,12 @@
 import * as THREE from 'three'
 import { WEAPONS, arsenalById } from './arsenal.js'
 import { specialFront, spinDisc } from './specialWeapons.js'
+import { EVOLUTIONS } from './evolutions.js'
+import { evolutionAura } from './evolutionAura.js'
+import { evolvedFront } from './evolvedWeapons.js'
+import { fitEvolutionKit } from './evolutionKits.js'
 import { fitBreachKit, divineFront } from './breachWeapons.js'
+import { fitRelicKit, turnRelic } from './relicModels.js'
 import { classArmor } from './classArmor.js'
 import { equippedSkin } from './mastery.js'
 import { applyFinish } from './weaponFinish.js'
@@ -356,7 +361,7 @@ function fitVariant(weapon, front, body, bolt, rotor, hot) {
       tube(DARK,0,0,-644,37,37,23,8)
       tube(BRASS,0,0,-662,38,13,24,8)
       return -688
-    default: return fitBreachKit(weapon,body,bolt,rotor,hot) ?? front
+    default: return fitBreachKit(weapon,body,bolt,rotor,hot) ?? fitRelicKit(weapon,body,bolt,rotor,hot) ?? front
   }
 }
 
@@ -393,7 +398,7 @@ function fitBarrel(part,weapon,front,rank) {
     case 'wasp': case 'orion': case 'jackal':
       for(const s of [-1,1])bore(s*25,1,22)
       break
-    case 'shotgun': case 'thunder': case 'dragon':
+    case 'shotgun': case 'thunder': case 'dragon': case 'coach': case 'phoenix':
       for(const s of [-1,1])bore(s*31,3,31)
       break
     case 'razor':
@@ -416,8 +421,8 @@ function fitBarrel(part,weapon,front,rank) {
       for(let i=-2;i<=2;i++)bore(33*i,0,15,front+19*Math.abs(i))
       for(const x of [-50,50])for(const y of [-29,29])bore(x,y,13,-655)
       break
-    case 'minigun': case 'cyclone': case 'reaper': {
-      const count=weapon.id==='minigun'?6:weapon.id==='reaper'?8:3, spread=count===6?51:64
+    case 'minigun': case 'kraken': case 'cyclone': case 'reaper': {
+      const count=weapon.id==='cyclone'?3:weapon.id==='reaper'?8:6, spread=count===6?51:64
       for(let i=0;i<count;i++){
         const a=i*2*Math.PI/count
         bore(Math.sin(a)*spread,Math.cos(a)*spread,count===6?24:count===8?21:35)
@@ -442,7 +447,9 @@ function fitBarrel(part,weapon,front,rank) {
 }
 
 function buildGun(id, rarity, mods = {}) {
-  const weapon = arsenalById.get(id) || WEAPONS[0]
+  const base = arsenalById.get(id) || WEAPONS[0]
+  const form = mods.evolved && EVOLUTIONS[base.id]
+  const weapon = form ? {...base,name:form.name,color:form.color,evolved:true} : base
   id = weapon.frame || weapon.id
   const group = new THREE.Group()
   group.name = weapon.name
@@ -486,11 +493,13 @@ function buildGun(id, rarity, mods = {}) {
     for (let n = 0; n < 6; n++) box(DARK, 0, 44, -30 - n*29, 47, 12, 18, 3)
   }
 
-  const special=specialFront(weapon,body,bolt,rotor,hot) ?? divineFront(weapon,body,bolt,rotor,hot)
+  const custom=form && evolvedFront(weapon,body,bolt,rotor,hot)
+  const special=custom || specialFront(weapon,body,bolt,rotor,hot) || divineFront(weapon,body,bolt,rotor,hot)
   if(special) {
     front=special.front
     hold=special.hold
     railHeight=special.railHeight
+    kick=special.kick
   } else switch (id) {
     case 'pistol':
       front = -266; hold = -141; kick = .175; railHeight = 48
@@ -533,17 +542,19 @@ function buildGun(id, rarity, mods = {}) {
         for (let i = 0; i < 3; i++) box(BLACK, sign*44, 13, -200-i*28, 7, 24, 15, 1, .23)
       }
       break
-    case 'shotgun':
-      front = -557; hold = -309; kick = .195
+    case 'shotgun': {
+      const cut=weapon.id==='coach'?117:0
+      front = -557+cut; hold = -309+cut*.4; kick = .195
       box(STEEL, 0, 0, -184, 116, 87, 148, 12)
       for (const sign of [-1, 1]) {
-        tube(DARK, sign*31, 3, -383, 32, 348, 23, 10)
-        tube(EDGE, sign*31, 3, -540, 34, 26, 24, 10)
+        tube(DARK, sign*31, 3, -383+cut/2, 32, 348-cut, 23, 10)
+        tube(EDGE, sign*31, 3, -540+cut, 34, 26, 24, 10)
       }
-      box(accent, 0, 0, -486, 133, 74, 20, 16)
+      box(accent, 0, 0, -486+cut, 133, 74, 20, 16)
       bolt.box(STEEL, 0, -43, -332, 109, 57, 173, 12)
       for (let i = 0; i < 5; i++) bolt.box(DARK, 0, -44, -270-i*30, 114, 62, 14, 10)
       break
+    }
     case 'marksman':
       front = -636; hold = -314; kick = .162
       box(STEEL, 0, -5, -286, 75, 80, 235, 8)
@@ -601,7 +612,10 @@ function buildGun(id, rarity, mods = {}) {
       tube(EDGE, 0, 0, -498, 29, 38, 14, 8)
   }
 
-  front = fitVariant(weapon, front, body, bolt, rotor, hot)
+  if(!custom){
+    front = fitVariant(weapon, front, body, bolt, rotor, hot)
+    if(form)fitEvolutionKit(weapon,front,body,bolt,rotor,hot)
+  }
   kick = weapon.kick || kick
   if(weapon.id==='cyclone')railHeight=92
   if(weapon.id==='nova')railHeight=88
@@ -612,6 +626,14 @@ function buildGun(id, rarity, mods = {}) {
   if(weapon.id==='aurora'||weapon.id==='dragon')railHeight=83
   if(weapon.id==='reaper')railHeight=103
   if(weapon.id==='quasar')railHeight=75
+  const raised={compass:form?157:111,lotus:form?147:105,tempest:form?145:107,
+    kraken:form?183:153,bell:99,chronos:88,abyss:form?155:118,coach:68,phoenix:76}
+  railHeight=raised[weapon.id]??railHeight
+  if(form){
+    const height={minigun:123,cyclone:133,marksman:83,spark:83,echo:64,samum:79,
+      orion:80,nova:124,shuriken:158,seraph:89,judgement:153,shotgun:69}
+    railHeight=height[weapon.id]??railHeight
+  }
 
   // Visible edges, recessed panels and hardware also read in first person.
   // Keep the slide's cuts, rear plate and extractor on the moving mesh.
@@ -722,7 +744,15 @@ function buildGun(id, rarity, mods = {}) {
   const builtIn = weapon.optic || id === 'marksman' || id === 'railgun'
   const optical = builtIn ? Math.min(3, scope+1) : scope
   const eye = railHeight + (optical ? 61 : 36)
-  const sightZ = special ? (weapon.id==='mortar'?-309:-266) : front + (small ? 68 : 127)
+  const sightZ = special?.sightZ ?? (special ? (weapon.id==='mortar'?-309:-266) : front + (small ? 68 : 127))
+  if(raised[weapon.id]>100){
+    const z=optical?-111:4
+    // Break up the long sight riser above a rotor with a stepped collar
+    // and a vertical row of luminous registration marks facing the player.
+    box(STEEL,0,63,z,74,31,optical?115:49,6)
+    for(let i=0;i<(railHeight>140?3:2);i++)
+      hot.box(accent,0,83+i*15,z+(optical?55:21),29,6,5,2)
+  }
   if(barrel)front=fitBarrel(barrelKit,weapon,front,barrel)
   if (optical) {
     const {box,tube}=optic
@@ -866,7 +896,7 @@ function addArms(rig) {
 }
 
 function addFlash(rig) {
-  const fx = batch(), tint = rig.energy ? rig.accent : 0xff9b35
+  const fx = batch(), tint = rig.energy || rig.weapon.evolved ? rig.accent : 0xff9b35
   const {id}=rig.weapon
   if(id==='seraph'||id==='judgement'||id==='quasar') {
     const gold=id==='quasar'?0xffcffd:0xffe289
@@ -1139,6 +1169,7 @@ export function createViewmodel(scene) {
     }
     addArms(rig)
     addFlash(rig)
+    if(rig.weapon.evolved)rig.aura=evolutionAura(rig,true)
     rig.ejector=makeEjector(rig)
     draw = 0
     shot = 1
@@ -1214,6 +1245,7 @@ export function createViewmodel(scene) {
     group.position.y-=tuck*.5
     group.rotation.x-=tuck*.7
     handleWeapon(rig,reload,shot,recoil)
+    rig.aura?.(time,aim,shot)
     // Seat all upgrades picked in this reward screen together. Aiming or
     // firing immediately finishes the cosmetic motion without blocking input.
     if(rig.install){
@@ -1231,6 +1263,8 @@ export function createViewmodel(scene) {
       spin = THREE.MathUtils.damp(spin, shot < .11 ? 27 : 0, 8, dt)
       cylinder.rotation.z += spin * dt
       if(rig.barrelKit)rig.barrelKit.rotation.z=cylinder.rotation.z
+    } else if (weapon.id === 'nova' && weapon.evolved) {
+      cylinder.rotation.z+=dt*(.85+8*(1-smooth(shot,0,.33)))
     } else if (weapon.id === 'shuriken') {
       cylinder.rotation.z = spin - (1 - smooth(shot,0,.13)) * Math.PI/8
     } else if (weapon.id === 'seraph'||weapon.id === 'judgement') {
@@ -1249,6 +1283,7 @@ export function createViewmodel(scene) {
       spinDisc(cylinder,spin,116*(1-feed))
       cylinder.visible=shot>.17
     }
+    turnRelic(weapon.id,cylinder,dt,shot)
     flash.visible = shot < (mortar?.092:.059)
     if (flash.visible) {
       if(mortar){

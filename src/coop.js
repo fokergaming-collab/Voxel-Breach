@@ -7,13 +7,15 @@ import {createTeammate,TEAM_COLORS} from './teammate.js'
 import {randomSource} from './random.js'
 import {weaponStats,freshRun,deal,loot,equipDrop,nextArena,stageHasChest} from './progression.js'
 import {arsenalById} from './arsenal.js'
+import {isEvolved} from './evolutions.js'
 import {SLASH_DURATION} from './weapons.js'
 import {message,pulse,gainHealth,gainXP,damageText} from './hud.js'
 import {sfx} from './audio.js'
+import {attackSounds} from './vanguards.js'
 import {$} from './ui.js'
 
 const {damp}=MathUtils
-const cues=['bossKill','kill','bossShot','enemyShot','melee','bossCharge','bossImpact']
+const cues=['bossKill','kill','bossShot','enemyShot',...attackSounds.keys(),'melee','bossCharge','bossImpact']
 function progress({level,kills,xp,goal,bosses,elapsed,streak=0,streakUntil=0}){
   return {level,kills,xp,goal,bosses,elapsed,streak,streakUntil}
 }
@@ -33,7 +35,7 @@ function pose(g){
   const m=g.motion
   const p=g.opening?g.startView:g.pos
   return {skin:equippedSkin(g.item.id),sliding:!!m.slide,x:round(p.x),y:round(p.y),z:round(p.z),yaw:round(g.opening?p.yaw:g.yaw),pitch:round(g.opening?p.pitch:g.pitch),
-    feet:round(m.feet),vy:round(m.vy),moving:!!g.moving,sprinting:!!g.sprinting,weapon:g.item.id,rarity:g.item.rarity,mods:{...g.run.mods},
+    feet:round(m.feet),vy:round(m.vy),moving:!!g.moving,sprinting:!!g.sprinting,weapon:g.item.id,rarity:g.item.rarity,mods:{...g.run.mods,evolved:isEvolved(g.run,g.item.id)},
     crouch:round(m.crouch),slide:round(m.tilt),aim:round(g.aim),reload:g.reloading?round(1-g.reloading/g.gun.reload):0,
     slash:round(g.slash/SLASH_DURATION),shot:g.coop.shot}
 }
@@ -59,11 +61,14 @@ function validRun(r){
 // All game-changing decisions (including ray hits and pickups) happen once,
 // on the host. Guests predict their own movement, tracers and gun animation.
 export class Coop {
-  constructor(game,room,classId){
+  constructor(game,room,classId,unlocked){
     this.classId=classFor(classId).id
     this.g=game
     this.room=room
     this.guest=!room.host
+    // Guests skip Game.start and restoreGame. Their own slot survives each
+    // arena's replacement of the run with the host's authoritative snapshot.
+    if(this.guest)game.discovered=new Set(unlocked)
     this.others=[]
     this.shot=this.cooldown=this.down=0
     this.waiting=''
@@ -114,7 +119,8 @@ export class Coop {
         }
       }
       const item=p.run.inventory[p.run.active]
-      p.pose={...pose(g),weapon:item.id,rarity:item.rarity,x:p.pos.x,y:p.pos.y,z:p.pos.z,feet:0,shot:p.pose.shot}
+      p.pose={...pose(g),weapon:item.id,rarity:item.rarity,x:p.pos.x,y:p.pos.y,z:p.pos.z,feet:0,shot:p.pose.shot,
+        mods:{...p.run.mods,evolved:isEvolved(p.run,item.id)}}
       p.rendered=null
       p.model.root.visible=false
       if(p.run.hp<=0)p.run.hp=Math.ceil(p.run.maxHp/2)
@@ -127,16 +133,22 @@ export class Coop {
       clearTimeout(this.loadingTimer)
       for(const p of this.others)room.send({type:'begin',run:p.run,seed:g.seed,mode:g.matchMode},p.id)
       this.broadcast()
-      if(g.clear)this.rewards()
       if(this.others.length)this.loadingTimer=setTimeout(()=>this.ready(),12000)
       else this.ready()
-    }else room.send({type:'ready',stage:g.run.stage,classId:this.classId},0)
+    }else{
+      const {stage}=g.run
+      const discovered=stageHasChest(stage)?[...g.discovered]:undefined
+      room.send({type:'ready',stage,classId:this.classId,discovered},0)
+    }
     this.hud()
     if(this.waiting)g.draw()
   }
   ready(){
     clearTimeout(this.loadingTimer)
     this.loading=false
+    // A resumed save may already have a chest. Wait for guest collections
+    // before rolling their offers, without rerolling the host's saved prize.
+    if(this.g.clear)this.rewards()
     this.room.send({type:'start',stage:this.g.run.stage,restored:this.restored})
     this.present(this.restored)
   }
@@ -168,25 +180,25 @@ export class Coop {
     this.started=true
     this.released=false
     g.seed=packet.seed
-    g.discovered=new Set()
     g.load(true)
     g.pos.copy(spawn(g,room.id))
     this.begin()
   }
-  cards(run=this.g.run,id=this.room.id){
-    // Rebuild the same offer on the host. Only the chosen index crosses the wire.
-    return deal(run,randomSource([this.g.seed,run.stage,id,run.level-run.pending]))
+  cards(run=this.g.run,id=this.room.id,active=run.active){
+    // Rebuild the offer from the host's inventory, including the slot
+    // the guest was using when the arena ended.
+    return deal(run,randomSource([this.g.seed,run.stage,id,run.level-run.pending]),active)
   }
   choose(index){
-    const {stage,pending}=this.g.run
-    if(this.guest)this.room.send({type:'card',stage,pending,index},0)
+    const {stage,pending,active}=this.g.run
+    if(this.guest)this.room.send({type:'card',stage,pending,index,active},0)
   }
   rewards(){
     const {g,room}=this
     const offered=new Set(g.drop?[g.drop.id]:[])
     for(const p of this.others){
       syncProgress(p.run,g.run)
-      p.drop=g.drop?loot(p.run,null,offered):null
+      p.drop=g.drop?loot(p.run,p.discovered,offered):null
       if(p.drop)offered.add(p.drop.id)
       room.send({type:'rewards',stage:g.run.stage,progress:progress(g.run),drop:p.drop},p.id)
     }
@@ -297,7 +309,8 @@ export class Coop {
       for(const [id,origin,end,weapon,hit] of m.tracers){
         if(!vec(origin)||!vec(end)||!arsenalById.has(weapon))continue
         const a=new Vector3().fromArray(origin),b=new Vector3().fromArray(end)
-        if(id===-1){
+        if(id===-3)g.traces.evolution(weapon,b,a)
+        else if(id===-1){
           g.traces.blast(weapon,b,a)
           g.impactSound(weapon,b)
         }else if(weapon==='tesla')g.traces.arc(a,b)
@@ -316,8 +329,8 @@ export class Coop {
     if(syncProgress(r,team)>0)message('Awans! Wybór po walce')
   }
   move(unit,p){
-    if(unit.pose.shot!==p.shot&&p.shot>0)sfx('fire',p.weapon,Math.max(1,this.g.pos.distanceTo(unit.pos)))
-    if(!this.guest){p.mods={...unit.run.mods};p.sliding=!!p.sliding}
+    if(!this.guest){p.mods={...unit.run.mods,evolved:isEvolved(unit.run,p.weapon)};p.sliding=!!p.sliding}
+    if(unit.pose.shot!==p.shot&&p.shot>0)sfx('fire',p.weapon,Math.max(1,this.g.pos.distanceTo(unit.pos)),p.mods?.evolved)
     unit.pose=p
     unit.pos.set(p.x,p.y,p.z)
     unit.feet=p.feet
@@ -357,6 +370,9 @@ export class Coop {
       const unit=this.others.find(p=>p.id===id)
       if(!unit||m.stage!==g.run.stage)return
       if(m.type==='ready'&&this.loading){
+        if(unit.ready)return
+        if(stageHasChest(m.stage)&&Array.isArray(m.discovered)&&m.discovered.length<=arsenalById.size&&
+           m.discovered.every(id=>arsenalById.has(id)))unit.discovered=new Set(m.discovered)
         if(!unit.classChosen){setClass(unit.run,m.classId,true);unit.classChosen=true}
         unit.ready=true
         if(this.others.every(p=>p.ready))this.ready()
@@ -365,7 +381,8 @@ export class Coop {
       if(this.loading||g.transition)return
       const r=unit.run
       if(m.type==='card'&&g.clear&&r.pending>0&&m.pending===r.pending&&Number.isInteger(m.index)){
-        this.cards(r,id)[m.index]?.select()
+        if(m.active!==undefined&&(!Number.isInteger(m.active)||!r.inventory[m.active]))return
+        this.cards(r,id,m.active)[m.index]?.select()
         return
       }
       if(m.type==='chest'&&g.clear&&!r.pending&&unit.drop&&typeof m.take==='boolean'){

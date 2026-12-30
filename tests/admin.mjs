@@ -75,6 +75,7 @@ try{
     }
   })
   assert.equal(await page.evaluate(()=>Boolean(game.run.sandbox)),false)
+  await click('[data-gun="45"]')
   await click('[data-admin="all"]')
   await page.keyboard.press('Escape')
   assert.equal(await page.evaluate(()=>game.run.inventory.length),1)
@@ -84,7 +85,17 @@ try{
   assert.deepEqual(await page.evaluate(()=>[game.run.sandbox,game.active,game.item.id,game.item.rarity,game.transition.elapsed,game.resumed]),
     [true,1,'judgement',4,1.55,true])
   await click('[data-admin="all"]')
-  assert.equal(await page.evaluate(()=>new Set(game.run.inventory.map(item=>item.id)).size),46)
+  assert.equal(await page.evaluate(()=>new Set(game.run.inventory.map(item=>item.id)).size),60)
+  await page.check('.admin-evo input')
+  assert.equal(await page.locator('.admin-name h3').textContent(),'Apokalipsa')
+  await click('[data-admin="all"]')
+  assert.equal(await page.evaluate(async()=>{
+    const {weaponStats}=await import('/src/progression.js')
+    return game.run.inventory.filter(w=>weaponStats(game.run,w).evolved).length
+  }),60)
+  await page.uncheck('.admin-evo input')
+  await click('[data-admin="give"]')
+  assert.equal(await page.evaluate(()=>Object.keys(game.run.trainingForms).length),59)
   await click('[data-admin="warp"]')
   await click('[data-chapter="9"]')
   await click('[data-stage="100"]')

@@ -1,3 +1,5 @@
+import {relics} from './relics.js'
+
 // Receivers share mechanical parts. Each variant specifies the parts, the
 // base sound recording to repitch and the way its projectiles leave the gun.
 // Spread is the half-angle in radians. Damage is per pellet.
@@ -87,6 +89,7 @@ export const WEAPONS = [
     frame: 'pistol', energy: true, kick: .139, effect: 'Promień rozszczepia się na trzy pobliskie cele' },
   { id: 'judgement', name: 'Sąd Ostateczny', type: 'Działo orbitalne', damage: 340, interval: 1.04, mag: 5, reload: 2.16, spread: .0024, pellets: 1, auto: false, color: 0x74f4ff,
     frame: 'railgun', kick: .249, effect: 'Filary światła rażą do pięciu celów wokół trafienia' },
+  ...relics,
 ]
 export const arsenalById = new Map(WEAPONS.map(w => [w.id, w]))
 
@@ -96,7 +99,18 @@ export function shotPattern(out, weapon, index, aim = 0, volley = 0, cone) {
   const { pattern, spread, pellets } = weapon
   const radius = cone?.radius ?? spread * (1 - .63 * aim)
   let x, y
-  if (pattern === 'fan') {
+  if (pattern === 'compass' || pattern === 'helix' || pattern === 'petals') {
+    const helix=pattern==='helix'
+    const k=helix?index:index-1,n=helix?pellets:pellets-1
+    const theta=k*2*Math.PI/n+volley*Math.PI/(helix?6:pattern==='compass'?4:12)
+    const length=k<0?0:helix?.57:pattern==='petals'&&k%2?.46:1
+    x=Math.cos(theta)*length
+    y=Math.sin(theta)*length
+  } else if (pattern === 'wings') {
+    const k=index-(pellets-1)/2
+    x=k*.17
+    y=Math.sign(k)*((Math.abs(k)-1)*.12)
+  } else if (pattern === 'fan') {
     x = 2 * index / (pellets - 1) - 1
     y = 0
   } else if (pattern === 'pair') {
@@ -118,6 +132,9 @@ export function shotPattern(out, weapon, index, aim = 0, volley = 0, cone) {
     // Five across the centre and two pairs straddling the gaps.
     x = index < 5 ? (index - 2) * .47 : index % 2 ? -.705 : .705
     y = index < 5 ? 0 : index < 7 ? .34 : -.34
+  } else if (pattern === 'cross') {
+    x = index ? ((index-1)%4<2?-1:1)*(index%2?.5:1)*.7 : 0
+    y = index>4 ? -x : x
   } else if (pattern === 'slash') {
     x = (index - 2) * .4
     y = (volley % 2 ? -.75 : .75) * x

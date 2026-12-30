@@ -1,4 +1,4 @@
-// Inspect the guardians or the 40 additional units in their home arenas.
+// Inspect the guardians or the 60 additional units in their home arenas.
 import {chromium} from 'playwright'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -16,9 +16,9 @@ try{
     await route.fulfill({response,body:await response.text()+'\nexport { THREE }\n'})
   })
   await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
-  const mode=process.argv.includes('--new')?'reinforcements':process.argv.includes('--vanguards')?'vanguards':'guardians'
+  const mode=process.argv.includes('--stars')?'stars':process.argv.includes('--new')?'reinforcements':process.argv.includes('--vanguards')?'vanguards':'guardians'
   const sheets=await page.evaluate(async mode=>{
-    const vanguards=mode==='vanguards',newcomers=mode==='reinforcements'
+    const vanguards=mode==='vanguards',newcomers=mode==='reinforcements',stars=mode==='stars'
     const {createEnemies,THREE:T}=await import('/src/enemies.js')
     const {createArena}=await import('/src/arena.js')
     const renderer=new T.WebGLRenderer({antialias:true})
@@ -28,14 +28,14 @@ try{
     const grids=['idle','charge'].map(()=>{
       const sheet=document.createElement('canvas')
       sheet.width=width*(vanguards?8:5)
-      sheet.height=height*(vanguards?5:2)
+      sheet.height=height*(vanguards?5:stars?4:2)
       return sheet.getContext('2d')
     })
-    for(let i=0;i<(vanguards?40:10);i++){
-      const stage=vanguards?9+Math.floor(i/4)*10:(newcomers?8:2)+i*10
+    for(let i=0;i<(vanguards?40:stars?20:10);i++){
+      const stage=stars?(i%2?7:3)+Math.floor(i/2)*10:vanguards?9+Math.floor(i/4)*10:(newcomers?8:2)+i*10
       const world=new T.Scene(),arena=createArena(world,stage,9381)
       const enemies=createEnemies(world,arena,stage)
-      const g=enemies.list[vanguards?[1,4,6,5][i%4]:newcomers?5:2]
+      const g=enemies.list[stars?i%2?0:2:vanguards?[1,4,6,5][i%4]:newcomers?5:2]
       for(const e of enemies.list)if(e!==g)e.model.visible=e.shadow.visible=false
       enemies.list.splice(0,enemies.list.length,g)
       const {x,z}=arena.spawn
@@ -69,5 +69,5 @@ try{
     await writeFile('test-results/'+filename,Buffer.from(sheet.split(',')[1],'base64'))
   }
   assert.deepEqual(errors,[])
-  console.log('Rendered '+(mode==='vanguards'?40:10)+' rigs and attack poses')
+  console.log('Rendered '+(mode==='vanguards'?40:mode==='stars'?20:10)+' rigs and attack poses')
 }finally{await browser.close()}

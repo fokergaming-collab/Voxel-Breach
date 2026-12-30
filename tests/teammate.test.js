@@ -4,6 +4,21 @@ import * as T from 'three'
 import {createTeammate,TEAM_COLORS} from '../src/teammate.js'
 import {WEAPONS} from '../src/arsenal.js'
 
+test('the co-op aura follows evolved gear and stays hidden during stealth',()=>{
+  const actor=createTeammate(new T.Scene(),1)
+  const state={weapon:'tesla',mods:{evolved:true}}
+  actor.update(.1,state)
+  const aura=actor.root.getObjectByName('Aura')
+  assert.ok(aura?.visible)
+  actor.update(.1,{...state,stealth:true})
+  assert.ok(!aura.visible)
+  actor.update(.1,state)
+  assert.ok(aura.visible && aura.material.transparent)
+  actor.update(.1,{weapon:'tesla'})
+  assert.equal(actor.root.getObjectByName('Aura'),undefined)
+  actor.dispose()
+})
+
 test('squadmates face the supplied heading and hold the selected weapon',()=>{
   const scene=new T.Scene()
   const actor=createTeammate(scene,1)

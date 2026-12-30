@@ -1,4 +1,6 @@
 import './style.css'
+import './evolutions.css'
+import './discoveries.css'
 import './hud.css'
 import './clay.css'
 import './session.css'
@@ -13,6 +15,7 @@ import {gameStorage,profile,activateProfile} from './profileStore.js'
 import {mountRanking,rankingPage,mountDetails} from './rankView.js'
 import {skillPage,mountSkills} from './skillTree.js'
 import {skillProfile,skillValues,earnedPoints} from './skills.js'
+import {skillToast,evolutionToast} from './hud.js'
 import {loseRevenge,diamonds,ownedClasses,purchaseClass} from './revenge.js'
 import {classMenu} from './classMenu.js'
 import {CLASS_PRICE,classes,selectedClass,available,classFor,setClass} from './classes.js'
@@ -30,6 +33,9 @@ import {lootPage,startReel,startDropEffects} from './reward.js'
 import {equippedSkin,loadMastery} from './mastery.js'
 import {Game} from './game.js'
 import {WEAPONS} from './weapons.js'
+import {isEvolved} from './evolutions.js'
+import {loadCollections,discoverDrop,discoverEvolution,resetCollection} from './discoveries.js'
+import {playDiscoveries} from './revealQueue.js'
 import {freshRun,deal,equipDrop,weaponStats,applySkills,weaponRarity} from './progression.js'
 import {previewer} from './objects.js'
 import {sfx,unlockSound,mix,stopScore,playScore,menuMusic} from './audio.js'
@@ -54,6 +60,7 @@ function loadStats(){
   for(const key of Object.keys(stats))delete stats[key]
   Object.assign(stats,read('stats',{runs:0,best:0,lvl:0,bosses:0,kills:0,streak:0,unlocked:['pistol']}))
   stats.classes=ownedClasses(stats)
+  loadCollections(stats,readSlot)
   stats.newClasses=Array.isArray(stats.newClasses)?stats.newClasses.filter(id=>stats.classes.includes(id)):[]
   loadMastery()
   loadRecords(stats)
@@ -65,7 +72,7 @@ function save(){
 }
 function saveProgress(previous){
   const gained=earnedPoints(stats)-previous
-  if(persist('stats',stats)&&gained>0)notice('+'+gained+' pkt umiejętności')
+  if(persist('stats',stats)&&gained>0)skillToast(gained,skillProfile(stats).points)
 }
 function showBalance(){
   const amount=diamonds()
@@ -111,7 +118,7 @@ function enterProfile(){
   board.selectMode(stats.lastMode||'solo')
   status()
   if(profile()?.conflict)return account()
-  show('slots',slotsPage())
+  show('slots',slotsPage(0,stats.collections))
   board.flush()
 }
 function openRanking(){
@@ -183,6 +190,9 @@ function show(next,html=''){
     board.refresh()
     const saved=readSlot(slot)
     showBalance()
+    const pending=stats.collections[slot].pending.length
+    $('newWeapons').hidden=!pending
+    $('newWeapons').textContent='+'+pending
     const points=skillProfile(stats).points
     $('skillPoints').textContent=points
     $('skillPoints').hidden=!points
@@ -232,10 +242,10 @@ function pause(){
 function back(){
   if(state==='account'&&!slot){
     if(profile()?.conflict)return
-    show('slots',slotsPage())
+    show('slots',slotsPage(0,stats.collections))
     return
   }
-  if(state==='reset'){show('slots',slotsPage(slot));return}
+  if(state==='reset'){show('slots',slotsPage(slot,stats.collections));return}
   if(state==='slots'&&!slot)return
   if(state==='lobby'||state==='connecting'){closeRoom();activate('coop');return}
   if(returnPage==='pause')pause()
@@ -366,8 +376,12 @@ function spin(item,run,demo){
   const screen=$('screen')
   screen.innerHTML=`<section class="reel" aria-label="${demo?'Podgląd losowania':'Losowanie broni'}"></section>`
   roll=startReel(screen.firstElementChild,item,run,()=>{
+    if(!demo&&discoverDrop(stats,slot,run,item.id)){
+      game.discovered.add(item.id)
+      save()
+    }
     show(demo?'showcase':'loot',html)
-    preview.show($('preview'),item,run.mods)
+    preview.show($('preview'),item,{...run.mods,evolved:isEvolved(run,item.id)})
     stopPreview=startDropEffects($('preview'))
   },calm)
 }
@@ -414,17 +428,17 @@ function start(packet){
     })
     game.matchMode=matchMode
     const classId=selectedClass(stats).id
-    game.coop=room?new Coop(game,room,classId):null
+    game.coop=room?new Coop(game,room,classId,stats.collections[slot].unlocked):null
     if(packet)game.coop.load(packet)
     else if(saved){
       setClass(saved.run,classId)
       applySkills(saved.run,skillValues(stats))
-      restoreGame(game,saved,stats.unlocked)
+      restoreGame(game,saved,stats.collections[slot].unlocked)
       if(Boolean(game.run.teamStreak)!==Boolean(game.coop))game.run.streak=game.run.streakUntil=0
       game.coop?.begin(true)
       if(!game.run.sandbox)reachedArena(game.run.stage)
     }else{
-      game.start(stats.unlocked,classId,skillValues(stats))
+      game.start(stats.collections[slot].unlocked,classId,skillValues(stats))
       stats.runs++
       stats.lvl=Math.max(1,stats.lvl)
       save()
@@ -440,30 +454,56 @@ function start(packet){
 }
 const fittings={scope:0,barrel:0,grip:0,mag:0}
 let weaponFilter='',weaponSort='rarity'
+function availableWeapons(){
+  const {unlocked,pending}=stats.collections[slot]
+  return catalogWeapons(weaponFilter,weaponSort,unlocked).filter(w=>unlocked.includes(w.id)&&!pending.includes(w.id))
+}
 function stepCatalog(dir){
-  const list=catalogWeapons(weaponFilter,weaponSort)
+  if(state!=='arsenal')return
+  const list=availableWeapons()
+  if(list.length<2)return
   const i=(list.indexOf(WEAPONS[index])+dir+list.length)%list.length
   armory(WEAPONS.indexOf(list[i]))
 }
-function armory(i){
-  index=(i+WEAPONS.length)%WEAPONS.length
-  show('arsenal',armoryPage(index,stats,fittings,weaponFilter,weaponSort))
+function armory(i,evolved=false){
+  const collection=stats.collections[slot]
+  const list=availableWeapons()
+  const base=list.includes(WEAPONS[i])?WEAPONS[i]:list[0]
+  index=WEAPONS.indexOf(base)
+  const form=evolved&&base&&collection.evolutions.includes(base.id)
+  show('arsenal',armoryPage(index,collection,fittings,weaponFilter,weaponSort,form,slot))
   $('weaponSort').onchange=e=>{
     weaponSort=e.target.value
-    armory(WEAPONS.indexOf(catalogWeapons(weaponFilter,weaponSort)[0]))
-    $('weaponSort').focus()
+    armory()
+    $('weaponSort').focus({preventScroll:true})
   }
   $('weaponFilter').onchange=e=>{
     weaponFilter=e.target.value
-    const list=catalogWeapons(weaponFilter,weaponSort)
-    armory(list.includes(WEAPONS[index])?index:WEAPONS.indexOf(list[0]))
-    $('weaponFilter').focus()
+    armory(index)
+    $('weaponFilter').focus({preventScroll:true})
   }
-  mountMastery(WEAPONS[index].id,previewWeapon)
+  if(!base)return
+  $('evolutionPreview').onclick=()=>{
+    sfx('click')
+    armory(index,!form)
+    $('evolutionPreview').focus({preventScroll:true})
+  }
+  if(list.length===1&&!collection.pending.length){
+    for(const arrow of document.querySelectorAll('.armory .spin button'))arrow.disabled=true
+  }
+  const refreshChallenges=mountMastery(base.id,previewWeapon,collection)
   previewWeapon()
+  if(collection.pending.length){
+    stopPreview=playDiscoveries(collection,()=>{
+      save()
+      refreshChallenges()
+    })
+  }
 }
 function previewWeapon(skin=Number(document.querySelector('.gun-bench')?.dataset.finish)||0){
-  try{preview.show($('preview'),{id:WEAPONS[index].id,rarity:weaponRarity(WEAPONS[index].id),skin},fittings)}
+  if(state!=='arsenal'||!availableWeapons().includes(WEAPONS[index]))return
+  const evolved=$('evolutionPreview').getAttribute('aria-pressed')==='true'
+  try{preview.show($('preview'),{id:WEAPONS[index].id,rarity:weaponRarity(WEAPONS[index].id),skin},{...fittings,evolved})}
   catch{notice('Podgląd 3D wymaga WebGL 2.')}
 }
 function cycle(dir){
@@ -486,7 +526,7 @@ function activate(a){
   }
   if(a.startsWith('fit-')&&state==='arsenal'){
     const key=a.slice(4)
-    if(!Object.hasOwn(fittings,key))return
+    if(!Object.hasOwn(fittings,key)||!availableWeapons().includes(WEAPONS[index]))return
     fittings[key]=(fittings[key]+1)%4
     document.querySelector('[data-action="'+a+'"] b').textContent=fittings[key]
     sfx('click')
@@ -505,9 +545,13 @@ function activate(a){
     return
   }
   if(/^erase[123]$/.test(a)&&state==='reset'){
-    if(!eraseSlot(Number(a.at(-1))))notice('Nie udało się usunąć zapisu.')
+    const target=Number(a.at(-1))
+    if(eraseSlot(target)){
+      resetCollection(stats,target)
+      if(!save())notice('Nie udało się zapisać zmian w arsenale.')
+    }else notice('Nie udało się usunąć zapisu.')
     board.flush()
-    show('slots',slotsPage(slot))
+    show('slots',slotsPage(slot,stats.collections))
     return
   }
   if(a.startsWith('card')&&state==='cards'){
@@ -515,6 +559,11 @@ function activate(a){
     if(!cards[choice])return
     game.coop?.choose(choice)
     cards[choice].select()
+    const id=cards[choice].evolution
+    if(id){
+      evolutionToast(id)
+      if(discoverEvolution(stats,slot,game.run,id))save()
+    }
     if(game.run.pending){level();return}
     game.equip(game.run.active)
     checkpoint()
@@ -544,7 +593,11 @@ function activate(a){
       return
     }
   }
-  if(a.startsWith('view')){armory(Number(a.slice(4)));return}
+  if(a.startsWith('view')&&state==='arsenal'){
+    const target=Number(a.slice(4))
+    if(availableWeapons().includes(WEAPONS[target]))armory(target)
+    return
+  }
   switch(a){
     case 'account':account();break
     case 'wallet':browseClasses(classes.find(c=>!available(c,stats))??selectedClass(stats));break
@@ -557,7 +610,7 @@ function activate(a){
       if(fitsMode(readSlot(slot),'solo'))start()
       else activate('coop')
       break
-    case 'slots':show('slots',slotsPage(slot));break
+    case 'slots':show('slots',slotsPage(slot,stats.collections));break
     case 'coop':show('coop',coopPage(slot,readSlot(slot)));break
     case 'create':connect();break
     case 'join':{
@@ -586,7 +639,7 @@ function activate(a){
       break
     case 'showcase':if(state==='showcase')showcase(previewGun);break
     case 'catalog':if(state==='showcase')adminPanel(previewGun);break
-    case 'arsenal':weaponFilter='';weaponSort='rarity';armory(WEAPONS.indexOf(catalogWeapons()[0]));break
+    case 'arsenal':weaponFilter='';weaponSort='rarity';armory();break
     case 'next':stepCatalog(1);break
     case 'prev':stepCatalog(-1);break
     case 'back':back();break
@@ -602,11 +655,7 @@ function activate(a){
     case 'skip':case 'take':{
       if(state!=='loot')return
       const r=game.run
-      if(a==='take'){
-        equipDrop(r,game.drop)
-        if(!r.sandbox&&!stats.unlocked.includes(game.drop.id))stats.unlocked.push(game.drop.id)
-        save()
-      }
+      if(a==='take')equipDrop(r,game.drop)
       game.claimChest()
       game.opening=0
       game.drop=null

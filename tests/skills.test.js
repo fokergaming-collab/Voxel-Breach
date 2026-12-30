@@ -68,8 +68,8 @@ test('permanent ranks stack with run perks and survive reloads without restoring
   assert.equal(copy.inventory[0].ammo,2)
 })
 
-test('specializations buff all 46 weapons and only matching families',()=>{
-  assert.equal(WEAPONS.length,46)
+test('specializations buff all 60 weapons and only matching families',()=>{
+  assert.equal(WEAPONS.length,60)
   assert.equal(Object.keys(families).length,8)
   const run=freshRun()
   for(const w of WEAPONS){

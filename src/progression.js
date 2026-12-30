@@ -1,4 +1,5 @@
-import {WEAPONS} from './arsenal.js'
+import {WEAPONS,arsenalById} from './arsenal.js'
+import {EVOLUTIONS,coreKey,isEvolved} from './evolutions.js'
 import {isBossLevel,LAST_LEVEL} from './campaign.js'
 import {bonus,weaponFamily,heal} from './skills.js'
 import {weaponRarity} from './rarity.js'
@@ -47,13 +48,15 @@ export function nextArena(r){
   return true
 }
 export function weaponStats(r,item=r.inventory[r.active]){
-  const w=WEAPONS.find(w=>w.id===item.id)
+  const base=arsenalById.get(item.id)
+  const evo=isEvolved(r,item.id)?EVOLUTIONS[item.id]:null
+  const w=evo?{...base,...evo.shot,name:evo.name,color:evo.color,effect:evo.effect,split:evo.split}:base
   const family=r.skills?.[weaponFamily(w)]||0
   const relic=item.rarity>=4?r.skills?.relic||0:0
-  return {...w,name:item.mk?w.name+' Mk '+(item.mk+1):w.name,
-    damage: Math.round(w.damage*(1+item.rarity*.1+(item.mk||0)*.12)*r.damage*(1+(family+relic)/100)),
+  return {...w,evolved:!!evo,name:item.mk?w.name+' Mk '+(item.mk+1):w.name,
+    damage: Math.round(w.damage*(1+item.rarity*.1+(item.mk||0)*.12)*r.damage*(1+(family+relic)/100)*(evo?.scale??1)),
     mag: Math.ceil(w.mag*r.capacity),
-    interval: w.interval/r.rate,
+    interval: w.interval/r.rate/(evo?.tempo??1),
     spread: w.spread*r.precision,
     reload: w.reload*r.reload*(r.classId==='engineer'?.85:1)
   }
@@ -74,7 +77,7 @@ function editions(r,offered){
     ({id,rarity:Math.max(rarity,weaponRarity(id)),mk:min+1}))
 }
 // Per model. The number of available models differs substantially by tier.
-const baseWeight=[180,120,70,25,9,3,1]
+const baseWeight=[180,120,70,27,9,2.25,.66]
 export function chestOdds(r,discovered,offered){
   if(!stageHasChest(r.stage))return []
   const pool=editions(r,offered)
@@ -131,6 +134,7 @@ const upgrades=[
   ['gyro','Żyroskop','Orbit',20,60,'Dodatkowy rozrzut w ruchu i skoku'],
 ]
 const reductions=new Set(['slide','charge','guard','gyro'])
+export const perkNames=Object.fromEntries(upgrades.map(([key,name])=>[key,name]))
 // Rebuild from the two independent ledgers. Reopening a save cannot
 // stack permanent boosts, heal lost HP or reload a half-empty magazine.
 export function applySkills(r,skills){
@@ -164,19 +168,44 @@ function cardDetails(option,rarity,r){
     }
   }
 }
-export function deal(r,random=Math.random){
+export function deal(r,random=Math.random,active=r.active){
   const allowed=upgrades.filter(([k,,,,cap])=>!(r.mods[k]>=3 || r.bonuses[k]>=cap))
   const mods=allowed.filter(([k])=>k in r.mods)
+  // Favor the gun used in combat. Once it evolves, rotate through backups.
+  const level=r.level-r.pending+1
+  const paths=r.inventory.map(w=>w.id).filter(id=>!isEvolved(r,id))
+  const ready=paths.filter(id=>r.bonuses[EVOLUTIONS[id].requires]>0)
+  const missing=paths.filter(id=>!ready.includes(id))
+  const targets=ready.length?ready:missing
+  const preferred=r.inventory[active].id
+  const target=paths.includes(preferred)?preferred:targets.length?targets[level%targets.length]:null
+  const recipe=EVOLUTIONS[target]
   const cards=[]
-  for(let i=0;i<3&&allowed.length;i++){
+  const coreSlot=ready.includes(target)?Math.min(2,allowed.length):-1
+  for(let i=0;i<3&&(allowed.length||i===coreSlot);i++){
     const choices=i===0&&mods.length?mods:
-      i===1&&r.level===2?allowed.filter(([k])=>k==='speed'):allowed
-    const opt=pick(choices,random)
-    allowed.splice(allowed.indexOf(opt),1)
+      i===1&&level===2&&allowed.some(([k])=>k==='speed')?allowed.filter(([k])=>k==='speed'):allowed
+    // At level two, keep room for a random perk alongside the guaranteed
+    // weapon fitting and movement card. Later offers always favor a path.
+    const suggested=i===2&&recipe&&!r.bonuses[recipe.requires]&&(level>2||random()<.5)&&allowed.find(([k])=>k===recipe.requires)
+    const opt=i===coreSlot?null:suggested||pick(choices,random)
     const weights=[48,31,15,5,1].map((w,n)=>cards.some(c=>c.rarity===n)?0:n>=3?w*(1+(r.skills?.card||0)/100):w)
     let ticket=random()*weights.reduce((a,b)=>a+b,0)
     const rarity=weights.findIndex(w=>(ticket-=w)<0)
-    cards.push(cardDetails(opt,rarity,r))
+    if(i===coreSlot){
+      const key=coreKey(target)
+      cards.push({key,evolution:target,name:recipe.core,label:recipe.effect,rarity,
+        select(){
+          r.bonuses[key]=1
+          r.pending--
+        }
+      })
+    }else{
+      allowed.splice(allowed.indexOf(opt),1)
+      const card=cardDetails(opt,rarity,r)
+      card.path=recipe?.requires===card.key&&missing.includes(target)?target:missing.find(id=>EVOLUTIONS[id].requires===card.key)
+      cards.push(card)
+    }
   }
   return cards
 }

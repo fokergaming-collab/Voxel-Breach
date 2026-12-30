@@ -159,6 +159,31 @@ test('orbital pillars and solar bursts fit in the two pooled batches and fade ou
   fx.dispose()
 })
 
+test('evolved fields, orbiting blades and secondary impacts share bounded batches and expire',()=>{
+  const {fx,root,blocks,glow}=range()
+  const p=new Vector3(1,.9,-2)
+  fx.flights([{id:'tesla',p},{id:'saw',p,orbit:true},{id:'vortex',p,pulses:1,evolved:true},
+    {id:'mortar',p,age:.31,v:new Vector3(1,2,-3),small:true}])
+  fx.update(.016)
+  assert.ok(blocks.count>100&&glow.count===4)
+  for(const id of ['pistol','mortar','vortex','tesla','frost','revolver','viper'])fx.evolution(id,p)
+  fx.evolution('ember',p,start)
+  fx.evolution('frost',p,start)
+  fx.update(.016)
+  assert.ok(blocks.count>200&&glow.count>4)
+  assert.deepEqual(p.toArray(),[1,.9,-2])
+  for(const mesh of [blocks,glow]){
+    assert.ok(mesh.count<=mesh.instanceMatrix.count)
+    assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
+    assert.ok(mesh.geometry.attributes.tint.array.every(Number.isFinite))
+  }
+  assert.equal(root.children.length,2)
+  fx.flights([])
+  fx.update(.8)
+  assert.equal(root.visible,false)
+  fx.dispose()
+})
+
 test('crater relief and old impacts survive burst pool rollover, then release on arena disposal',()=>{
   const {scene,fx}=range()
   const marks=scene.getObjectByName('Przestrzeliny')

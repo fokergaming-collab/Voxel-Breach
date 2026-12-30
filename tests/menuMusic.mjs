@@ -34,7 +34,7 @@ try{
   assert.equal(await page.evaluate(()=>players.length),0)
   await page.keyboard.press('1')
   await playing()
-  assert.equal(await page.locator('footer small').textContent(),'V 3.0.2')
+  assert.equal(await page.locator('footer small').textContent(),'V 3.1.0')
   assert.ok(await page.evaluate(()=>players[0].loop&&Math.abs(players[0].duration-96)<.05))
   assert.equal(await page.locator('#theme, [data-action="music"]').count(),0)
   assert.doesNotMatch(await page.locator('#menu').innerText(),/Sygnał z Bazaru/)

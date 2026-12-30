@@ -162,7 +162,8 @@ function cartridge(slot){
     <path fill="var(--slot-shadow)" d="M6 26H9V28H6ZM6 30H9V32H6ZM30 26H33V28H30ZM30 30H33V32H30Z"/>
   </svg>`
 }
-function slotCard(slot,active){
+function slotCard(slot,active,collection){
+  const collected=collection?.unlocked.length>1||collection?.evolutions.length
   const data=readSlot(slot),r=data?.run
   let broken=false
   try{broken=!data&&gameStorage.getItem(key(slot))!==null}catch{}
@@ -175,26 +176,26 @@ function slotCard(slot,active){
       <span class="save-label">Zapis ${two(slot)}${r?' · '+label:''}</span>
       <span class="save-title">${r?'Arena '+two(r.stage):broken?'Błąd odczytu':'Nowa gra'}</span>
       ${r?`<span class="save-status">${heart} ${r.hp}/${r.maxHp} ${star} Poz. ${r.level}</span>`:''}
-      <span class="save-date">${date||(broken?'Zresetuj ten zapis':'Wolne miejsce')}</span>
+      <span class="save-date">${date||(broken?'Zresetuj ten zapis':collected?'Arsenał · '+collection.unlocked.length+' / '+WEAPONS.length:'Wolne miejsce')}</span>
       <span class="save-go">${r?'Kontynuuj':'Wybierz'} ${icon('ChevronsRight')}</span>
     </button>
-    ${r||broken?`<button class="save-reset" data-action="reset${slot}" aria-label="Zresetuj zapis ${slot}">${icon('RotateCw')} Zresetuj</button>`:''}
+    ${r||broken||collected?`<button class="save-reset" data-action="reset${slot}" aria-label="Zresetuj zapis ${slot}">${icon('RotateCw')} Zresetuj</button>`:''}
   </div>`
 }
-export function slotsPage(active=0){
+export function slotsPage(active=0,collections={}){
   const title=logo.replaceAll('VOXEL','slotVOXEL').replaceAll('BREACH','slotBREACH')
   return `<section class="save-menu" aria-labelledby="save-head">
     ${active?square('back','ArrowLeft','Wróć do menu'):''}
     ${title}
     <h2 id="save-head">Wybierz zapis</h2>
-    <div class="save-grid">${slots.map(n=>slotCard(n,active)).join('')}</div>
+    <div class="save-grid">${slots.map(n=>slotCard(n,active,collections[n])).join('')}</div>
     ${accountName()?`<p><button class="slotAccount" data-action="account">${icon('Users')} ${accountName()} · Moje konto</button></p>`:'<p>Zapisy są przechowywane w tej przeglądarce.</p>'}
   </section>`
 }
 export function resetPage(slot){
   if(!slots.includes(slot))return slotsPage()
   return panel('Zresetować zapis '+two(slot)+'?',
-    `<p>Usuniesz postępy, broń i ulepszenia z tej rozgrywki. Pozostałe zapisy i statystyki zostaną zachowane.</p>
+    `<p>Usuniesz postępy, ulepszenia i odkrycia w arsenale tego zapisu. Pozostałe zapisy i statystyki zostaną zachowane.</p>
     <nav>${btn('slots','Anuluj','ArrowLeft')}${btn('erase'+slot,'Zresetuj zapis','RotateCw','primary')}</nav>`,
     'Tej operacji nie można cofnąć','save-confirm',false)
 }

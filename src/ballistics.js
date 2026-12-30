@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {arsenalById} from './arsenal.js'
+import {EVOLUTIONS} from './evolutions.js'
 import {createImpacts} from './impacts.js'
 
 // Tracer tint, width at the muzzle, exposure time in seconds.
@@ -51,6 +52,20 @@ const loads={
   quasar:   [0xff67e4,.019,.182],
   seraph:   [0xffc942,.017,.19],
   judgement:[0x74f4ff,.025,.22],
+  rivet:    [0xff9b32,.008,.102],
+  coach:    [0xe9aa58,.005,.089],
+  compass:  [0x47daca,.007,.13],
+  spear:    [0xbaed5c,.014,.144],
+  scorpion: [0x95ff22,.006,.087],
+  bell:     [0xfbb575,.015,.151],
+  lotus:    [0xff89d2,.008,.133],
+  icicle:   [0x55cbff,.017,.19],
+  kraken:   [0x25ffbf,.008,.11],
+  phoenix:  [0xff7022,.006,.134],
+  nebula:   [0xcb85ff,.017,.215],
+  tempest:  [0x48aaff,.013,.139],
+  chronos:  [0xffdf65,.022,.184],
+  abyss:    [0xff2059,.029,.223],
 }
 const V=T.Vector3, forward=new V(0,0,1)
 const hot=new T.Color(0xfff6c6), white=new T.Color(0xffffff)
@@ -263,6 +278,15 @@ export function createBallistics(scene,arena) {
       if(gunId==='seraph'&&hitEnemy&&d<7)beam.size=.038
       if((gunId==='seraph'||gunId==='judgement')&&(hitEnemy||wall))
         starlight(d,gunId==='judgement')
+      if(hitEnemy&&['nebula','icicle','tempest','lotus','kraken','phoenix'].includes(gunId)){
+        const star=gunId==='nebula'
+        emit('bloom',end,tint,star?2.45:.85,.145)
+        for(let i=0;i<(star?8:3);i++){
+          const spark=emit('spark',end,i%2?tint:core,star?.065:.042,.18)
+          if(star)spark.v.set(Math.sin(i*Math.PI/4),Math.cos(i*Math.PI/4),0).multiplyScalar(i%2?3:6)
+          else spark.v.randomDirection().multiplyScalar(5)
+        }
+      }
       if(hitEnemy&&(gunId==='dragon'||gunId==='reaper')){
         for(let i=0;i<3;i++){
           const spark=emit('spark',end,i?tint:hot,.028,.13+Math.random()*.08)
@@ -394,8 +418,26 @@ export function createBallistics(scene,arena) {
         craters.add(end,normal,.32,surfaceColor.multiplyScalar(.47))
     }
   }
-  function blast(id,p,origin){
+  function field(id,p,origin,evolved){
+    const clockFace=id==='chronos',rift=id==='abyss'
+    const radius=clockFace?(evolved?8:5):rift?(evolved?14:9):(evolved?7:4)
+    tint.setHex(evolved?EVOLUTIONS[id].color:loads[id][0])
+    emit('bloom',p,tint,rift?6:3,.32)
+    emit('wave',p,tint,radius,rift?.42:.32).inward=rift
+    if(clockFace||rift){
+      const shape=emit(clockFace?'dial':'rift',p,tint,evolved?1.8:1.21,clockFace?.56:.45)
+      shape.angle=Math.atan2(origin.x-p.x,origin.z-p.z)
+    }
+    for(let i=0;i<24;i++){
+      const a=i*Math.PI/12
+      const spark=emit('spark',p,i%3?tint:white,.065,.37)
+      spark.v.set(Math.cos(a),Math.sin(a*3)*.52+.22,Math.sin(a)).multiplyScalar(rift?-12:8)
+      if(rift)spark.p.addScaledVector(spark.v,-.36)
+    }
+  }
+  function blast(id,p,origin=p){
     if(disposed)return
+    if(id==='chronos'||id==='abyss'||id==='bell')return field(id,p,origin,false)
     if(id==='seraph'||id==='judgement'){
       const orbital=id==='judgement'
       const color=orbital?sky:sun
@@ -442,8 +484,53 @@ export function createBallistics(scene,arena) {
       s.v.y+=4
     }
   }
-  function ring(p,r,color,alpha,spin,teeth=false,n=teeth?12:24){
-    const tilt=teeth?.39:0
+  function evolution(id,p,origin=p){
+    if(disposed||!EVOLUTIONS[id])return
+    tint.setHex(EVOLUTIONS[id].color)
+    if(id==='chronos'||id==='abyss'||id==='bell')return field(id,p,origin,true)
+    if(id==='viper'||id==='revolver'||id==='scorpion'){
+      emit('bloom',p,tint,1.35,.24)
+      for(let i=0;i<5;i++){
+        const mote=emit('mote',p,tint,.085,.29)
+        mote.v.set(Math.sin(i*2.39),i*.25,Math.cos(i*2.39)).multiplyScalar(.36)
+      }
+      return
+    }
+    if(id==='ember'){
+      // Arcing tongue of fire between the two enemies.
+      for(let i=1;i<=8;i++){
+        tmp.lerpVectors(origin,p,i/8)
+        tmp.y+=.36*Math.sin(i*Math.PI/8)
+        const flame=emit('flame',tmp,i%2?fire:amber,.12+i*.014,.15+i*.02)
+        flame.v.set(0,.15*Math.random(),0)
+      }
+      emit('bloom',p,amber,1.7,.32)
+      return
+    }
+    if(id==='frost'&&!origin.equals(p)){
+      const shard=emit('shard',origin,tint,.16,.17)
+      shard.v.subVectors(p,origin)
+      emit('bloom',p,sky,1.5,.22)
+      return
+    }
+    const radius={pistol:4,mortar:3.2,vortex:6,tesla:6,frost:2.1}[id]
+    if(!radius)return
+    const implosion=id==='vortex'
+    emit('bloom',p,tint,radius,.41)
+    emit('bloom',p,white,radius*.57,.15)
+    emit('wave',p,tint,radius,implosion?.43:.3).inward=id==='tesla'
+    if(implosion)emit('wave',p,hot,radius*.66,.32).inward=true
+    for(let i=0;i<14;i++){
+      const a=i*Math.PI/7
+      const f=emit('spark',p,i%3?tint:white,id==='frost'?.145:.065,.28+Math.random()*.17)
+      f.v.set(Math.sin(a),Math.random()-.23,Math.cos(a)).multiplyScalar(radius*(1.9+Math.random()*1.7))
+      if(i<6&&(id==='mortar'||id==='pistol')){
+        const flame=emit('flame',p,i%2?tint:amber,.54,.24+Math.random()*.09)
+        flame.v.randomDirection().multiplyScalar(.82)
+      }
+    }
+  }
+  function ring(p,r,color,alpha,spin,teeth=false,n=teeth?12:24,tilt=teeth?.39:0){
     for(let i=0;i<n;i++){
       const a=i*Math.PI*2/n+spin
       obj.position.set(p.x+Math.sin(a)*r,p.y-Math.cos(a)*r*Math.sin(tilt),p.z+Math.cos(a)*r*Math.cos(tilt))
@@ -453,21 +540,39 @@ export function createBallistics(scene,arena) {
     }
   }
   const projectilePos=new V()
-  function projectile({id,p:position,pulses,age,v,offset,returning}){
-    pulseColor.setHex(loads[id][0])
+  function projectile({id,p:position,pulses,age,v,offset,returning,orbit,evolved,small,hidden}){
+    if(hidden)return
+    pulseColor.setHex(evolved||orbit||small?EVOLUTIONS[id].color:loads[id][0])
     // Interpolate the visible projectile from the weapon into the camera ray.
     const p=projectilePos.copy(position)
     if(offset&&!pulses&&!returning)p.addScaledVector(offset,1-T.MathUtils.smoothstep(age,0,.24))
-    if(v&&!pulses){
+    if(id==='tesla'){
+      // The storm hangs over the initial contact, even after the
+      // original target has died or escaped the field.
+      p.y+=4.2
+      ring(p,1.43,sky,.69,clock*5,false,12,.18)
+      for(let i=0;i<9;i++){
+        const a=i*2.39+clock*2
+        obj.position.set(p.x+Math.sin(a),p.y+.26*Math.cos(a*2),p.z+Math.cos(a))
+        obj.rotation.set(.16,a,.23)
+        obj.scale.set(.93,.48,.72)
+        blocks.draw(obj,tint.setHex(i%3?0x253c72:0x449eff),.86)
+      }
+      obj.position.copy(p)
+      obj.scale.setScalar(4.4)
+      halos.draw(obj,sky,.7+.21*Math.sin(30*clock))
+      return
+    }
+    if(v&&!pulses&&!orbit){
       const grenade=id==='mortar'
-      for(let i=1;i<=(grenade?13:5);i++){
+      for(let i=1;i<=(grenade&&!small?13:5);i++){
         const lag=i*(grenade?.014:.012)
         if(age<lag+(grenade?.02:0))break
         obj.position.copy(position).addScaledVector(v,-lag)
         // Reconstruct the parabolic trail backwards, even from a co-op frame.
         if(grenade)obj.position.y-=8*lag*lag
         if(offset&&!returning)obj.position.addScaledVector(offset,1-T.MathUtils.smoothstep(age-lag,0,.24))
-        if(grenade){
+        if(grenade&&!small){
           obj.rotation.set(clock*6+i,clock*7+i,i)
           obj.scale.setScalar(.119+i*.014)
           blocks.draw(obj,i<3?amber:smoke,(14-i)*.028)
@@ -487,22 +592,32 @@ export function createBallistics(scene,arena) {
     obj.rotation.set(clock*5,clock*13,0)
     if(id==='saw'){
       obj.rotation.set(.39,clock*18,0)
-      obj.scale.set(.54,.083,.54)
+      obj.scale.set(orbit?.68:.54,.083,orbit?.68:.54)
       blocks.draw(obj,tint.setHex(0x456080),1)
       obj.scale.set(.21,.12,.21)
       blocks.draw(obj,pulseColor,1)
-      ring(p,.34,pulseColor,1,clock*18,true)
+      ring(p,orbit?.42:.34,pulseColor,1,clock*18,true)
+      if(orbit)ring(p,.29,hot,.88,clock*18,false,10,.39)
     }else if(id==='vortex'){
-      const r=pulses?.61+.09*Math.sin(clock*20):.24
+      const r=pulses?(evolved?1.06:.61)+.09*Math.sin(clock*20):.24
       obj.scale.setScalar(r)
-      blocks.draw(obj,tint.setHex(0x240e48),1)
+      blocks.draw(obj,tint.setHex(evolved?0x070314:0x240e48),1)
       ring(p,r*.94,pulseColor,.98,clock*5)
+      if(evolved&&pulses){
+        ring(p,r*1.67,tint.setHex(0xff5dde),.79,-clock*5,false,22,.58)
+        ring(p,r*1.54,white,.84,clock*7,false,19,.58)
+      }
       for(let i=0;i<11;i++){
         const a=i*2.39+clock*7
         obj.position.set(p.x+Math.sin(a)*r*1.3,p.y+Math.sin(a*2)*r,p.z+Math.cos(a)*r*1.3)
         obj.scale.set(.081,.081,.19)
         blocks.draw(obj,i%2?white:pulseColor,.93)
       }
+    }else if(small){
+      obj.scale.setScalar(.175)
+      blocks.draw(obj,fire,1)
+      obj.scale.set(.148,.224,.148)
+      blocks.draw(obj,hot,1)
     }else{
       if(v)obj.quaternion.setFromUnitVectors(forward,tmp.copy(v).normalize())
       obj.rotateZ(clock*13)
@@ -544,6 +659,28 @@ export function createBallistics(scene,arena) {
       if(f.type==='wave'){
         const s=f.inward?1-t:1-(1-t)**3
         ring(f.p,f.size*s,f.color,(1-t)*.83,0)
+      }else if(f.type==='dial'||f.type==='rift'){
+        // Face the impact glyph towards the shooter, even for remote shots.
+        const dial=f.type==='dial',r=f.size*Math.min(1,t*7,(1-t)*4)
+        const n=dial?12:24
+        for(let i=0;i<n;i++){
+          obj.position.copy(f.p)
+          obj.rotation.set(0,f.angle,0)
+          obj.rotateZ(i*2*Math.PI/n+(dial?0:t*4))
+          obj.translateY(r)
+          if(!dial)obj.rotateZ(.61)
+          obj.scale.set(.09,r*(dial?(i%3?.18:.37):.94),.09)
+          blocks.draw(obj,i%3?f.color:white,1-t*t,.35)
+        }
+        for(let i=0;i<2;i++){
+          obj.position.copy(f.p)
+          obj.rotation.set(0,f.angle,0)
+          obj.rotateZ(dial?(i?1.15+t*5:-t*1.6):t*5+i*1.57)
+          const length=r*(dial?(i?.52:.79):1.55)
+          obj.translateY(length/2)
+          obj.scale.set(dial?.062:.15,length,.09)
+          blocks.draw(obj,i?f.color:white,1-t*t,.24)
+        }
       }else if(f.type==='crown'){
         const r=f.size*(.65+.35*Math.sin(t*Math.PI))
         tmp.copy(f.p)
@@ -591,6 +728,13 @@ export function createBallistics(scene,arena) {
         obj.rotation.set(f.size*19+age*1.8,age*2,f.size*8)
         obj.scale.setScalar(f.size*(.37+t*1.15))
         blocks.draw(obj,f.color,.52*Math.sin(Math.PI*t)*(1-t))
+      }else if(f.type==='shard'){
+        obj.position.addScaledVector(f.v,1-(1-t)**3)
+        obj.quaternion.setFromUnitVectors(forward,tmp.copy(f.v).normalize())
+        obj.scale.set(f.size,f.size,.86)
+        blocks.draw(obj,f.color,1-t*t,.05)
+        obj.scale.set(.095,.095,.99)
+        blocks.draw(obj,white,1-t*t,.05)
       }else if(f.type==='beam'){
         trace(f,t)
       }else if(f.type==='mote'){
@@ -643,5 +787,5 @@ export function createBallistics(scene,arena) {
     craters.dispose()
     pool.length=0
   }
-  return {shot,arc,launch,blast,flights,update,dispose}
+  return {shot,arc,launch,blast,evolution,flights,update,dispose}
 }

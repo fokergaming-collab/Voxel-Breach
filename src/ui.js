@@ -9,6 +9,10 @@ import {colors,rarities,weaponRarity,rarityIndex,rarityRank} from './rarity.js'
 import {mastery} from './mastery.js'
 import {weaponFamily,families} from './skills.js'
 import {perkIcon} from './perkArt.js'
+import {EVOLUTIONS,coreKey,evolutionColor} from './evolutions.js'
+import {evolutionArt} from './evolutionArt.js'
+import {freshRun,perkNames,weaponStats} from './progression.js'
+import {arsenalById} from './arsenal.js'
 import {chapterIndex,enemyHealthScale} from './campaign.js'
 import {heart,star,skull,flag,rounds,weaponIcon} from './sprites.js'
 import {Volume2,VolumeX,Maximize,Minimize,Keyboard,Settings,ChartNoAxesColumn,ChevronsRight,ChevronLeft,ChevronRight,Mouse,Heart,Pause,Plus,X,PackageOpen,Target,Skull,ArrowLeft,ShieldPlus,Flame,Crosshair,Footprints,Droplet,Focus,Cross,BatteryCharging,Scan,Zap,RotateCw,ChevronsUp,Trophy,MoveRight,DoorOpen} from 'lucide'
@@ -40,7 +44,7 @@ export function initUI(){
     ${btn('coop','Kooperacja','Users')}
     ${btn('classes','Klasy','ShieldPlus')}
     <button class="btn" data-action="skills">${icon('Network')}<span>Umiejętności</span><b id="skillPoints"></b></button>
-    ${btn('arsenal','Arsenał','Rifle')}
+    <button class="btn" data-action="arsenal">${icon('Rifle')}<span>Arsenał</span><b id="newWeapons" hidden></b></button>
     ${btn('stats','Statystyki','ChartNoAxesColumn')}
     ${btn('settings','Ustawienia','Settings')}
   </nav></div>
@@ -60,12 +64,12 @@ export function initUI(){
       <div id="fullscreenTool"></div>
     </div>
   </div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 3.0.2</small></footer>`
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 3.1.0</small></footer>`
   updateFullscreen()
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`
     <div id="shade"></div><div id="powerLight" hidden></div><div id="power" class="ability"></div><div id="danger"></div><div id="damageDir"></div>
-    <div id="team" class="outlined"></div><div id="teamNotice"></div>
+    <div id="sideFeed"><div id="team" class="outlined"></div><div id="rewards" role="status" aria-atomic="true"></div></div><div id="teamNotice"></div>
     <div id="radar"><canvas width="352" height="384" id="map" aria-label="Minimapa areny"></canvas>${mapKey()}</div>
     <div id="stageBox" class="outlined">
       <div id="stageLine">${flag}<span class="stage-label">Poziom</span><span id="stage"></span></div>
@@ -105,6 +109,7 @@ export function controlsPage(){
     <p>Na arenie 5 miniboss zostawia skrzynię z bronią automatyczną. Kolejne skrzynie czekają po każdym bossie. Pokonaj wszystkich wrogów, wybierz karty za awanse (1–3) i otwórz skrzynię przed przejściem przez portal.</p>
     <p>Kucnij, celuj i strzelaj krótkimi seriami. Do 50. areny nóż zabija dwoma cięciami lub jednym trafieniem krytycznym. Potem słabnie.</p>
     <p>W menu Umiejętności wydaj punkty na stałe premie dla wszystkich zapisów. Zaczynasz z 3 pkt. Co 12 eliminacji zdobywasz 1 pkt, a za każdego bossa kolejne 2 pkt. Rozwijaj obie odnogi, aby odblokować finał.</p>
+    <p>Każda broń ma ewolucję. Sprawdź w Arsenale parę kart, zakończ walkę z wybraną bronią i zbierz obie karty w jednej rozgrywce. Ewolucja działa do końca gry, a odkryty model zostaje w Arsenale. Stałe umiejętności nie zastępują kart.</p>
     <p>„1 na …” to stały indeks rzadkości broni. Szanse w danej skrzyni zależą od dostępnych modeli, odkryć i umiejętności z gałęzi Fortuna.</p>
     <p>Efekty dźwiękowe skrzyni powstały z użyciem ElevenLabs (elevenlabs.io).</p>
     <p class="mobileInfo">Na ekranie dotykowym poruszaj się lewym kciukiem. Przeciągaj po prawej stronie, aby celować. Przytrzymaj celownik, aby strzelać. Dotknij strzałek w dół, żeby kucnąć lub wstać.</p>`)
@@ -113,34 +118,72 @@ export function scorePage(stats,name){
   return panel('Statystyki',`<div class="records">${[['Trophy','Najwyższy poziom gry',stats.best],['ChevronsUp','Najwyższy poziom postaci',stats.lvl],['Skull','Eliminacje',stats.kills],['Flame','Najdłuższa seria solo',stats.streak||0],['Target','Pokonani bossowie',stats.bosses],['Play','Rozgrywki',stats.runs],['Rifle','Odkryte bronie',stats.unlocked.length+' / '+WEAPONS.length]].map(([i,k,v])=>'<div>'+icon(i)+k+'<b>'+v+'</b></div>').join('')}</div>${revengeStats()}<p>${name?'Wyniki tego konta są synchronizowane z chmurą.':'Wyniki zapisane w tej przeglądarce.'}</p>`,name)
 }
 const polishNames=new Intl.Collator('pl',{numeric:true})
-export function catalogWeapons(filter,order='rarity'){
+export function catalogWeapons(filter,order='rarity',unlocked){
   const list=WEAPONS.filter(w=>!filter||weaponFamily(w)===filter||String(weaponRarity(w.id))===filter)
   const byRarity=(a,b)=>rarityRank(a.id)-rarityRank(b.id)
-  if(order==='name')return list.sort((a,b)=>polishNames.compare(a.name,b.name))
-  if(order==='mastery'){
-    const xp=new Map(list.map(g=>[g,mastery(g.id).xp]))
-    return list.sort((a,b)=>xp.get(b)-xp.get(a)||byRarity(a,b))
+  if(order==='rarity')return list.sort(byRarity)
+  const hidden=unlocked?list.filter(w=>!unlocked.includes(w.id)).sort(byRarity):[]
+  const known=unlocked?list.filter(w=>unlocked.includes(w.id)):list
+  if(order==='name')known.sort((a,b)=>polishNames.compare(a.name,b.name))
+  else{
+    const xp=new Map(known.map(g=>[g,mastery(g.id).xp]))
+    known.sort((a,b)=>xp.get(b)-xp.get(a)||byRarity(a,b))
   }
-  return list.sort(byRarity)
+  return known.concat(hidden)
 }
-export function armoryPage(index,stats,mods={},filter='',order='rarity'){
-  const w=WEAPONS[index],tier=weaponRarity(w.id)
-  const options=(entries,selected=filter)=>entries.map(([key,name])=>`<option value="${key}" ${key===selected?'selected':''}>${name}</option>`).join('')
-  const list=catalogWeapons(filter,order)
-  return panel('Arsenał',`<div class="spin">${square('prev','ChevronLeft','Poprzednia broń')}<canvas id="preview"></canvas>${square('next','ChevronRight','Następna broń')}</div>
+const lockArt='<svg class="seal" viewBox="0 0 18 20" aria-hidden="true"><path fill="#0b1120" d="M4 0h10v2h2v5h2v13H0V7h2V2h2z"/><path fill="#dbeaff" d="M5 2h8v2h1v5h-3V5H7v4H4V4h1z"/><path fill="currentColor" d="M2 9h14v9H2z"/><path fill="#fff" opacity=".6" d="M2 9h14v1H2z"/><path fill="#14223a" d="M7 11h4v3h-1v2H8v-2H7z"/></svg>'
+export function catalogCard(g,collection,selected=false){
+  const {id}=g,tier=weaponRarity(id),grade=colors[tier],index=WEAPONS.indexOf(g)
+  const pending=collection.pending.includes(id)
+  if(pending||!collection.unlocked.includes(id)){
+    const label=pending?'Nowe odkrycie':'Nieodkryta broń · Znajdź w skrzyni'
+    return `<button disabled class="sealed" aria-label="${label}" title="${label}" style="--grade:${grade}" ${pending?'data-reveal="'+id+'"':''}>
+      <i aria-hidden="true">${weaponIcon(id)}</i>${lockArt}</button>`
+  }
+  const evolved=collection.evolutions.includes(id)
+  return `<button aria-label="${g.name}" title="${g.name} · ${rarities[tier]} · ${tier+1} ★${evolved?' · '+EVOLUTIONS[id].name:''}" aria-pressed="${selected}" style="--grade:${grade};--paint:#${g.color.toString(16).padStart(6,'0')}" data-action="view${index}">${weaponIcon(id)}${evolved?'<i class="evo-gem"></i>':''}</button>`
+}
+function armoryDetails(base,collection,mods,form){
+  if(!base)return `<article class="empty-arsenal">${lockArt}<h3>Nieodkryta broń</h3>Otwieraj skrzynie w grze, aby odkryć broń z tej grupy.</article>`
+  const {id}=base,tier=weaponRarity(id),recipe=EVOLUTIONS[id]
+  const known=collection.evolutions.includes(id)
+  form=known&&form
+  const w=form?weaponStats({...freshRun(),bonuses:{[recipe.requires]:1,[coreKey(id)]:1}},{id,rarity:0}):base
+  return `<div class="spin">${square('prev','ChevronLeft','Poprzednia broń')}<canvas id="preview"></canvas>${square('next','ChevronRight','Następna broń')}</div>
     <small class="armory-grade" style="color:${colors[tier]}"><span>${'★'.repeat(tier+1)}</span> ${rarities[tier]} <em>Rzadkość ${rarityIndex(w.id)}</em></small>
-    <small>${w.type} &nbsp; / &nbsp; ${stats.unlocked.includes(w.id)?'Odkryto':'Do odkrycia'}</small><h3>${w.name}</h3>
+    <small>${w.type} &nbsp; / &nbsp; ${form?'Ewolucja':'Odkryto'}</small><h3>${w.name}</h3>
     <div class="weapon-note">${w.effect||(w.auto?'Ogień ciągły':'Ogień pojedynczy')}</div>
     <div class="fittings" role="group" aria-label="Podgląd dodatków od 0 do 3">${[['scope','Celownik'],['barrel','Lufa'],['grip','Chwyt'],['mag','Magazynek']].map(([key,title])=>
       `<button data-action="fit-${key}" title="Podgląd wyglądu dodatku (0–3)">${title} <b>${mods[key]||0}</b></button>`).join('')}</div>
     <div class="numbers" aria-label="Statystyki podstawowe"><div>Obrażenia<b>${w.damage}${w.pellets>1?' × '+w.pellets:''}</b></div><div>Strzały / s<b>${(1/w.interval).toFixed(1)}</b></div><div>Magazynek<b>${w.mag}</b></div></div>
+    <button id="evolutionPreview" style="--evo:${evolutionColor(id)}" aria-pressed="${form}" ${known?'':'disabled'}>
+      <span class="evo-seal">${evolutionArt(id)}</span>
+      <span class="evo-hint"><strong>${known?(form?'Wróć do broni · '+base.name:'Zobacz ewolucję · '+recipe.name):'Ukryta ewolucja · ???'}</strong>
+        <span>${perkIcon(recipe.requires)}${perkNames[recipe.requires]} <b>+</b> ${recipe.core}</span>
+      </span>
+      ${known?icon('ChevronRight'):'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4"/></svg>'}
+    </button>`
+}
+export function armoryPage(index,collection,mods={},filter='',order='rarity',form=false,slot=1){
+  const {unlocked,pending,evolutions}=collection
+  const list=catalogWeapons(filter,order,unlocked)
+  const base=list.find(w=>w===WEAPONS[index]&&unlocked.includes(w.id)&&!pending.includes(w.id))
+  const options=(entries,selected=filter)=>entries.map(([key,name])=>`<option value="${key}" ${key===selected?'selected':''}>${name}</option>`).join('')
+  return panel('Arsenał',`${armoryDetails(base,collection,mods,form)}
     <div class="catalog-tools"><label>Sortuj <select id="weaponSort" aria-label="Sortowanie broni">
       ${options([['rarity','Rzadkość'],['name','Nazwa'],['mastery','Mistrzostwo']],order)}</select></label>
       <label>Filtruj <select id="weaponFilter" aria-label="Rodzaj lub rzadkość broni"><option value="">Wszystkie bronie</option>
       <optgroup label="Rodzaj">${options(Object.entries(families))}</optgroup>
       <optgroup label="Rzadkość">${options(Object.entries(rarities.map((title,i)=>i+1+' ★ · '+title)))}</optgroup></select></label>
-      <span>${families[weaponFamily(w)]} · ${list.indexOf(w)+1} / ${list.length}</span></div>
-    <div class="catalog">${list.map(g=>`<button aria-label="${g.name}" title="${g.name} · ${rarities[weaponRarity(g.id)]} · ${weaponRarity(g.id)+1} ★" aria-pressed="${g===w}" style="--grade:${colors[weaponRarity(g.id)]};--paint:#${g.color.toString(16).padStart(6,'0')}" data-action="view${WEAPONS.indexOf(g)}">${weaponIcon(g.id)}</button>`).join('')}</div>`,'','wide centered armory')
+      <span>Zapis 0${slot}</span>
+      <strong class="evo-score">Broń <b id="weaponCount">${unlocked.length-pending.length}</b> / ${WEAPONS.length} &nbsp; · &nbsp; Ewolucje ${evolutions.length} / ${WEAPONS.length}</strong></div>
+    <div class="catalog">${list.map(g=>catalogCard(g,collection,g===base)).join('')}</div>`,'','wide centered armory')
+}
+function upgradeType(c,r){
+  const id=c.path||c.evolution
+  const type=c.mod?'Moduł broni · '+(r.mods[c.key]+1)+'/3':'Cecha gracza'
+  if(!id)return type
+  return `<span class="evo-step" style="--evo:${evolutionColor(id)}">${evolutionArt(id)} ${arsenalById.get(id).name} · ${c.path?'1':'2'}/2</span>`
 }
 export function cardsPage(r,cards){
   const progress=r.pending>1?`<span>Pozostało ${r.pending}</span>`:''
@@ -149,13 +192,13 @@ export function cardsPage(r,cards){
       <span>${star} Poziom postaci ${r.level-r.pending+1}</span>${progress}</div>
     <h2 id="perk-title" class="outlined">Wybierz <span>ulepszenie</span></h2>
     <div class="cards">${cards.map((c,i)=>`<button data-action="card${i}" aria-keyshortcuts="${i+1}"
-      style="--rarity:${colors[c.rarity]};--order:${i}">
+      class="${c.evolution?'evo-card':''}" style="--rarity:${c.evolution?evolutionColor(c.evolution):colors[c.rarity]};--order:${i}">
       <span class="perk-frame">
-        <span class="perk-rank">${rarities[c.rarity]}</span>
-        <span class="perk-scene">${perkIcon(c.key)}<i></i><i></i><i></i><i></i></span>
-        <span class="perk-name">${c.name}</span>
-        <b>${c.bonus}</b><span class="perk-label">${c.label}</span>
-        <span class="perk-type">${c.mod?'Moduł broni · '+(r.mods[c.key]+1)+'/3':'Cecha gracza'}<kbd>${i+1}</kbd></span>
+        <span class="perk-rank">${c.evolution?'Ewolucja':rarities[c.rarity]}</span>
+        <span class="perk-scene">${c.evolution?'<span class="perk-art">'+evolutionArt(c.evolution)+'</span>':perkIcon(c.key)}<i></i><i></i><i></i><i></i></span>
+        <span class="perk-name">${c.evolution?EVOLUTIONS[c.evolution].name:c.name}</span>
+        <b>${c.evolution?c.name:c.bonus}</b><span class="perk-label">${c.label}</span>
+        <span class="perk-type">${upgradeType(c,r)}<kbd>${i+1}</kbd></span>
       </span>
     </button>`).join('')}</div>
   </section>`

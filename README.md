@@ -1,8 +1,14 @@
-# Voxel Breach 3.0.2
+# Voxel Breach 3.1.0
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
 Voxel Breach to strzelanka roguelike z widokiem z pierwszej osoby. Graj solo lub zaproś do trzech znajomych. Przejdź przez 100 proceduralnie generowanych aren, pokonaj 10 bossów i wejdź do ostatniego portalu. Gra wymaga przeglądarki z WebGL 2.
+
+## Nowości w arsenale i na arenach
+
+- Arsenał liczy **60 modeli**. Każdy z siedmiu poziomów rzadkości dostał dwie bronie z własnymi ewolucjami. Każdy zapis prowadzi osobną kolekcję.
+- Na każdym z dziesięciu etapów spotkasz dwóch nowych wrogów. Ich ataki mają odrębne układy pocisków i brzmienia.
+- W kooperacji wszyscy w pokoju powinni odświeżyć grę do tej samej wersji przed połączeniem. Nowe pokoje używają rozszerzonego zestawu przeciwników i broni.
 
 ## Konta i zapisy w chmurze
 
@@ -39,7 +45,7 @@ W prawym dolnym rogu menu znajdziesz **TOP 10** i swój wynik. Kliknij puchar, �
 ## Nowości w wersji 2.8.0
 
 - 60 stałych umiejętności i sześć gałęzi rozwoju.
-- 12 nowych modeli broni. Arsenał zawiera teraz 46 modeli w ośmiu rodzinach, od 1★ do 7★ Divine.
+- 12 nowych modeli broni. Arsenał zawierał w tej wersji 46 modeli w ośmiu rodzinach, od 1★ do 7★ Divine.
 - Dłuższa animacja skrzyni z szybkim startem, narastającym dźwiękiem i osobnym finałem dla każdej rzadkości. Najrzadszym broniom towarzyszą dodatkowe fale uderzeniowe, pioruny i skrzydła.
 - Mniejsza szansa na wysokie rzadkości. Pierwszy boss korzysta z tej samej puli co pozostali.
 - Panel administratora w grze solo zawiera podgląd losowania i odsłuch broni. Esc nadal otwiera pauzę.
@@ -103,7 +109,7 @@ Po porażce w **Statystykach** zobaczysz imię oprawcy i miejsce rewanżu. W now
 
 ## Mistrzostwo broni
 
-Każdy z 46 modeli ma własne 30 poziomów. Za eliminację z tej broni dostajesz 10 XP, za elitę 30 XP, a za bossa 100 XP. Pierwszy awans kosztuje 30 XP, każdy kolejny o 10 więcej. Za każde z czterech wyzwań w **Arsenale** dostaniesz jednorazowo 250 XP. Postępy mistrzostwa są indywidualne również w drużynie.
+Każdy z 60 modeli ma własne 30 poziomów. Za eliminację z tej broni dostajesz 10 XP, za elitę 30 XP, a za bossa 100 XP. Pierwszy awans kosztuje 30 XP, każdy kolejny o 10 więcej. Za każde z czterech wyzwań w **Arsenale** dostaniesz jednorazowo 250 XP. Postępy mistrzostwa są indywidualne również w drużynie.
 
 Na poziomach 5, 10, 15, 20, 25 i 30 odblokujesz kolejno skórki **Pustynia, Wojsko, Neon, Złoto, Diament i Otchłań**. W Arsenale wybierz próbkę, obejrzyj ją na modelu i kliknij **Załóż**. Animacja Otchłani respektuje systemowe ograniczenie ruchu. Mistrzostwo, klasy i diamenty pozostają po śmierci i są wspólne dla trzech zapisów profilu. Trening nie przyznaje nagród.
 
@@ -115,7 +121,7 @@ Na poziomach 5, 10, 15, 20, 25 i 30 odblokujesz kolejno skórki **Pustynia, Wojs
 
 ## Zapisywanie gry
 
-Przy uruchomieniu wybierz jeden z trzech zapisów myszą, dotykiem albo klawiszem 1, 2 lub 3. W menu wybierz **Graj solo** lub **Kontynuuj**. Numer zapisu w stopce otwiera ponownie wybór pliku. Przycisk **Zresetuj** wymaga potwierdzenia i usuwa tylko wybraną rozgrywkę.
+Przy uruchomieniu wybierz jeden z trzech zapisów myszą, dotykiem albo klawiszem 1, 2 lub 3. W menu wybierz **Graj solo** lub **Kontynuuj**. Numer zapisu w stopce otwiera ponownie wybór pliku. Przycisk **Zresetuj** wymaga potwierdzenia i usuwa wybraną rozgrywkę i kolekcję tego zapisu. Statystyki profilu i mistrzostwo zostają.
 
 Podczas gry naciśnij **Esc** lub **P**. Przycisk **Zapisz grę** zachowa stan areny, postaci, broni, ulepszeń, apteczek i przeciwników. **Zapisz i wyjdź** przeniesie Cię do menu głównego. Gra zapisuje też postęp co 10 sekund i przy ukryciu karty. Po wczytaniu zapisu z przelotu rozpoczynasz na arenie. Śmierć całej drużyny lub zakończenie kampanii zwalnia miejsce na nową grę. Przed wyczyszczeniem danych witryny sprawdź synchronizację w panelu konta. Wyczyszczenie usuwa dane gościa i niewysłane zmiany.
 
@@ -181,24 +187,36 @@ W wersji 2.2 nowe areny mają średnio o 30% mniej wrogów. Posiłki przybywają
 
 Każdy z 10 etapów obejmuje 10 aren o wymiarach **66 × 72 m**. Pięć układów centrum areny, zmienne trasy do portalu, boczne przejścia pod bramami i losowo rozmieszczone osłony pozwalają okrążyć przeciwników. W zależności od etapu możesz schować się choćby za wozem z przyprawami, posągiem węża lub bębnem taiko.
 
-Każdy z dziesięciu etapów ma **11 własnych typów zwykłych wrogów**. Razem z 16 wariantami wyposażenia daje to 27 modeli na etap, do tego elitę i bossa. Na kolejnych arenach oddziały zmieniają wyposażenie, od osłon po zakrzywione rogi. W nowej kampanii każda sylwetka w obrębie etapu ma inną geometrię, również w falach posiłków. Na drugiej, czwartej, szóstej i ósmej arenie etapu poznajesz kolejne cztery jednostki z własnymi atakami. Dołączają do zwykłych fal, zachowując ich liczebność. Starsze zapisy zachowują poprzedni skład rozpoczętej areny. Od poziomu 2 na każdej zwykłej arenie strażnik zastępuje jednego szeregowego wroga. Na trzeciej i ósmej arenie etapu pojawia się na głównej alei. Wypatruj wachlarzowych salw, pocisków zamykających drogę z obu stron, poprzecznego pasa wybuchów i fal uderzeniowych. Na piątej arenie każdego etapu czeka elita, a na dziesiątej boss z obstawą.
+Każdy z dziesięciu etapów ma **13 własnych typów zwykłych wrogów**. Razem z 16 wariantami wyposażenia daje to 29 modeli na etap, do tego elitę i bossa. Na kolejnych arenach oddziały zmieniają wyposażenie, od osłon po zakrzywione rogi. W nowej kampanii każda sylwetka w obrębie etapu ma inną geometrię, również w falach posiłków. Na drugiej, trzeciej, czwartej, szóstej, siódmej i ósmej arenie etapu poznajesz sześć jednostek z własnymi atakami. Nowa para debiutuje na trzeciej i siódmej arenie. Wirujące punkty światła wskazują, skąd nadleci salwa. Obserwuj też znaczniki na ziemi. Dołączają do zwykłych fal, zachowując ich liczebność. Starsze zapisy zachowują poprzedni skład rozpoczętej areny. Od poziomu 2 na każdej zwykłej arenie strażnik zastępuje jednego szeregowego wroga. Na trzeciej i ósmej arenie etapu pojawia się na głównej alei. Wypatruj wachlarzowych salw, pocisków zamykających drogę z obu stron, poprzecznego pasa wybuchów i fal uderzeniowych. Na piątej arenie każdego etapu czeka elita, a na dziesiątej boss z obstawą.
 
-| Areny | Etap | Nowy wróg | Strażnik | Specjaliści | Elita | Boss |
+| Areny | Etap | Nowi wrogowie | Strażnik | Specjaliści | Elita | Boss |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1–10 | Złoty Bazar | Klepsydra pustyni | Dżinn lampy | Bombardier, Skorpion wydm | Wezyr artylerii | Sułtan Mosiądzu |
-| 11–20 | Dżungla Jadeitu | Makak bambusowy | Bambusowa modliszka | Taran z gąszczu, Trująca orchidea | Biały nosorożec | Jadeitowy Kieł |
-| 21–30 | Krater Żaru | Kowadło magmy | Feniks kaldery | Strzelec lawowy, Bazaltowy krab | Oko kaldery | Hutnik Magmy |
-| 31–40 | Zatoka Mgieł | Żółw koralowy | Meduza latarniowa | Strażnik przypływu, Harpunnik | Kapitan przypływu | Admirał Głębin |
-| 41–50 | Lodowa Przełęcz | Pingwin polarny | Sowa zamieci | Lodowy kieł, Burza gradowa | Książę szronu | Biały Szpon |
-| 51–60 | Ogrody Sakury | Bęben taiko | Tancerka wachlarzy | Demon bramy, Latające ostrze | Mistrz płatków | Ronin Sakury |
-| 61–70 | Neonowy Horyzont | Kaseta impulsowa | Rozszczepiacz | Przekaźnik, Zakłócenie | Proxy-9 | Matryca-7 |
-| 71–80 | Dolina Faraonów | Obelisk Nilu | Kobra zaćmienia | Kapłan słońca, Złoty skarabeusz | Arcykapłan słońca | Oko Ra |
-| 81–90 | Las Gigantów | Muchołówka olbrzymia | Strażnik korzeni | Grzybnia, Purchawka | Matka grzybni | Król Zarodników |
-| 91–100 | Cytadela Otchłani | Nietoperz otchłani | Dzwonnik pustki | Zwiastun, Gargulec | Herold otchłani | Władca Otchłani |
+| 1–10 | Złoty Bazar | Lampa miraży, Pożeracz monet | Dżinn lampy | Bombardier, Skorpion wydm | Wezyr artylerii | Sułtan Mosiądzu |
+| 11–20 | Dżungla Jadeitu | Raflezja, Tkacz pajęczyn | Bambusowa modliszka | Taran z gąszczu, Trująca orchidea | Biały nosorożec | Jadeitowy Kieł |
+| 21–30 | Krater Żaru | Chodzący krater, Żarna piekieł | Feniks kaldery | Strzelec lawowy, Bazaltowy krab | Oko kaldery | Hutnik Magmy |
+| 31–40 | Zatoka Mgieł | Łodzik perłowy, Korsarz widmo | Meduza latarniowa | Strażnik przypływu, Harpunnik | Kapitan przypływu | Admirał Głębin |
+| 41–50 | Lodowa Przełęcz | Zając zamieci, Bastion lodu | Sowa zamieci | Lodowy kieł, Burza gradowa | Książę szronu | Biały Szpon |
+| 51–60 | Ogrody Sakury | Duch shamisenu, Wrota torii | Tancerka wachlarzy | Demon bramy, Latające ostrze | Mistrz płatków | Ronin Sakury |
+| 61–70 | Neonowy Horyzont | Kontroler błędu, Cewka piorunów | Rozszczepiacz | Przekaźnik, Zakłócenie | Proxy-9 | Matryca-7 |
+| 71–80 | Dolina Faraonów | Krokodyl Nilu, Klucz życia | Kobra zaćmienia | Kapłan słońca, Złoty skarabeusz | Arcykapłan słońca | Oko Ra |
+| 81–90 | Las Gigantów | Próchniec, Dmuchawiec | Strażnik korzeni | Grzybnia, Purchawka | Matka grzybni | Król Zarodników |
+| 91–100 | Cytadela Otchłani | Głód pustki, Kosiarz gwiazd | Dzwonnik pustki | Zwiastun, Gargulec | Herold otchłani | Władca Otchłani |
 
 ## Arsenał i skrzynie
 
-W menu **Arsenał** obejrzysz 46 modeli broni, również te, których jeszcze nie udało ci się zdobyć. Klikaj ikony lub używaj strzałek w lewo i w prawo. Porównaj obrażenia, szybkostrzelność i pojemność magazynka. Domyślnie lista zaczyna się od najpospolitszych modeli. Pozostałe opcje sortują broń według nazwy lub mistrzostwa.
+### Ewolucje
+
+Każda z 60 broni ma drugą formę. Pod statystykami wybranej broni znajdziesz dwie potrzebne karty. Zakończ walkę z tą bronią w ręku, żeby zwiększyć szansę na pasującą ofertę. Najpierw wybierz kartę z oznaczeniem **1/2**, a przy kolejnym awansie jej unikatową kartę **2/2**. Przykładowo **Sęp-12** po wybraniu **Snajpera** i **Ładunku wyroku** staje się **Egzekutorem**. Trafienia w głowę powodują wtedy eksplozje.
+
+Obie karty trzeba zdobyć w tej samej rozgrywce. Zakupy w drzewku umiejętności nie zastępują kart. Ewolucję zachowasz po zmianie broni i wczytaniu zapisu. W nowej rozgrywce zbierasz parę od początku. Odkryty model i opis efektu można odtąd oglądać w Arsenale na tym zapisie. Turkusowy znacznik wyróżnia odkryte formy.
+
+W grze solo możesz wypróbować wybraną formę przez **F7 → Broń → Ewolucja → Wyposaż**. Opcja **Dodaj wszystkie** z zaznaczoną ewolucją daje komplet form treningowych. Trening nie odblokowuje ich w Arsenale. Użyj osobnego slotu, ponieważ wyposażenie broni w panelu zmienia bieżącą rozgrywkę w trening.
+
+### Katalog
+
+W menu **Arsenał** każdy z trzech zapisów ma własną kolekcję. Zaczynasz z pistoletem **Sęp-12**. Dopiero prezentacja nagrody ze skrzyni odkrywa model, nawet jeśli zostawisz go w skrzyni. Przejście prosto do portalu, trening i podgląd w F7 nie odblokowują broni. W kooperacji liczy się nagroda danego gracza. Śmierć lub ukończenie kampanii zachowuje kolekcję. Starsze zapisy odtwarzają ją z ekwipunku poza treningiem.
+
+Liczba przy przycisku **Arsenał** oznacza nowe modele. Po wejściu kafelki odsłaniają się po kolei od najpospolitszego do najrzadszego. Jeśli wyjdziesz wcześniej, pozostałe poczekają do następnej wizyty. Ikony i strzałki pozwalają przeglądać statystyki tylko odkrytych broni. Mistrzostwo i punkty w rankingu nadal dotyczą całego profilu.
 
 Przyciski **Celownik**, **Lufa**, **Chwyt** i **Magazynek** przełączają podgląd od wersji podstawowej (0) do trzeciego poziomu. W Arsenale widzisz statystyki podstawowe. W kampanii montujesz dodatki przez wybór kart po awansie. Poziomy dodatków obowiązują dla całego ekwipunku i są widoczne też na broni partnerów w kooperacji.
 
@@ -206,13 +224,17 @@ Listę możesz filtrować według rodzaju lub liczby gwiazdek. Odsłuch dźwięk
 
 | Gwiazdki | Rzadkość | Nowe modele |
 | --- | --- | --- |
-| 1 | Zwykła | Gawron |
-| 2 | Niepospolita | Szakal |
-| 3 | Rzadka | Szpon, Błysk |
-| 4 | Epicka | Upiór, Trójząb |
-| 5 | Legendarna | Smok, Zorza |
-| 6 | Mityczna | Żniwiarz, Kwazar |
-| 7 | Divine | Serafin, Sąd Ostateczny |
+| 1 | Zwykła | Nitownik → Młot pneumatyczny, Dyliżans → Ekspres Widmo |
+| 2 | Niepospolita | Kompas → Róża Wiatrów, Oszczep → Gungnir |
+| 3 | Rzadka | Skorpion → Król Jadu, Dzwon → Requiem |
+| 4 | Epicka | Lotos → Ogród Ostrzy, Sopel → Lodowiec |
+| 5 | Legendarna | Kraken → Władca Głębin, Żarptak → Złoty Popiół |
+| 6 | Mityczna | Mgławica → Droga Mleczna, Nawałnica → Superkomórka |
+| 7 | Divine | Chronos → Wieczność, Otchłań → Pożeracz Światów |
+
+**Chronos** zatrzymuje ruch i ataki zwykłych wrogów na 0,56 s w promieniu 5 m. Elity odzyskują ruch szybciej, a bossowie zostają tylko spowolnieni. **Wieczność** zwiększa promień do 8 m i premiuje ponowne trafienie zatrzymanego celu. W kooperacji gospodarz rozstrzyga trafienie i przekazuje stan przeciwników drużynie. Gracze, pociski w locie i zegar gry działają normalnie.
+
+**Otchłań** otwiera szczelinę na trafionym wrogu lub osłonie. **Pożeracz Światów** przyciąga przeciwników w promieniu 14 m. Ściany chronią przed działaniem szczeliny.
 
 **Serafin** rozdziela promień słoneczny na maksymalnie trzy dodatkowe cele. **Sąd Ostateczny** wywołuje do pięciu uderzeń orbitalnych. Napis „1 na 50 000 000” na taśmie i przy odbiorze to stały indeks kolekcjonerski. Faktyczne prawdopodobieństwo wynika z wag modeli dostępnych w danej skrzyni. Szczęście mnoży wagę za każdą gwiazdkę powyżej pierwszej. Skarbiec i Boski los dodatkowo wzmacniają najwyższe poziomy. Wynik zostaje ustalony przy oczyszczeniu areny.
 
@@ -244,13 +266,17 @@ Przy strzelaniu z biodra broń trzymasz z prawej strony. Przycelowanie ustawia p
 | Pojedynczy pocisk na strzał | Echo, Ryś, Żubr, Żmija, Pulsar |
 | Trzy iskry podpalające cel na sekundę | Żagiew |
 
-**Pierwsza skrzynia na arenie 5** zawiera jeden z 15 modeli z ogniem ciągłym. Drużyna dostaje różne modele. Kolejne skrzynie pojawiają się co 10 aren od poziomu 10 do 100. W jednej rozgrywce zbierzesz maksymalnie 12 modeli razem z początkowym pistoletem.
+**Pierwsza skrzynia na arenie 5** zawiera jeden z 20 modeli z ogniem ciągłym. Drużyna dostaje różne modele. Kolejne skrzynie pojawiają się co 10 aren od poziomu 10 do 100. W jednej rozgrywce zbierzesz maksymalnie 12 modeli razem z początkowym pistoletem.
 
 W grze solo otwórz **F7 → Teleport**, wybierz etap i kliknij **Skrzynia bez walki**, aby przetestować nagrodę po bossie na arenach 10, 20, aż do 100. Wrogowie są już pokonani. Test nie nadpisuje kampanii ani statystyk.
 
 Po otwarciu wieka taśma przesuwa się przez 6 sekund. Pod wskaźnikiem przechodzi 127–130 kart. Po zatrzymaniu widzisz wyróżnioną kartę przez 0,9 sekundy, a potem model 3D. Wskaźnik może trafić zarówno blisko środka, jak i tuż przy krawędzi karty. Od wersji 2.8.1 skrzynie w grze i podgląd w panelu administratora mają własne ustawienie ruchu. Domyślnie pełne efekty działają także przy systemowym ograniczeniu animacji. Włącz **Ustawienia → Gra → Ogranicz animacje skrzyń**, aby skrócić taśmę i wyłączyć smugi, rozbłyski oraz ruch nagrody. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania.
 
 Skrzynia oferuje model, którego nie masz w bieżącym ekwipunku. Nieodkryte modele dostają mnożnik wagi ×1,5. Wcześniejsze odkrycia pozostają w puli, o ile nie ma ich w bieżącym ekwipunku. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki na danym profilu.
+
+### Efekty dźwiękowe
+
+Pakiet `public/audio/combat.wav` zawiera 23 strzały, 13 odgłosów walki i 7 akcentów odkrycia broni. Każda ewolucja ma własny miks. Nowe jednostki korzystają z 20 wariantów dźwiękowych ataku. Aby odtworzyć pakiet z lokalnych nagrań i próbek wygenerowanych w Sound, uruchom `node tools/combat-audio.mjs`. Po zmianie modeli odśwież atlas skrzyń przez `node tests/renderReel.mjs` przy uruchomionym serwerze deweloperskim i adresie w zmiennej `VB_URL`.
 
 ## Uruchomienie lokalne
 

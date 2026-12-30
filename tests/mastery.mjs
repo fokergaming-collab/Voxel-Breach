@@ -27,6 +27,7 @@ try{
     variants.add((await preview.screenshot()).toString('base64'))
   }
   assert.equal(variants.size,7)
+  await page.evaluate(()=>localStorage.setItem('vb1.stats',JSON.stringify({collections:{1:{unlocked:['pistol','rook']}}})))
   await page.evaluate(()=>localStorage.setItem('vb1.mastery',JSON.stringify({pistol:{xp:4930,skin:0}})))
   await page.reload()
   await open()

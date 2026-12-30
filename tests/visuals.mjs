@@ -138,7 +138,7 @@ try{
       return node.innerHTML
     })
   })
-  assert.equal(new Set(icons).size,46)
+  assert.equal(new Set(icons).size,60)
   for(const [w,h] of [[1280,720],[1024,768],[868,600],[844,390],[740,550],[640,360],[568,320],[390,844],[320,568],[768,1024]]){
     await page.setViewportSize({width:w,height:h})
     const overlaps=await page.evaluate(()=>{
@@ -163,5 +163,5 @@ try{
     if(overlaps.length)errors.push([w,overlaps])
   }
   assert.deepEqual(errors,[])
-  console.log('All 10 flyovers, both skip controls, reduced motion and 46 silhouettes OK')
+  console.log('All 10 flyovers, both skip controls, reduced motion and 60 silhouettes OK')
 }finally{await browser.close()}

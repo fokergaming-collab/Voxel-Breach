@@ -259,10 +259,10 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     const cfg = {...config,fly:shape.fly,aim:shape.aim*scale,radius:shape.radius*scale,height:shape.height*scale}
     // The local arena selects a second layer of geometry on returning units.
     // It is reproducible from the stage for saves and co-op, with no wire data.
-    if(expanded===2&&!elite&&!boss){
+    if(expanded>=2&&!elite&&!boss){
       // Show a vanguard's original silhouette on its debut. Stagger kits
       // among the rest so a wave doesn't all wear the same shoulder pieces.
-      const debut=cfg.signature?2+2*vanguards[chapter].indexOf(config):
+      const debut=cfg.signature?[2,4,6,8,3,7][vanguards[chapter].indexOf(config)]:
         cfg.standard?2:1+(cfg.kit||0)*3
       cfg.outfit=1+THREE.MathUtils.euclideanModulo(local-debut,CHAPTER_SIZE)
     }
@@ -330,16 +330,26 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     if(enabled===expanded)return false
     expanded=enabled
     // Missing flag = original game, true = three vanguards, 2 = four
-    // vanguards and individual loadouts. Never reinterpret a saved ID.
+    // vanguards and individual loadouts, 3 = constellation casters.
+    // Never reinterpret a saved ID.
     plan.splice(0,plan.length,...original)
     if(enabled&&!bossArena&&!isEliteLevel(stage)){
-      const slots=enabled===2?[1,4,6,5]:[1,4,6]
+      const slots=enabled>=2?[1,4,6,5]:[1,4,6]
       for(const [index,slot] of slots.entries()){
         if(slot>=roster.length||local<2+index*2)continue
         plan[slot]=vanguards[chapter][index]
       }
+      if(enabled===3){
+        // Take a frontline slot between the other debuts, leaving the
+        // guardian, specialists and number of waves unchanged.
+        if(local===3||local===8){
+          const slot=nemesis?3:2
+          if(slot<roster.length)plan[slot]=vanguards[chapter][4]
+        }
+        if((local===7||local===9)&&roster.length)plan[0]=vanguards[chapter][5]
+      }
     }
-    if(enabled===2){
+    if(enabled>=2){
       equipRoster(plan,local)
       // On a revenge run the crowned killer may already be native to
       // the arena. Give its ordinary slot to an unused local fighter.
@@ -353,7 +363,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     }
     return true
   }
-  selectRoster(2)
+  selectRoster(3)
   queue.splice(0,queue.length,...plan.slice(opening))
   // Keep the full plan for restoring in-progress arenas with longer reserves.
   // Fresh fights trim the tail, paying more XP per kill to preserve level pacing.
@@ -566,11 +576,12 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     return {enemy,point:hit.point,headshot:hit.object===enemy.rig.weak}
   }
 
-  function shoot(origin,dir,maxDistance,damage,weakBonus=0,preview=false,attacker,excluded) {
+  function shoot(origin,dir,maxDistance,damage,weakBonus=0,preview=false,attacker,excluded,bonusVsFrozen=false) {
     const hit=aimAt(origin,dir,maxDistance,excluded)
     if(!hit)return null
     const {enemy,headshot}=hit
     if(preview)return {distance:origin.distanceTo(hit.point),preview:true}
+    if(bonusVsFrozen&&enemy.frozen>0)damage*=2
     return injure(enemy,origin,hit.point,damage*(headshot?1.65*(1+weakBonus):1),headshot,attacker)
   }
 
@@ -804,7 +815,46 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     }
   }
 
+  // A satellite is both a charging rune and a physical muzzle. Use the
+  // same basis for the guest display and the host's line-of-sight test.
+  const socket=new V3()
+  function satellite(e,i,progress){
+    const {points,spin}=e.cfg.signature
+    const yaw=Math.atan2(e.target.x-e.position.x,e.target.z-e.position.z)
+    const angle=i*TAU/points+spin*TAU*progress
+    // Lift the halo in front of the silhouette, keeping the weak point
+    // clear. Pull it back in close quarters so shots originate in view.
+    const advance=Math.min(.87,.26*Math.hypot(e.target.x-e.position.x,e.target.z-e.position.z))
+    const radius=.76+progress*.63
+    const side=radius*Math.cos(angle)
+    socket.set(e.position.x+side*Math.cos(yaw)+advance*Math.sin(yaw),
+      e.position.y+e.aimHeight+.64*radius*Math.sin(angle),
+      e.position.z-side*Math.sin(yaw)+advance*Math.cos(yaw))
+    return angle
+  }
   function drawAim(e) {
+    const special=e.cfg.signature
+    if(special?.points&&e.attack===special.move){
+      const progress=1-e.charge/e.duration
+      for(let i=0;i<special.points;i++){
+        const angle=satellite(e,i,progress)
+        const r=.045+.095*progress
+        instance.position.copy(socket)
+        instance.rotation.set(angle,.785,angle+.785)
+        instance.scale.set(r,r*2,r)
+        draw(light,e.cfg.color)
+        instance.scale.set(1.25*r,r,1.25*r)
+        draw(light,white)
+        const tail=Math.sign(special.spin)*.14
+        for(let j=1;j<=3;j++){
+          satellite(e,i-j*tail*special.points/TAU,progress)
+          instance.position.copy(socket)
+          instance.scale.setScalar(r*(1-.23*j))
+          draw(light,e.cfg.color)
+        }
+      }
+      return
+    }
     const dash=e.attack==='dash'
     if(!dash&&e.attack!=='laser')return
     const charge=1-e.charge/e.duration
@@ -829,12 +879,12 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     }
   }
 
-  function fire(e,angle,speed,damage) {
+  function fire(e,angle,speed,damage,origin=muzzle) {
     if (rounds.length>=150) return
-    const v=e.target.clone().sub(muzzle).normalize().applyAxisAngle(up,angle)
+    const v=e.target.clone().sub(origin).normalize().applyAxisAngle(up,angle)
     const q=new THREE.Quaternion().setFromUnitVectors(forward,v)
     v.multiplyScalar(speed*(1.15+difficulty*.25))
-    rounds.push({p:muzzle.clone(),v,q,owner:e.id,color:e.cfg.color,damage:e.boss?damage*1.5:damage,source:e.position.clone(),
+    rounds.push({p:origin.clone(),v,q,owner:e.id,color:e.cfg.color,damage:e.boss?damage*1.5:damage,source:e.position.clone(),
       r:e.boss ? .23 : .118,life:5})
   }
 
@@ -842,8 +892,16 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     e.nextShot=.24
     const special=e.cfg.signature
     if(special?.beats){
-      const {speed,damage,angles}=special.beats[special.beats.length-e.volley]
-      for(const angle of angles)fire(e,angle,speed,damage)
+      const index=special.beats.length-e.volley
+      const {speed,damage,angles}=special.beats[index]
+      for(const [i,angle] of angles.entries()){
+        if(!special.points)fire(e,angle,speed,damage)
+        else{
+          satellite(e,index+i,1)
+          // A side muzzle must never emerge on the far side of cover.
+          fire(e,angle,speed,damage,blocked(walls,muzzle,socket,.09)?muzzle:socket)
+        }
+      }
       e.nextShot=special.interval
       e.recoil=1
     }else if(e.attack==='spiral') {
@@ -865,7 +923,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     }else{
       for(let i=-1;i<=1;i++)fire(e,i*.18+(1-e.volley)*.13,13,9)
     }
-    onSound(e.boss?'bossShot':'enemyShot')
+    if(!special?.sound||e.volley===special.beats.length)onSound(special?.sound??(e.boss?'bossShot':'enemyShot'))
     e.volley--
   }
 
@@ -1050,7 +1108,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
       tint.setHex(e.cfg.color).multiplyScalar(.015+charge*.37*glow)
       if(e.chill>0){
         // Pulse while chilled, then melt away over the final quarter second.
-        const frost=Math.min(1,e.chill*4)*(.33+.06*Math.sin(elapsed*8))
+        const frost=e.frozen>0?.94:Math.min(1,e.chill*4)*(.33+.06*Math.sin(elapsed*8))
         tint.g+=frost*.61
         tint.b+=frost
       }
@@ -1124,6 +1182,12 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     const p=e.position
     const dx=player.x-p.x, dz=player.z-p.z
     const dist=Math.hypot(dx,dz)||.001
+    // Stop ordinary attack clocks alongside movement. A boss keeps
+    // telegraphing its move and is only slowed by the underlying chill.
+    if(e.frozen>0&&!e.boss){
+      animate(e,dt,0,dist)
+      return
+    }
     muzzle.copy(p)
     muzzle.y+=e.aimHeight
     if(e.guardUntil){
@@ -1355,9 +1419,9 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
   function frame(){
     return {time:compact(time),serial,total,expanded,
       units:list.map(e=>{
-        // Bit zero indicates nearby support. The remaining bits hold frost
-        // duration in 50 ms steps without extending every unit record.
-        const status=Number(!!e.boosted)|(Math.round((e.chill||0)*20)<<1)
+        // Bit zero indicates nearby support, bits 1–7 chill duration in
+        // 50 ms steps and bit 8 the stronger ice coating.
+        const status=Number(!!e.boosted)|(Math.round((e.chill||0)*20)<<1)|(e.frozen>0?256:0)
         const row=[e.id,compact(e.position.x),compact(e.position.z),compact(e.model.rotation.y),
           Math.ceil(e.hp),e.maxHp,compact(e.flash),compact(e.recoil),status]
         if(e.charge||e.dash||e.volley)row.push(e.attack,compact(e.charge),e.duration,compact(e.dash),e.volley,
@@ -1385,7 +1449,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
       e.position.z=z
       e.model.rotation.y=yaw
       e.target.set(tx,ty,tz)
-      Object.assign(e,{hp,maxHp,flash:flash+dt,recoil:recoil+dt*4.4,boosted:!!(status&1),chill:(status>>1)/20,
+      Object.assign(e,{hp,maxHp,flash:flash+dt,recoil:recoil+dt*4.4,boosted:!!(status&1),chill:((status>>1)&127)/20,frozen:!!(status&256),
         attack,charge,duration,dash,volley})
       animate(e,dt,speed,10)
       if(charge>0)drawAim(e)
