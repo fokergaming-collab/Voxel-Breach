@@ -1,86 +1,190 @@
 import {rankProgress} from './rankProgress.js'
 import {normalizeName} from './rankRules.js'
+import {accountName,profile,activateProfile,guestData,imported,synced,retryLocal} from './profileStore.js'
 
-const storage='vb1.ranking',offline='vb1.offline'
-const unavailable='Nie udało się połączyć z rankingiem. Spróbuj ponownie lub zagraj offline.'
-const storageError='Włącz zapisywanie danych w przeglądarce lub zagraj offline.'
-function profile(){
+const legacyKey='vb1.ranking',offline='vb1.offline',rememberKey='vb1.signedIn'
+const messages={
+  unavailable:'Brak połączenia z serwerem. Spróbuj ponownie.',
+  credentials:'Nieprawidłowa nazwa gracza lub hasło.',
+  session:'Sesja wygasła. Zaloguj się ponownie.',
+  claim:'Nie udało się potwierdzić profilu. Jeśli masz już hasło, wybierz logowanie.',
+  taken:'Ta nazwa jest już zajęta. Wybierz inną.',
+  busy:'Za dużo prób. Odczekaj kilka minut i spróbuj ponownie.',
+  stale:'Na innym urządzeniu jest nowszy zapis.',
+  profile:'Nie udało się zapisać profilu. Sprawdź dane zapisów.',
+  action:'Nie udało się wysłać danych. Sprawdź rozmiar zapisów.'
+}
+export function legacyProfile(){
   try{
-    const data=JSON.parse(localStorage.getItem(storage))
-    if(/^[a-f0-9]{64}$/.test(data?.token))return {name:normalizeName(data.name),token:data.token}
+    const data=JSON.parse(localStorage.getItem(legacyKey))
+    const name=normalizeName(data?.name)
+    if(/^[a-f0-9]{64}$/.test(data?.token))return {name,token:data.token}
   }catch{}
-  return null
 }
-function remember(data){
-  try{localStorage.setItem(storage,JSON.stringify(data))}catch{throw new Error(storageError)}
+async function request(input,options={}){
+  let response,data
+  try{
+    response=await fetch('/api/ranking',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),
+      signal:AbortSignal.timeout(16000),...options
+    })
+    data=await response.json()
+  }catch{throw new Error(messages.unavailable)}
+  if(!response.ok){
+    const reason=input.action==='recover'&&data.error==='credentials'?'Nazwa gracza lub kod odzyskiwania są nieprawidłowe.':messages[data.error]
+    throw Object.assign(new Error(reason||messages.unavailable),{kind:data.error})
+  }
+  return data
 }
-function registration(){
-  const saved=profile()
-  if(saved)return saved
-  const bytes=crypto.getRandomValues(new Uint8Array(32))
-  const device={token:Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('')}
-  // Persist before sending so a timeout during registration is recoverable.
-  remember(device)
-  return device
+function remember(value){
+  // The actual session is an HttpOnly cookie. This marker only controls
+  // whether to show the login page while booting.
+  try{
+    sessionStorage.removeItem(offline)
+    if(value)localStorage.setItem(rememberKey,'1')
+    else localStorage.removeItem(rememberKey)
+  }catch{}
 }
-
-export function ranking(stats,render,onConflict){
-  let latest=0,cached,stamp=0,lastSent
-  const name=()=>profile()?.name
+export function ranking(stats,render,onStatus){
+  let cached,stamp=0,pending,release
+  // Tabs share cookies and the local backup. Only one can edit at a time.
+  async function lock(){
+    if(!navigator.locks||release)return
+    await new Promise((resolve,reject)=>{
+      navigator.locks.request('vb1.profile',{ifAvailable:true},held=>{
+        if(!held)return reject(Error('Konto jest otwarte w innej karcie. Zamknij ją i odśwież stronę.'))
+        return new Promise(done=>{release=done;resolve()})
+      }).catch(reject)
+    })
+  }
+  function unlock(){
+    release?.()
+    release=null
+    cached=null
+  }
+  window.addEventListener('pagehide',unlock)
   function skipped(){
     try{return sessionStorage.getItem(offline)==='1'}catch{return false}
   }
   function skip(){
     try{sessionStorage.setItem(offline,'1')}catch{}
   }
-  async function load(offset=0,limit=50,account=profile()){
-    const progress=account?.name?rankProgress(stats):null
-    const body=progress?JSON.stringify({...account,progress}):null
-    const seq=++latest
-    let response,data
+  function returning(){
+    try{return !!localStorage.getItem(rememberKey)}catch{return false}
+  }
+  async function restore(){
+    await lock()
+    try{activateProfile(await request({action:'session'}))}
+    catch(error){
+      unlock()
+      if(error.kind==='session')remember(false)
+      throw error
+    }
+  }
+  async function authenticate(input){
+    const legacy=legacyProfile()
+    const claim=input.action==='claim'
+    if(claim&&(!legacy||legacy.name&&input.name!==legacy.name))throw Error(messages.claim)
+    if(claim||input.action==='register'){
+      // An existing 2.9.1 save belongs only to its original name.
+      const transfer=claim||!legacy?.name
+      if(claim)input.token=legacy.token
+      try{input.cloud=transfer?guestData():{}}
+      catch{throw Error(messages.profile)}
+      input.progress=rankProgress(transfer?stats:{})
+      if(!transfer)input.progress.classes=input.progress.skins=0
+    }
+    if(input.action!=='rotate')await lock()
+    let result
+    try{result=await request(input)}
+    finally{
+      if(input.action==='recover'||(!result&&input.action!=='rotate'))unlock()
+    }
+    if(input.action==='recover'||input.action==='rotate')return result
+    remember(true)
+    activateProfile(result)
+    if(input.cloud)imported(input.cloud)
+    if(claim||!legacy?.name&&input.action==='register'){
+      try{localStorage.removeItem(legacyKey)}catch{}
+    }
+    cached=null
+    return result
+  }
+  async function send(player,leaving){
+    const changes=player.changes
+    const input={action:'sync',name:player.name,revision:player.revision,cloud:player.cloud,progress:rankProgress(stats)}
+    player.syncing=true
+    onStatus()
     try{
-      response=await fetch('/api/ranking?offset='+offset+'&limit='+limit,{
-        method:body?'POST':'GET',body,keepalive:true,signal:AbortSignal.timeout(9000),
-        headers:body?{'Content-Type':'application/json'}:{}
-      })
-      data=await response.json()
-    }catch{throw new Error(unavailable)}
-    if(response.status===409){
-      const error='Ta nazwa jest już zajęta. Wybierz inną.'
-      if(account.name===name()){
-        remember({token:account.token})
-        onConflict(error)
+      const data=await request(input,{keepalive:leaving&&JSON.stringify(input).length<60000})
+      synced(player,changes,data.revision)
+      player.failure=null
+      cached=null
+    }catch(error){
+      player.failure=error
+      if(error.kind==='stale'){
+        const latest=await request({action:'session'})
+        if(latest.name===player.name){
+          if(JSON.stringify(latest.cloud)===JSON.stringify(player.cloud)){
+            synced(player,player.changes,latest.revision)
+            player.failure=null
+            return
+          }
+          player.conflict=latest
+        }
       }
-      throw new Error(error)
+      throw error
+    }finally{
+      player.syncing=false
+      onStatus()
     }
-    if(!response.ok||!Array.isArray(data.rows)||body&&!normalizeName(data.me?.name))throw new Error(unavailable)
-    if(body&&profile()?.token===account.token&&name()!==data.me.name){
-      remember({token:account.token,name:data.me.name})
+  }
+  async function sync(leaving=false){
+    if(pending)await pending
+    const player=profile()
+    if(!player?.dirty)return
+    if(player.conflict)throw new Error(messages.stale)
+    if(!pending)pending=send(player,leaving).finally(()=>{pending=null})
+    await pending
+  }
+  function flush(leaving=false){return sync(leaving).catch(()=>{})}
+  async function logout(){
+    await sync()
+    await request({action:'logout'})
+    remember(false)
+    activateProfile(null)
+    unlock()
+  }
+  async function resolve(useRemote){
+    const remote=profile().conflict
+    if(useRemote)activateProfile(remote,false)
+    else{retryLocal();await sync()}
+    cached=null
+  }
+  async function load(offset=0,limit=50){
+    await flush()
+    const name=accountName()
+    const response=await fetch('/api/ranking?offset='+offset+'&limit='+limit,{
+      credentials:name?'same-origin':'omit',signal:AbortSignal.timeout(9000)
+    })
+    const data=await response.json()
+    if(!response.ok||!Array.isArray(data.rows)||name!==accountName())throw new Error(messages.unavailable)
+    if(data.me?.name!==name&&name){
+      profile().failure=Object.assign(new Error(messages.session),{kind:'session'})
+      onStatus()
+      data.me=null
     }
-    if(seq===latest){
-      lastSent=JSON.stringify(progress)
+    if(!offset){
       stamp=Date.now()
-      if(offset===0)cached={...data,rows:data.rows.slice(0,10)}
-      else cached=null
+      cached={...data,rows:data.rows.slice(0,10)}
     }
     return data
   }
-  async function join(input){
-    const device=navigator.locks?await navigator.locks.request(storage,registration):registration()
-    await load(0,10,{...device,name:device.name||input})
-    try{sessionStorage.removeItem(offline)}catch{}
-  }
-  function changed(){
-    return name()&&lastSent!==JSON.stringify(rankProgress(stats))
-  }
   async function refresh(force=false){
-    if(!force&&cached&&!changed()&&Date.now()-stamp<30000)return render(cached)
+    if(!force&&cached&&!profile()?.dirty&&Date.now()-stamp<30000)return render(cached)
     if(!cached)render(null)
     try{render(await load(0,10))}
     catch{cached=null;render({error:true})}
   }
-  function flush(){
-    if(changed())load(0,10).catch(()=>{})
-  }
-  return {name,join,skipped,skip,refresh,flush,load}
+  return {name:accountName,authenticate,restore,returning,logout,unlock,skipped,skip,refresh,flush,sync,resolve,load}
 }

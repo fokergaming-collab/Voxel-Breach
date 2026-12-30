@@ -1,3 +1,4 @@
+import {gameStorage,accountName} from './profileStore.js'
 import {WEAPONS} from './arsenal.js'
 import {LAST_LEVEL} from './campaign.js'
 import {freshRun,isStarterChest,loot,stageHasChest} from './progression.js'
@@ -94,7 +95,7 @@ export function restoreGame(g,data,discovered=[]){
 export function readSlot(slot){
   if(!slots.includes(slot))return null
   try{
-    const data=JSON.parse(localStorage.getItem(key(slot)))
+    const data=JSON.parse(gameStorage.getItem(key(slot)))
     return valid(data)?data:null
   }catch{return null}
 }
@@ -103,14 +104,14 @@ export function saveSlot(slot,game){
   try{
     const data=snapshotGame(game)
     if(!valid(data))return false
-    localStorage.setItem(key(slot),JSON.stringify(data))
+    gameStorage.setItem(key(slot),JSON.stringify(data))
     return true
   }catch{return false}
 }
 export function eraseSlot(slot){
   if(!slots.includes(slot))return false
   try{
-    localStorage.removeItem(key(slot))
+    gameStorage.removeItem(key(slot))
     return true
   }catch{return false}
 }
@@ -137,7 +138,7 @@ function cartridge(slot){
 function slotCard(slot,active){
   const data=readSlot(slot),r=data?.run
   let broken=false
-  try{broken=!data&&localStorage.getItem(key(slot))!==null}catch{}
+  try{broken=!data&&gameStorage.getItem(key(slot))!==null}catch{}
   const stamp=new Date(data?.written)
   const date=r?`${two(stamp.getDate())}.${two(stamp.getMonth()+1)}.${stamp.getFullYear()} · ${two(stamp.getHours())}:${two(stamp.getMinutes())}`:''
   return `<div class="save-file${active===slot?' current':''}">
@@ -159,7 +160,7 @@ export function slotsPage(active=0){
     ${title}
     <h2 id="save-head">Wybierz zapis</h2>
     <div class="save-grid">${slots.map(n=>slotCard(n,active)).join('')}</div>
-    <p>Zapisy są przechowywane w tej przeglądarce.</p>
+    ${accountName()?`<p><button class="slotAccount" data-action="account">${icon('Users')} ${accountName()} · Moje konto</button></p>`:'<p>Zapisy są przechowywane w tej przeglądarce.</p>'}
   </section>`
 }
 export function resetPage(slot){

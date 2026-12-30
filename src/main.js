@@ -6,7 +6,8 @@ import './saves.css'
 import './classes.css'
 import './revenge.css'
 import {ranking} from './ranking.js'
-import {loginPage,mountLogin} from './rankLogin.js'
+import {loginPage,mountLogin,accountButton,accountPage,mountAccount,updateAccount} from './rankLogin.js'
+import {gameStorage,profile,activateProfile} from './profileStore.js'
 import {mountRanking,rankingPage,mountDetails} from './rankView.js'
 import {skillPage,mountSkills} from './skillTree.js'
 import {skillProfile,skillValues,earnedPoints} from './skills.js'
@@ -24,7 +25,7 @@ import {radar,paintKey} from './radar.js'
 import {MouseLook,movement} from './motion.js'
 import {migrateSound,defaults,configPage,paintSight} from './settings.js'
 import {lootPage,startReel,startDropEffects} from './reward.js'
-import {equippedSkin} from './mastery.js'
+import {equippedSkin,loadMastery} from './mastery.js'
 import {Game} from './game.js'
 import {WEAPONS} from './weapons.js'
 import {freshRun,deal,equipDrop,weaponStats,applySkills,weaponRarity} from './progression.js'
@@ -33,12 +34,12 @@ import {sfx,unlockSound,mix,stopScore,playScore,menuMusic} from './audio.js'
 import { $,initUI,updateFullscreen,btn,panel,controlsPage,scorePage,catalogWeapons,armoryPage,cardsPage,pausePage,endPage,coopPage,lobbyPage } from './ui.js'
 
 function read(key,defaults){
-  try{return {...defaults,...JSON.parse(localStorage.getItem('vb1.'+key))}}catch{return defaults}
+  try{return {...defaults,...JSON.parse((key==='stats'?gameStorage:localStorage).getItem('vb1.'+key))}}catch{return defaults}
 }
 function persist(key,obj){
-  try{localStorage.setItem('vb1.'+key,JSON.stringify(obj));return true}catch{return false}
+  try{(key==='stats'?gameStorage:localStorage).setItem('vb1.'+key,JSON.stringify(obj));return true}catch{return false}
 }
-const stats=read('stats',{runs:0,best:0,lvl:0,bosses:0,kills:0,streak:0,unlocked:['pistol']})
+const stats={}
 const prefs=migrateSound(read('settings',defaults))
 let scope=false
 const mouse=new MouseLook()
@@ -47,8 +48,14 @@ const trigger=()=>{
   if(game.reloading||game.opening||game.transition||game.slash||game.item.ammo<=0)return
   input.tap=input.fire=true
 }
-stats.classes=ownedClasses(stats)
-stats.newClasses=Array.isArray(stats.newClasses)?stats.newClasses.filter(id=>stats.classes.includes(id)):[]
+function loadStats(){
+  for(const key of Object.keys(stats))delete stats[key]
+  Object.assign(stats,read('stats',{runs:0,best:0,lvl:0,bosses:0,kills:0,streak:0,unlocked:['pistol']}))
+  stats.classes=ownedClasses(stats)
+  stats.newClasses=Array.isArray(stats.newClasses)?stats.newClasses.filter(id=>stats.classes.includes(id)):[]
+  loadMastery()
+}
+loadStats()
 function save(){return persist('stats',stats)}
 function saveProgress(previous){
   const gained=earnedPoints(stats)-previous
@@ -80,24 +87,37 @@ let cardPress=null, cardsReadyAt=0
 const preview=previewer()
 let roll,stopPreview,chosen,confirmPurchase,previewGun
 initUI()
-const board=ranking(stats,mountRanking($('menu'),openRanking),reason=>{
-  if(!running)login(reason)
-  else notice(reason)
-})
+$('menuTools').insertAdjacentHTML('afterbegin',accountButton())
+const status=()=>updateAccount($('accountButton'))
+const board=ranking(stats,mountRanking($('menu'),openRanking),status)
+$('accountButton').onclick=account
+function account(){
+  if(!profile())return login()
+  show('account',accountPage())
+  mountAccount($('screen'),board,{login,exit:enterProfile,reload:account})
+}
+function enterProfile(){
+  slot=0
+  loadStats()
+  status()
+  if(profile()?.conflict)return account()
+  show('slots',slotsPage())
+  board.flush()
+}
 function openRanking(){
   sfx('click')
   show('ranking',rankingPage())
   mountDetails($('screen'),board.load,board.name()?null:()=>login())
 }
 function login(reason){
+  slot=0
+  board.unlock()
+  activateProfile(null)
+  loadStats()
   show('login',loginPage())
-  const enter=()=>slot?show('home'):show('slots',slotsPage())
-  mountLogin($('screen'),async name=>{
-    await board.join(name)
-    enter()
-  },()=>{
+  mountLogin($('screen'),board,enterProfile,()=>{
     board.skip()
-    enter()
+    enterProfile()
   },reason)
 }
 // Batch writes during long games. Local stats survive a failed sync and are
@@ -105,10 +125,9 @@ function login(reason){
 setInterval(()=>{
   if(document.hidden)return
   if(state==='home')board.refresh()
-  else if(running)board.flush()
+  else board.flush()
 },300000)
 window.addEventListener('online',()=>state==='home'?board.refresh(true):board.flush())
-window.addEventListener('pagehide',board.flush)
 function showMixer(open){
   $('menuAudio').hidden=!open
   $('speaker').setAttribute('aria-expanded',String(open))
@@ -125,7 +144,11 @@ function updateMusic(){
 }
 paintSight(prefs)
 savePrefs()
-if(board.name()||board.skipped())show('slots',slotsPage())
+if(board.skipped())enterProfile()
+else if(board.returning()){
+  show('login','<section class="panel centered">Wczytywanie profilu…</section>')
+  board.restore().then(enterProfile,error=>login(error.message))
+}
 else login()
 function notice(s){
   $('notice').textContent=s
@@ -146,6 +169,7 @@ function show(next,html=''){
   updateMusic()
   const playing=next==='playing'
   if(next==='home'){
+    status()
     board.refresh()
     const r=readSlot(slot)?.run
     showBalance()
@@ -195,6 +219,11 @@ function pause(){
   paintKey($('pauseKey'),game.arena)
 }
 function back(){
+  if(state==='account'&&!slot){
+    if(profile()?.conflict)return
+    show('slots',slotsPage())
+    return
+  }
   if(state==='reset'){show('slots',slotsPage(slot));return}
   if(state==='slots'&&!slot)return
   if(state==='lobby'||state==='connecting'){closeRoom();activate('coop');return}
@@ -221,20 +250,22 @@ function checkpoint(announce=false){
   lastSave=performance.now()
   if(game.run.chestPreview)return true
   const ok=saveSlot(slot,game)
-  if(announce)notice(ok?'Zapisano grę • Zapis 0'+slot:
+  if(ok&&(announce||profile()?.storageError)&&profile()){
+    board.sync().then(()=>{if(announce)notice('Zapisano w chmurze • Zapis 0'+slot)},error=>notice(error.message))
+  }else if(announce)notice(ok?'Zapisano grę • Zapis 0'+slot:
     game.run.hp<=0?'Poczekaj na powrót do walki.':'Nie udało się zapisać gry. Sprawdź pamięć przeglądarki.')
   return ok
 }
 function finish(won,killer=game.lastKiller){
   if(!running)return
   running=false
-  board.flush()
   const guest=game.coop?.guest
   if(!guest){
     if(!game.run.chestPreview)eraseSlot(slot)
     room?.send({type:'end',won,killer})
   }
   if(!won&&!game.run.sandbox)loseRevenge(killer,game.run.stage)
+  board.flush()
   const result=endPage(game.run,won,guest)
   closeRoom()
   show(won?'won':'dead',result)
@@ -458,6 +489,7 @@ function activate(a){
   }
   if(/^erase[123]$/.test(a)&&state==='reset'){
     if(!eraseSlot(Number(a.at(-1))))notice('Nie udało się usunąć zapisu.')
+    board.flush()
     show('slots',slotsPage(slot))
     return
   }
@@ -497,6 +529,7 @@ function activate(a){
   }
   if(a.startsWith('view')){armory(Number(a.slice(4)));return}
   switch(a){
+    case 'account':account();break
     case 'wallet':browseClasses(classes.find(c=>!available(c,stats))??selectedClass(stats));break
     case 'skills':
       show('skills',skillPage())
@@ -574,6 +607,16 @@ function activate(a){
   }
 }
 window.addEventListener('storage',e=>{
+  if(profile()&&e.key==='vb1.signedIn'&&!e.newValue){
+    checkpoint()
+    running=false
+    closeRoom()
+    game?.cleanup()
+    returnPage='home'
+    login('Wylogowano w innej karcie.')
+    return
+  }
+  if(profile())return
   if(e.key!=='vb1.revenge')return
   stats.classes=ownedClasses(stats)
   if(state==='home')showBalance()
@@ -639,7 +682,8 @@ document.addEventListener('visibilitychange',()=>{
   if(state==='playing')pause()
   checkpoint()
 })
-window.addEventListener('pagehide',()=>{checkpoint();room?.close()})
+window.addEventListener('pagehide',()=>{checkpoint();board.flush(true);room?.close()})
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 window.addEventListener('resize',()=>game?.resize())
 window.addEventListener('contextmenu',e=>e.preventDefault())
 document.addEventListener('mousemove',e=>{
@@ -673,6 +717,7 @@ document.addEventListener('wheel',e=>{
 },{passive:false})
 document.addEventListener('keyup',e=>input.keys.delete(e.code))
 document.addEventListener('keydown',e=>{
+  if($('screen').inert||state==='login')return
   const code=e.code
   if(!$('menuAudio').hidden){
     if(code==='Escape'){
@@ -719,7 +764,7 @@ document.addEventListener('keydown',e=>{
   if(code==='Escape'){
     if(state==='showcase'||state==='previewReel')adminPanel(previewGun)
     else if(state==='pause')resume()
-    else if(['ranking','skills','classes','settings','stats','arsenal','controls','leave','admin','slots','reset','coop','lobby','connecting'].includes(state))back()
+    else if(['ranking','account','skills','classes','settings','stats','arsenal','controls','leave','admin','slots','reset','coop','lobby','connecting'].includes(state))back()
   }else if(state==='pause'&&code==='KeyP')resume()
   else if(state==='home'&&code==='Enter'&&document.activeElement===document.body)activate('play')
   else if(state==='classes'&&code.startsWith('Arrow')){

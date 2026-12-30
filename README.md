@@ -1,19 +1,28 @@
-# Voxel Breach 2.9.1
+# Voxel Breach 3.0.0
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
 Voxel Breach to strzelanka roguelike z widokiem z pierwszej osoby. Graj solo lub zaproś do trzech znajomych. Przejdź przez 100 proceduralnie generowanych aren, pokonaj 10 bossów i wejdź do ostatniego portalu. Gra wymaga przeglądarki z WebGL 2.
 
-## Ranking graczy w wersji 2.9.1
+## Konta i zapisy w chmurze
 
-Przy pierwszym uruchomieniu wybierz unikalną nazwę (3–16 znaków, w tym przynajmniej jedna litera). Możesz używać polskich liter, cyfr, myślnika i podkreślenia. Wielkość liter nie zmienia właściciela nazwy. Gra zapamiętuje profil bez hasła w tej przeglądarce. Wszystkie trzy zapisy korzystają z jednego profilu, a dotychczasowe osiągnięcia wliczają się do wyniku. **Graj offline** pozwala pominąć logowanie. Do rankingu możesz dołączyć później z jego pełnego widoku.
+**Masz już nick z wersji 2.9.1?** Otwórz grę w dotychczasowej przeglądarce na tym samym adresie. Na ekranie **Zabezpiecz profil** wpisz dwukrotnie nowe hasło. Gra sprawdzi klucz zapisany przy wyborze nazwy i przeniesie lokalne postępy do konta. Zachowasz nick i dotychczasowe rekordy. Przed migracją nie usuwaj danych witryny. Sama nazwa nie wystarcza do potwierdzenia własności.
+
+Nowy gracz wybiera **Rejestracja**, podaje unikalny nick (3–16 znaków, w tym przynajmniej jedna litera) i hasło (12–128 znaków). Dozwolone znaki w nicku to litery polskie i angielskie, cyfry, myślnik i podkreślenie. Wielkość liter w nazwie nie ma znaczenia.
+
+1. Zapisz **jednorazowy kod odzyskiwania** poza grą. Nie podawaj go innym osobom. Na ekranie **Nie pamiętam hasła** podaj nick, kod i nowe hasło. Gra wyloguje wszystkie urządzenia oraz wyświetli nowy kod. Możesz też wygenerować nowy kod w panelu konta po potwierdzeniu hasłem.
+2. Na innym urządzeniu wybierz **Logowanie**. **Zapamiętaj mnie** utrzymuje sesję do 30 dni. Na wspólnym komputerze odznacz tę opcję i wyloguj się po grze. Menu konta otworzysz przy wyborze zapisu lub przyciskiem z hełmem obok diamentów.
+3. Konto obejmuje trzy zapisy, statystyki, odkrycia, klasy, diamenty, zemsty, umiejętności i mistrzostwo broni. Przed zmianą komputera wybierz **Zapisz i wyjdź**, następnie sprawdź stan w **Moje konto**. Czerwona kropka sygnalizuje problem z synchronizacją. W razie konfliktu wybierz, którą wersję całego profilu zachować.
+4. **Graj offline** korzysta z osobnych danych gościa w przeglądarce. Pierwsza rejestracja na urządzeniu bez starszego profilu przenosi te zapisy do nowego konta. Logowanie do istniejącego konta pozostawia zapisy gościa oddzielnie. Ustawienia grafiki, dźwięku i sterowania zostają na urządzeniu.
+
+## Ranking graczy
 
 W prawym dolnym rogu menu znajdziesz **TOP 10** i swój wynik. Kliknij puchar, żeby przejrzeć całą tabelę, wskaż gracza, żeby zobaczyć jego odkrycia, albo wpisz numer miejsca. Kliknięcie **Twoje miejsce** przewija tabelę do Twojego wiersza. Na małych ekranach w pionie skrót do rankingu jest pod przyciskami menu.
 
 - Wynik to numer najdalszej osiągniętej areny × 100 pkt, 5 pkt za każdą eliminację, 25 pkt za każde odkrycie i dodatkowe 25 pkt za każdego bossa. Pokonanie bossa daje więc łącznie 30 pkt. Nowe zasady obejmują również wcześniejsze wyniki.
 - Odkrycia obejmują zdobyte bronie, kupione klasy, odblokowane umiejętności i zdobyte skórki broni. Sęp-12, Tytan, kolejne rangi tej samej umiejętności i trening nie dodają punktów.
 - Przy remisie decydują kolejno pokonani bossowie, eliminacje i nazwa gracza. Serwer wylicza wynik i zachowuje najwyższą wartość każdego licznika. Rozgrywka odbywa się w przeglądarce, więc serwer nie może potwierdzić autentyczności każdej eliminacji.
-- Publiczne są nazwa, miejsce, wynik i liczniki. Zapisy rozgrywek pozostają na urządzeniu. Wyczyszczenie danych witryny usuwa lokalny klucz profilu. Sama znajomość nazwy nie pozwala odzyskać dostępu ani przejąć cudzego wyniku. Inna przeglądarka lub komputer wymaga osobnej nazwy.
+- Publiczne są nazwa, miejsce, wynik i liczniki. Zawartość zapisów jest dostępna po zalogowaniu.
 - Postęp trafia do rankingu po powrocie do menu, na końcu gry i co 5 minut podczas rozgrywki, jeśli się zmienił. Po utracie połączenia gra ponawia synchronizację po jego odzyskaniu lub przy kolejnym wejściu do menu.
 
 ## Nowości w wersji 2.8.2
@@ -92,7 +101,7 @@ Po porażce w **Statystykach** zobaczysz imię oprawcy i miejsce rewanżu. W now
 
 Każdy z 46 modeli ma własne 30 poziomów. Za eliminację z tej broni dostajesz 10 XP, za elitę 30 XP, a za bossa 100 XP. Pierwszy awans kosztuje 30 XP, każdy kolejny o 10 więcej. Za każde z czterech wyzwań w **Arsenale** dostaniesz jednorazowo 250 XP. Postępy mistrzostwa są indywidualne również w drużynie.
 
-Na poziomach 5, 10, 15, 20, 25 i 30 odblokujesz kolejno skórki **Pustynia, Wojsko, Neon, Złoto, Diament i Otchłań**. W Arsenale wybierz próbkę, obejrzyj ją na modelu i kliknij **Załóż**. Animacja Otchłani respektuje systemowe ograniczenie ruchu. Mistrzostwo, klasy i diamenty pozostają po śmierci i są wspólne dla trzech zapisów w tej przeglądarce. Trening nie przyznaje nagród.
+Na poziomach 5, 10, 15, 20, 25 i 30 odblokujesz kolejno skórki **Pustynia, Wojsko, Neon, Złoto, Diament i Otchłań**. W Arsenale wybierz próbkę, obejrzyj ją na modelu i kliknij **Załóż**. Animacja Otchłani respektuje systemowe ograniczenie ruchu. Mistrzostwo, klasy i diamenty pozostają po śmierci i są wspólne dla trzech zapisów profilu. Trening nie przyznaje nagród.
 
 ## Nowości w wersji 2.3.0
 
@@ -104,7 +113,7 @@ Na poziomach 5, 10, 15, 20, 25 i 30 odblokujesz kolejno skórki **Pustynia, Wojs
 
 Przy uruchomieniu wybierz jeden z trzech zapisów myszą, dotykiem albo klawiszem 1, 2 lub 3. W menu wybierz **Graj solo** lub **Kontynuuj**. Numer zapisu w stopce otwiera ponownie wybór pliku. Przycisk **Zresetuj** wymaga potwierdzenia i usuwa tylko wybraną rozgrywkę.
 
-Podczas gry naciśnij **Esc** lub **P**. Przycisk **Zapisz grę** zachowa stan areny, postaci, broni, ulepszeń, apteczek i przeciwników. **Zapisz i wyjdź** przeniesie Cię do menu głównego. Gra zapisuje też postęp co 10 sekund i przy ukryciu karty. Po wczytaniu zapisu z przelotu rozpoczynasz na arenie. Śmierć całej drużyny lub zakończenie kampanii zwalnia miejsce na nową grę. Pliki, ustawienia i statystyki zostają w pamięci tej przeglądarki. Wyczyszczenie danych strony je usuwa.
+Podczas gry naciśnij **Esc** lub **P**. Przycisk **Zapisz grę** zachowa stan areny, postaci, broni, ulepszeń, apteczek i przeciwników. **Zapisz i wyjdź** przeniesie Cię do menu głównego. Gra zapisuje też postęp co 10 sekund i przy ukryciu karty. Po wczytaniu zapisu z przelotu rozpoczynasz na arenie. Śmierć całej drużyny lub zakończenie kampanii zwalnia miejsce na nową grę. Przed wyczyszczeniem danych witryny sprawdź synchronizację w panelu konta. Wyczyszczenie usuwa dane gościa i niewysłane zmiany.
 
 ## Kooperacja online
 
@@ -233,7 +242,7 @@ W grze solo otwórz **F7 → Teleport**, wybierz etap i kliknij **Skrzynia bez w
 
 Po otwarciu wieka taśma przesuwa się przez 6 sekund. Pod wskaźnikiem przechodzi 127–130 kart. Po zatrzymaniu widzisz wyróżnioną kartę przez 0,9 sekundy, a potem model 3D. Wskaźnik może trafić zarówno blisko środka, jak i tuż przy krawędzi karty. Od wersji 2.8.1 skrzynie w grze i podgląd w panelu administratora mają własne ustawienie ruchu. Domyślnie pełne efekty działają także przy systemowym ograniczeniu animacji. Włącz **Ustawienia → Gra → Ogranicz animacje skrzyń**, aby skrócić taśmę i wyłączyć smugi, rozbłyski oraz ruch nagrody. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania.
 
-Skrzynia oferuje model, którego nie masz w bieżącym ekwipunku. Nieodkryte modele dostają mnożnik wagi ×1,5. Wcześniejsze odkrycia pozostają w puli, o ile nie ma ich w bieżącym ekwipunku. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki w danej przeglądarce.
+Skrzynia oferuje model, którego nie masz w bieżącym ekwipunku. Nieodkryte modele dostają mnożnik wagi ×1,5. Wcześniejsze odkrycia pozostają w puli, o ile nie ma ich w bieżącym ekwipunku. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki na danym profilu.
 
 ## Uruchomienie lokalne
 
@@ -244,7 +253,9 @@ npm ci
 npm run dev -- --port 5187 --strictPort
 ```
 
-W trybie deweloperskim i w lokalnym podglądzie Vite zapisuje ranking w `.cache/ranking.sqlite`. Zmienna `VB_RANK_DB` pozwala wskazać inny plik lub użyć `:memory:` podczas testów. Wdrożenie na Vercelu wymaga połączenia projektu z prywatnym Vercel Blob. Funkcja `api/ranking.js` korzysta z uprawnień serwera, a pliki produkcji i podglądu są rozdzielone. Nie dodawaj klucza magazynu do zmiennych z prefiksem `VITE_`.
+W trybie deweloperskim i w lokalnym podglądzie Vite zapisuje konta i ranking w `.cache/ranking.sqlite`. Zmienna `VB_RANK_DB` pozwala wskazać inny plik lub użyć `:memory:` podczas testów. Wdrożenie na Vercelu wymaga połączenia projektu z prywatnym Vercel Blob. Funkcja `api/ranking.js` korzysta z uprawnień serwera, a pliki produkcji i podglądu są rozdzielone. Nie dodawaj klucza magazynu do zmiennych z prefiksem `VITE_`.
+
+Prywatny magazyn przechowuje skompresowane zapisy i weryfikatory haseł scrypt. Serwer przy pierwszym zapisie do pliku v2 pobiera istniejące profile z v1 i zachowuje oryginalny plik. Każdy odczyt rankingu pobiera na serwer cały plik, a zapis używa kontroli wersji. Przy większym ruchu przenieś konta do bazy z osobnymi rekordami. Limit prób logowania działa w ramach instancji funkcji.
 
 ## Sprawdzenie zmian
 
@@ -255,6 +266,7 @@ npm test
 node tests/balance.mjs
 npm run build
 node tests/ranking.mjs
+node tests/account.mjs
 ```
 
 Skrypt balansu porównuje 29 konfiguracji na trzech układach każdej badanej areny. Bot celuje automatycznie i nie zbiera apteczek. Test liczy obrażenia również po przekroczeniu maksymalnego zdrowia, więc ukończenie symulacji nie oznacza przeżycia walki.

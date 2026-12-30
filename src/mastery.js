@@ -1,6 +1,7 @@
+import {gameStorage} from './profileStore.js'
 import {arsenalById} from './arsenal.js'
 
-// Like the weapon collection, mastery belongs to this browser across all slots.
+// Mastery follows the selected profile across all three slots.
 const storageKey='vb1.mastery'
 export const finishes=['Fabryczna','Pustynia','Wojsko','Neon','Złoto','Diament','Otchłań']
 export const challenges=[
@@ -15,16 +16,17 @@ const threshold=level=>(level-1)*(30+5*(level-2))
 const cap=threshold(30)
 const bounded=(n,max)=>Number.isInteger(n)&&n>=0?Math.min(n,max):0
 let profile={},notify
-function load(){
+export function loadMastery(){
+  profile={}
   try{
-    const data=JSON.parse(localStorage.getItem(storageKey))
+    const data=JSON.parse(gameStorage.getItem(storageKey))
     profile=data&&typeof data==='object'&&!Array.isArray(data)?data:{}
   }catch{}
 }
-load()
-globalThis.addEventListener?.('storage',e=>{if(e.key===storageKey||e.key===null)load()})
+loadMastery()
+globalThis.addEventListener?.('storage',e=>{if(e.key===storageKey||e.key===null)loadMastery()})
 function save(){
-  try{localStorage.setItem(storageKey,JSON.stringify(profile))}catch{}
+  try{gameStorage.setItem(storageKey,JSON.stringify(profile))}catch{}
 }
 export function mastery(id){
   const xp=bounded(profile[id]?.xp,cap)

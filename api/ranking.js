@@ -1,13 +1,19 @@
 import {get,put,BlobPreconditionFailedError} from '@vercel/blob'
 import {rankingHandler} from '../server/ranking.js'
 
-const path=process.env.VERCEL_ENV==='production'?'ranking/v1.json':'ranking/preview-v1.json'
+const prefix=process.env.VERCEL_ENV==='production'?'ranking/':'ranking/preview-'
+const path=prefix+'v2.json'
 const options={access:'private',contentType:'application/json',addRandomSuffix:false}
 
 export default rankingHandler({
   async read(){
     const result=await get(path,{access:'private',useCache:false})
-    if(!result)return {players:[],version:null}
+    // Seed the first account transaction from the original ranking. Leave
+    // the old deployment and its unclaimed-name backup isolated from v2.
+    if(!result){
+      const old=await get(prefix+'v1.json',{access:'private',useCache:false})
+      return {players:old?await new Response(old.stream).json():[],version:null}
+    }
     if(!result.blob.etag)throw new Error('Missing ranking version')
     return {players:await new Response(result.stream).json(),version:result.blob.etag}
   },

@@ -1,5 +1,6 @@
+import {gameStorage} from './profileStore.js'
 import {classes,CLASS_PRICE} from './classes.js'
-// The contract travels with a run, while the balance belongs to the browser.
+// The contract travels with a run, while the balance belongs to the profile.
 // Only numeric name indexes and catalogue keys cross the network.
 const storage='vb1.revenge', reward=250
 const names=["Khar'Zul","Vex'Ar","Malek","Vor'Kesh","Orrak","Kryss","Dra'Kor","Erebus","Nox","Ner'Val","Rhaz","Drek"]
@@ -14,7 +15,7 @@ export const revengeName=r=>names[r.mark%names.length]
 const title=r=>titles[Math.floor(r.mark/names.length)]
 function read(){
   try{
-    const data=JSON.parse(localStorage.getItem(storage))
+    const data=JSON.parse(gameStorage.getItem(storage))
     if(Number.isSafeInteger(data?.balance)&&data.balance>=0&&Array.isArray(data.claimed)){
       if(!validRevenge(data.pending))data.pending=null
       return data
@@ -23,7 +24,7 @@ function read(){
   return {balance:0,claimed:[],pending:null}
 }
 function write(data){
-  try{localStorage.setItem(storage,JSON.stringify(data));return true}catch{return false}
+  try{gameStorage.setItem(storage,JSON.stringify(data));return true}catch{return false}
 }
 export function diamonds(){return read().balance}
 // Keep old purchases recorded in vb1.stats. Store new unlocks alongside their

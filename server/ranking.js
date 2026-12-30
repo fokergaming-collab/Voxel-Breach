@@ -1,39 +1,10 @@
-import {createHash} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
-import {nameKey,normalizeName,validateProgress,mergeProgress,rankPlayers} from '../src/rankRules.js'
+import {nameKey,rankPlayers} from '../src/rankRules.js'
+import {accountAction,currentAccount,fail,sessionKey} from './accounts.js'
 
-// Only the browser knows the original random key. The public projection never
-// contains the key or its digest, including when a player asks for their row.
-function submission(data){
-  const name=normalizeName(data?.name),progress=validateProgress(data?.progress)
-  if(!name||!progress||typeof data.token!=='string'||!/^[a-f0-9]{64}$/.test(data.token))return null
-  const owner=createHash('sha256').update(data.token).digest('hex')
-  return {owner,name,...progress}
-}
-
-async function update(store,player){
-  for(let attempt=0;attempt<6;attempt++){
-    const {players,version}=await store.read()
-    if(!player)return {players}
-    const current=players.find(p=>p.owner===player.owner)
-    if(current){
-      // Reusing a browser key always returns its original profile, even if a
-      // previous registration response was lost or another tab won the race.
-      const merged=mergeProgress(current,player)
-      if(Object.keys(merged).every(k=>current[k]===merged[k]))return {players,name:current.name}
-      Object.assign(current,merged)
-    }else{
-      if(players.some(p=>nameKey(p.name)===nameKey(player.name)))return null
-      players.push(player)
-    }
-    if(await store.write(version,players))return {players,name:current?.name??player.name}
-    await delay((10+Math.random()*20)*2**attempt)
-  }
-  throw new Error('Ranking busy')
-}
-
+const actions=new Set(['register','claim','login','recover','rotate','session','sync','logout'])
 async function body(req){
-  const limit=2048
+  const limit=1024*1024
   if(!/^application\/json(?:;|$)/i.test(req.headers['content-type'])||Number(req.headers['content-length'])>limit)return
   if(req.body!==undefined){
     const data=req.body
@@ -50,31 +21,66 @@ async function body(req){
   return JSON.parse(Buffer.concat(chunks).toString())
 }
 
-export function rankingHandler(store){
-  return async (req,res)=>{
-    const reply=(status,data)=>{
-      res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store'})
-      res.end(JSON.stringify(data))
+// Bound authentication bursts per instance, separately from gameplay saves.
+function limiter(){
+  const buckets=new Map()
+  return (req,input)=>{
+    if(['session','sync','logout'].includes(input.action))return false
+    const ip=process.env.VERCEL?req.headers['x-forwarded-for']:req.socket?.remoteAddress
+    const now=Date.now()
+    for(const [id,b] of buckets)if(b.until<=now)buckets.delete(id)
+    function exceeded(id,limit){
+      const b=buckets.get(id)??{count:0,until:now+5*60*1000}
+      if(buckets.size>=5000&&!buckets.has(id))return true
+      buckets.set(id,b)
+      return ++b.count>limit
     }
-    if(req.method!=='GET'&&req.method!=='POST')return reply(405,{error:'method'})
-    if(req.headers['sec-fetch-site']==='cross-site')return reply(403,{error:'origin'})
+    return exceeded(ip,50)||exceeded(ip+':'+nameKey(input.name),12)
+  }
+}
+
+async function processRequest(req,store,limited){
+  if(req.method!=='GET'&&req.method!=='POST')return fail(405,'method')
+  const site=req.headers['sec-fetch-site']
+  if(site==='cross-site')return fail(403,'origin')
+  const key=sessionKey(req)
+  if(req.method==='GET'){
     const params=new URL(req.url,'http://localhost').searchParams
     const limit=Number(params.get('limit')??10),offset=Number(params.get('offset')??0)
-    if(!Number.isSafeInteger(offset)||offset<0||![10,50].includes(limit))return reply(400,{error:'page'})
-    let player
-    if(req.method==='POST'){
-      try{player=submission(await body(req))}catch{}
-      if(!player)return reply(400,{error:'profile'})
-    }
-    try{
-      const result=await update(store,player)
-      if(!result)return reply(409,{error:'taken'})
-      const ranked=rankPlayers(result.players)
-      const me=result.name?ranked.find(row=>row.name===result.name):null
-      return reply(200,{rows:ranked.slice(offset,offset+limit),offset,total:ranked.length,me})
-    }catch(error){
+    if(!Number.isSafeInteger(offset)||offset<0||![10,50].includes(limit))return fail(400,'page')
+    const {players}=await store.read()
+    const active=currentAccount(players,key)
+    const ranked=rankPlayers(players)
+    const me=active?ranked.find(row=>row.name===active.name):null
+    return {data:{rows:ranked.slice(offset,offset+limit),offset,total:ranked.length,me}}
+  }
+  if(site&&site!=='same-origin'&&site!=='none')return fail(403,'origin')
+  if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)return fail(403,'origin')
+  let input
+  try{input=await body(req)}catch{}
+  if(!actions.has(input?.action))return fail(400,'action')
+  if(limited(req,input))return fail(429,'busy')
+  if(input.action==='session'&&!key)return fail(401,'session')
+  for(let attempt=0;attempt<6;attempt++){
+    const {players,version}=await store.read()
+    const result=await accountAction(players,key,input)
+    if(!result.write||await store.write(version,players))return result
+    await delay((10+Math.random()*20)*2**attempt)
+  }
+  return fail(503,'unavailable')
+}
+
+export function rankingHandler(store){
+  const limited=limiter()
+  return async (req,res)=>{
+    let result
+    try{result=await processRequest(req,store,limited)}
+    catch(error){
       console.error('Ranking unavailable',error.name)
-      return reply(503,{error:'unavailable'})
+      result=fail(503,'unavailable')
     }
+    if(result.header)res.setHeader('Set-Cookie',result.header)
+    res.writeHead(result.status??200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store'})
+    res.end(JSON.stringify(result.data))
   }
 }
