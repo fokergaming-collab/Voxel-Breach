@@ -85,40 +85,42 @@ async function open(name,peers){
   await page.click('#rankSubmit')
   await page.click('#codeContinue')
   await click(page,'slot1')
-  await click(page,'coop')
   return page
 }
 
-async function match(mode,size){
-  const peers=new Map(),players=[]
-  const names=Array.from({length:size},(_,i)=>mode+'_P'+(i+1))
-  const host=await open(names[0],peers)
-  players.push(host)
+async function launch(players,resuming){
+  const host=players[0],size=players.length
+  await click(host,resuming?'play':'coop')
   await click(host,'create')
   const code=await host.innerText('.copyCode strong')
-  for(const name of names.slice(1)){
-    const guest=await open(name,peers)
-    players.push(guest)
+  const roster=n=>host.waitForFunction(count=>document.querySelector('.roomPanel small')?.textContent.includes(count),
+    n+'/'+(resuming?size:4))
+  for(let i=1;i<size;i++){
+    if(resuming){
+      await roster(i)
+      const start=host.locator('[data-action=launch]')
+      assert.ok(await start.isHidden()||await start.isDisabled(),'Cannot resume a '+size+'-player run with '+i)
+    }
+    const guest=players[i]
+    await click(guest,'coop')
     await guest.fill('#roomCode',code)
     await click(guest,'join')
     await guest.waitForSelector('.copyCode')
   }
-  await host.waitForFunction(n=>document.querySelector('.roomPanel small')?.textContent.includes(n+'/4'),size)
+  await roster(size)
   await click(host,'launch')
-  await host.waitForFunction(()=>readGame()?.transition||readGame()?.run.elapsed>0)
-  await host.keyboard.press('Space')
+  if(!resuming){
+    await host.waitForFunction(()=>readGame()?.transition||readGame()?.run.elapsed>0)
+    await host.keyboard.press('Space')
+  }
   await Promise.all(players.map(page=>page.waitForFunction(n=>{
     const g=readGame()
     return g?.coop?.room.members.length===n&&!g.coop.waiting&&!g.transition&&g.run.elapsed>0
   },size)))
+}
 
-  // Cause a real elimination on the host. Guests must receive it through
-  // the normal team progress frame and independently sync their own accounts.
-  await host.evaluate(()=>{
-    const g=readGame(),enemy=g.enemies.list[0]
-    g.enemies.injure(enemy,g.pos,enemy.position,99999,false,g.run)
-  })
-  await Promise.all(players.map(page=>page.waitForFunction(()=>readGame().run.kills===1)))
+async function leaveAndCheck(players,names,mode){
+  const host=players[0],size=players.length
   // Disconnect one by one so that the host saves with an empty guest list.
   for(let i=size-1;i>=0;i--){
     const page=players[i]
@@ -145,9 +147,38 @@ async function match(mode,size){
       assert.deepEqual([me.best,me.kills,me.score],[1,1,105])
     }
   }
+  const response=await host.request.post(url+'/api/ranking',{data:{action:'session'}})
+  assert.equal(response.status(),200)
+  const {cloud}=await response.json()
+  assert.equal(cloud.slot1.mode,mode)
+  assert.equal(cloud.slot1.run.kills,1)
+  return cloud.slot1.seed
+}
+
+async function match(mode,size){
+  const peers=new Map(),players=[]
+  const names=Array.from({length:size},(_,i)=>mode+'_P'+(i+1))
+  for(const name of names)players.push(await open(name,peers))
+  await launch(players,false)
+  // Cause a real elimination on the host. Guests must receive it through
+  // the normal team progress frame and independently sync their own accounts.
+  await players[0].evaluate(()=>{
+    const g=readGame(),enemy=g.enemies.list[0]
+    g.enemies.injure(enemy,g.pos,enemy.position,99999,false,g.run)
+  })
+  await Promise.all(players.map(page=>page.waitForFunction(()=>readGame().run.kills===1)))
+  const seed=await leaveAndCheck(players,names,mode)
+
+  // The host's Play button must re-open co-op. Only the original squad size
+  // can resume, and reloading the saved kill must not score it a second time.
+  await launch(players,true)
+  for(const page of players){
+    assert.deepEqual(await page.evaluate(()=>[readGame().seed,readGame().run.kills]),[seed,1])
+  }
+  assert.equal(await leaveAndCheck(players,names,mode),seed)
   await Promise.all(players.map(page=>page.context().close()))
   assert.deepEqual(errors,[])
-  console.log('OK',mode,size,'players, 105 points each, no entries in other modes')
+  console.log('OK',mode,size,'players, matching lobby required, 105 points each before and after resume')
 }
 
 try{

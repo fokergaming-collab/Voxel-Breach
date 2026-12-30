@@ -125,7 +125,7 @@ export class Coop {
       this.restored=restored
       this.loading=true
       clearTimeout(this.loadingTimer)
-      for(const p of this.others)room.send({type:'begin',run:p.run,seed:g.seed},p.id)
+      for(const p of this.others)room.send({type:'begin',run:p.run,seed:g.seed,mode:g.matchMode},p.id)
       this.broadcast()
       if(g.clear)this.rewards()
       if(this.others.length)this.loadingTimer=setTimeout(()=>this.ready(),12000)
@@ -153,6 +153,7 @@ export class Coop {
     }
   }
   load(packet){
+    if(packet.mode!==this.g.matchMode)throw Error('Niezgodny tryb zapisu gospodarza')
     if(!validRun(packet.run)||!Number.isSafeInteger(packet.seed))throw Error('Nieprawidłowa arena')
     const {g,room}=this
     const active=this.started?packet.run.inventory.findIndex(w=>w.id===g.item.id):-1

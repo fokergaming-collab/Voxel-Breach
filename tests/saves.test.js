@@ -6,7 +6,7 @@ import {healthDrops} from '../src/healthDrops.js'
 import {movement} from '../src/motion.js'
 import {freshRun,equipDrop} from '../src/progression.js'
 import {WEAPONS} from '../src/arsenal.js'
-import {snapshotGame,restoreGame,saveSlot,readSlot,eraseSlot,slotsPage,resetPage} from '../src/saves.js'
+import {saveMode,fitsMode,snapshotGame,restoreGame,saveSlot,readSlot,eraseSlot,slotsPage,resetPage} from '../src/saves.js'
 
 const arena={
   spawn:{x:0,z:30},exit:{x:0,z:-32},obstacles:[],bounds:{minX:-33,maxX:33,minZ:-36,maxZ:36},
@@ -38,6 +38,38 @@ function killOne(enemies){
   origin.z+=3
   assert.ok(enemies.shoot(origin,new Vector3(0,0,-1),5,99999)?.killed)
 }
+
+test('arena 50 is locked to the original mode before loading a scene or awarding points',()=>{
+  const game=setup(50)
+  const modes=['solo','duo','trio','quad']
+  for(const mode of modes){
+    game.matchMode=mode
+    const saved=json(snapshotGame(game))
+    assert.equal(saved.mode,mode)
+    for(const requested of modes){
+      assert.equal(fitsMode(null,requested),true)
+      assert.equal(fitsMode(saved,requested),mode===requested)
+      if(mode===requested)continue
+      const other={matchMode:requested}
+      assert.throws(()=>restoreGame(other,saved),/Tryb zapisu/)
+      assert.equal(other.run,undefined)
+    }
+  }
+  const invalid=snapshotGame(game)
+  delete invalid.mode
+  assert.throws(()=>restoreGame(game,invalid),/odczytać/)
+})
+
+test('old saves keep solo or a known team size, unknown team saves cannot enter solo',()=>{
+  const legacy={format:1,run:{stage:50}}
+  const stats={solo:{best:50},duo:{best:3},trio:{best:50}}
+  assert.equal(saveMode(legacy,stats),'solo')
+  assert.equal(saveMode(legacy,{duo:{best:50}}),'solo')
+  legacy.run.teamStreak=true
+  assert.equal(saveMode(legacy,stats),'trio')
+  assert.equal(saveMode(legacy,{}),'team')
+  assert.equal(fitsMode({mode:saveMode(legacy,{})},'solo'),false)
+})
 
 test('a mid-fight save restores the elite case without activating the portal',()=>{
   const game=setup(5)

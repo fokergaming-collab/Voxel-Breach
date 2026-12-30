@@ -1,3 +1,4 @@
+import {rankModes,modeForSize} from './rankRules.js'
 import {gem,revengeStats,revengeEnd} from './revenge.js'
 import {classFor} from './classes.js'
 import {logo} from './logo.js'
@@ -59,7 +60,7 @@ export function initUI(){
       <div id="fullscreenTool"></div>
     </div>
   </div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 3.0.1</small></footer>`
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 3.0.2</small></footer>`
   updateFullscreen()
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`
@@ -183,9 +184,13 @@ export function pausePage(game,slot){
     </nav>
   </section>`
 }
-export function coopPage(slot,run){
-  return panel('Kooperacja',`<div class="hostInfo">${run?.sandbox?'Do założenia pokoju wybierz zapis bez treningu.':'Zapis 0'+slot+' · '+(run?'Arena '+run.stage:'Nowa gra')}</div>
-    ${run?.sandbox?btn('slots','Wybierz zapis','Save'):btn('create','Utwórz pokój','Plus','primary')}
+export function coopPage(slot,saved){
+  const blocked=saved?.mode==='solo'||saved?.run.sandbox
+  const label=saved?.run.sandbox?'Trening':rankModes[saved?.mode]??'Kooperacja'
+  const info='Zapis 0'+slot+(saved?' · '+label+' · Arena '+saved.run.stage:' · Nowa gra')
+  return panel('Kooperacja',`<div class="hostInfo">${info}</div>
+    ${blocked?'<p>Ten zapis działa tylko solo. Aby utworzyć pokój, wybierz wolny zapis lub zapis drużyny.</p>'+btn('slots','Wybierz zapis','Save'):
+      (saved?.mode==='team'?'<p>To starszy zapis drużyny. Liczba graczy przy wznowieniu ustali jego tryb na stałe.</p>':'')+btn('create','Utwórz pokój','Plus','primary')}
     <div class="divider">lub dołącz kodem</div>
     <div class="joinRow"><input id="roomCode" maxlength="9" placeholder="KOD GRY" aria-label="Kod pokoju" autocomplete="off" spellcheck="false">${btn('join','Dołącz','Users')}</div>
     <p>Zdobywacie XP razem. Każdy wybiera swoje ulepszenia i otwiera tę samą skrzynię po własną broń. Drużyna korzysta z drzewka umiejętności gospodarza. Gospodarz otwiera portal i zapisuje grę.</p>
@@ -193,15 +198,17 @@ export function coopPage(slot,run){
     '2–4 graczy · online','roomPanel')
 }
 export function lobbyPage(room){
-  const n=room.members.length
+  const n=room.members.length,limit=room.requiredSize||4
+  const mode=rankModes[modeForSize(limit)]
   return panel('Drużyna',`<button data-action="copy" class="copyCode" title="Kopiuj kod"><span>Kod pokoju</span><strong>${room.code}</strong>${icon('Copy')}</button>
-    <div class="squad">${[0,1,2,3].map(id=>{
+    <div class="squad">${[0,1,2,3].slice(0,limit).map(id=>{
       const active=room.members.includes(id)
       return `<div style="--unit:${active?TEAM_COLORS[id]:'#8694af'}">${icon(active?'Radio':'Plus')} ${active?(id?'Gracz '+(id+1):'Gospodarz'):'Wolne'}${id===room.id?'<b>Ty</b>':''}</div>`
     }).join('')}</div>
     <p>Przeciwnicy mają ${enemyHealthScale(n).toLocaleString("pl-PL")}× PZ. ${room.host?'Zaproś znajomych kodem przed startem.':'Czekaj na start gry u gospodarza.'}</p>
-    ${room.host&&n>1?btn('launch','Rozpocznij','Play','primary'):''}`,
-    'Połączono · '+n+'/4','roomPanel')
+    ${room.requiredSize&&n<limit?'<p>Zapis '+mode+' wymaga '+limit+' graczy.</p>':''}
+    ${room.canLaunch?btn('launch',room.requiredSize?'Wznów · '+mode:'Rozpocznij','Play','primary'):''}`,
+    (room.requiredSize?mode:'Połączono')+' · '+n+'/'+limit,'roomPanel')
 }
 const secretFile=`<details class="secret-file">
   <summary>

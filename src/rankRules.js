@@ -6,7 +6,9 @@ import {nodes} from './skills.js'
 export const MAX_KILLS=2147483647
 export const MIN_PASSWORD_LENGTH=10
 export const rankModes=Object.freeze({solo:'Solo',duo:'Duo',trio:'Trio',quad:'Czwórki'})
-export const modeForSize=size=>['solo','duo','trio','quad'][size-1]
+const modes=Object.keys(rankModes)
+export const modeForSize=size=>modes[size-1]
+export const sizeForMode=mode=>modes.indexOf(mode)+1
 export const rankPoints={arena:100,kill:5,discovery:25,boss:25}
 export const unlocks=r=>r.weapons+r.classes+r.skills+r.skins
 const limits={

@@ -1,4 +1,4 @@
-# Voxel Breach 3.0.1
+# Voxel Breach 3.0.2
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
@@ -17,7 +17,7 @@ Nowy gracz wybiera **Rejestracja**, podaje unikalny nick (3–16 znaków, w tym 
 
 ## Ranking graczy
 
-W menu głównym i w pełnej tabeli przełączysz cztery rankingi – **Solo**, **Duo**, **Trio** i **Czwórki**. Każdy gracz ma osobne miejsce i wynik w każdym rozegranym trybie. Liczba graczy na starcie rozgrywki określa tryb do momentu wyjścia, nawet po rozłączeniu innej osoby. Przy wczytywaniu zapisu liczy się aktualny skład. Wyniki sprzed aktualizacji 3.0.1 trafiają do Solo, bo wcześniejsze wersje nie zapisywały liczby graczy.
+W menu głównym i w pełnej tabeli przełączysz cztery rankingi – **Solo**, **Duo**, **Trio** i **Czwórki**. Każdy gracz ma osobne miejsce i wynik w każdym rozegranym trybie. Liczba graczy na starcie rozgrywki określa tryb do momentu wyjścia, nawet po rozłączeniu innej osoby. Zapis Solo można wznowić wyłącznie w pojedynkę. Do wznowienia Duo, Trio i Czwórek potrzebujesz odpowiednio 2, 3 lub 4 osób łącznie z gospodarzem. Mogą to być inni gracze. Wyniki sprzed aktualizacji 3.0.1 trafiają do Solo, bo wcześniejsze wersje nie zapisywały liczby graczy.
 
 Areny, wspólne eliminacje i bossowie liczą się tylko w trybie, w którym je zdobywasz. Każde nowe odkrycie daje punkty tylko raz. Zakupy w menu trafiają do ostatnio rozegranego trybu, a przed pierwszą grą czekają na jej start. Przeglądanie innych tabel nie zmienia przydziału punktów.
 
@@ -120,6 +120,10 @@ Przy uruchomieniu wybierz jeden z trzech zapisów myszą, dotykiem albo klawisze
 Podczas gry naciśnij **Esc** lub **P**. Przycisk **Zapisz grę** zachowa stan areny, postaci, broni, ulepszeń, apteczek i przeciwników. **Zapisz i wyjdź** przeniesie Cię do menu głównego. Gra zapisuje też postęp co 10 sekund i przy ukryciu karty. Po wczytaniu zapisu z przelotu rozpoczynasz na arenie. Śmierć całej drużyny lub zakończenie kampanii zwalnia miejsce na nową grę. Przed wyczyszczeniem danych witryny sprawdź synchronizację w panelu konta. Wyczyszczenie usuwa dane gościa i niewysłane zmiany.
 
 ## Kooperacja online
+
+Każdy nowy zapis zapamiętuje tryb w chwili rozpoczęcia gry. Wybierz wolny zapis, żeby zacząć grę w innym trybie. Goście mogą użyć kodu pokoju nawet przy wybranym zapisie Solo. Uczestniczą wtedy w kampanii gospodarza i nie przenoszą do niej własnej areny. Po aktualizacji wszyscy w pokoju powinni odświeżyć grę.
+
+Starsze zapisy nie zawierają liczby graczy. Gra rozpoznaje tryb na podstawie oznaczenia walki drużynowej i dotychczasowych wyników. Jeśli potwierdzono grę w drużynie, ale brakuje jednoznacznego rozmiaru, pierwsze wznowienie w kooperacji ustala go na stałe. Zapisy bez oznak kooperacji pozostają w Solo.
 
 1. Gospodarz wybiera zapis i otwiera **Kooperacja → Utwórz pokój**. Kliknięcie siedmioznakowego kodu kopiuje go do schowka.
 2. Pozostali gracze wybierają **Kooperacja**, wpisują kod i naciskają **Dołącz**. Gospodarz rozpoczyna grę, gdy wszyscy są w pokoju. Po starcie skład jest zamknięty.

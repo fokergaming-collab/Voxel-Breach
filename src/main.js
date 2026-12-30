@@ -6,7 +6,7 @@ import './saves.css'
 import './classes.css'
 import './revenge.css'
 import {ranking} from './ranking.js'
-import {modeForSize} from './rankRules.js'
+import {modeForSize,rankModes} from './rankRules.js'
 import {loadRecords,rankRecords,recordArena,recordKills} from './rankProgress.js'
 import {loginPage,mountLogin,accountButton,accountPage,mountAccount,updateAccount} from './rankLogin.js'
 import {gameStorage,profile,activateProfile} from './profileStore.js'
@@ -19,7 +19,7 @@ import {CLASS_PRICE,classes,selectedClass,available,classFor,setClass} from './c
 import {classArt} from './classArt.js'
 import {classPreview} from './classPreview.js'
 import {mountMastery} from './masteryUI.js'
-import {slotsPage,resetPage,readSlot,saveSlot,eraseSlot,restoreGame} from './saves.js'
+import {slotsPage,resetPage,fitsMode,readSlot,saveSlot,eraseSlot,restoreGame} from './saves.js'
 import {Coop} from './coop.js'
 import {Room,normalizeCode} from './room.js'
 import {openAdmin} from './admin.js'
@@ -181,7 +181,7 @@ function show(next,html=''){
   if(next==='home'){
     status()
     board.refresh()
-    const r=readSlot(slot)?.run
+    const saved=readSlot(slot)
     showBalance()
     const points=skillProfile(stats).points
     $('skillPoints').textContent=points
@@ -191,7 +191,8 @@ function show(next,html=''){
     button.style.setProperty('--tone',c.color)
     button.innerHTML=classArt(c.id)+'<span>Klasy</span><em>'+c.name+'</em>'
     button.classList.toggle('hasNew',!!stats.newClasses?.length)
-    document.querySelector('#front [data-action=play] span').textContent=r?'Kontynuuj':'Graj solo'
+    document.querySelector('#front [data-action=play] span').textContent=!saved?'Graj solo':
+      saved.mode==='solo'?'Kontynuuj':'Wznów · '+(rankModes[saved.mode]??'Kooperacja')
     document.querySelector('footer [data-action=slots] span').textContent='Zapis 0'+slot
   }
   if(!playing&&!game?.coop)stopScore()
@@ -282,6 +283,8 @@ function finish(won,killer=game.lastKiller){
   sfx(won?'level':'death')
 }
 function connect(code){
+  const saved=code?null:readSlot(slot)
+  if(saved&&(saved.mode==='solo'||saved.run.sandbox))return activate('coop')
   show('connecting',panel('Łączenie…','<p id="connectionStatus">Trwa nawiązywanie połączenia z pokojem.</p>'))
   const session=room=new Room(code,{
     relay(){
@@ -324,7 +327,7 @@ function connect(code){
       }
       notice(reason)
     }
-  })
+  },saved?.mode)
   session.open()
 }
 function level(){
@@ -369,15 +372,21 @@ function spin(item,run,demo){
   },calm)
 }
 // A disconnect must not reclassify the remaining players mid-match.
-let matchMode
 function reachedArena(stage){
-  recordArena(stats,matchMode,stage)
-  board.selectMode(matchMode)
+  recordArena(stats,game.matchMode,stage)
+  board.selectMode(game.matchMode)
   save()
 }
 function start(packet){
   try{
-    matchMode=modeForSize(room?.members.length??1)
+    const matchMode=modeForSize(room?.members.length??1)
+    const saved=packet?null:readSlot(slot)
+    if(!packet&&room&&!room.canLaunch)return
+    if(!fitsMode(saved,matchMode)||room&&saved?.run.sandbox){
+      closeRoom()
+      activate('coop')
+      return notice('Wybierz tryb zgodny z zapisem.')
+    }
     if(!game)game=new Game($('world'),prefs,{
       teamStage:reachedArena,
       teamProgress(team){
@@ -403,12 +412,7 @@ function start(packet){
       won(){finish(true)},
       dead(){finish(false)}
     })
-    const saved=readSlot(slot)
-    if(room?.host&&saved?.run.sandbox){
-      home()
-      notice('Wybierz zapis bez treningu.')
-      return
-    }
+    game.matchMode=matchMode
     const classId=selectedClass(stats).id
     game.coop=room?new Coop(game,room,classId):null
     if(packet)game.coop.load(packet)
@@ -549,10 +553,13 @@ function activate(a){
       mountSkills(stats,save,notice)
       break
     case 'classes':browseClasses(stats.newClasses?.length?classFor(stats.newClasses[0]):selectedClass(stats));break
-    case 'play':start();break
+    case 'play':
+      if(fitsMode(readSlot(slot),'solo'))start()
+      else activate('coop')
+      break
     case 'slots':show('slots',slotsPage(slot));break
-    case 'coop':show('coop',coopPage(slot,readSlot(slot)?.run));break
-    case 'create':if(!readSlot(slot)?.run.sandbox)connect();break
+    case 'coop':show('coop',coopPage(slot,readSlot(slot)));break
+    case 'create':connect();break
     case 'join':{
       const code=normalizeCode($('roomCode').value)
       if(code)connect(code)
@@ -562,7 +569,7 @@ function activate(a){
     case 'copy':
       navigator.clipboard?.writeText(room.code).then(()=>notice('Skopiowano kod pokoju.')).catch(()=>notice('Kod pokoju • '+room.code))
       break
-    case 'launch':if(room?.host&&room.members.length>1)start();break
+    case 'launch':if(room?.canLaunch)start();break
     case 'controls':show('controls',controlsPage());break
     case 'stats':show('stats',scorePage(stats,board.name()));break
     case 'settings':case 'general':case 'sight':

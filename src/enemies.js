@@ -1336,7 +1336,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
       e.model.rotation.y=state.yaw
       e.shadow.position.set(e.position.x,.024,e.position.z)
       e.target.fromArray(state.target)
-      // Solo and co-op runs can resume at different party sizes.
+      // Co-op health is scaled to the party after restoring the roster.
       e.hp=e.maxHp*state.health
       for(const field of savedFields)e[field]=state[field]
     })

@@ -41,6 +41,7 @@ try{
   await page.keyboard.press('p')
   await click('save')
   const saved=await slotData(2)
+  assert.equal(saved.mode,'solo')
   assert.equal(saved.run.hp,63)
   assert.equal(saved.run.inventory[0].ammo,4)
   assert.equal(saved.enemies.units[0].health,.5)
@@ -57,6 +58,18 @@ try{
     assert.ok(await page.locator('#screen').evaluate(s=>s.scrollWidth<=s.clientWidth))
   }
   await page.setViewportSize({width:1152,height:648})
+  await click('slot2')
+  await click('coop')
+  assert.equal(await page.locator('[data-action=create]').count(),0)
+  assert.ok(await page.locator('[data-action=join]').isVisible())
+  assert.match(await page.textContent('.hostInfo'),/Solo/)
+  await page.screenshot({path:'test-results/solo-locked.png',animations:'disabled'})
+  await click('slots')
+  await click('slot3')
+  await click('coop')
+  assert.ok(await page.locator('[data-action=create]').isVisible())
+  await page.keyboard.press('Escape')
+  await click('slots')
   await click('slot2')
   await click('play')
   const loaded=await page.evaluate(()=>{
@@ -84,6 +97,20 @@ try{
   await click('erase2')
   assert.equal(await slotData(2),null)
   assert.match(await page.locator('[data-action="slot2"]').textContent(),/Nowa gra/)
+  // A pre-lock solo save also has no way to host a co-op game.
+  await page.evaluate(data=>{
+    data.format=1
+    delete data.mode
+    data.run.stage=50
+    data.run.teamStreak=false
+    localStorage.setItem('vb1.slot2',JSON.stringify(data))
+  },saved)
+  await click('slot2')
+  await click('coop')
+  assert.match(await page.textContent('.hostInfo'),/Solo · Arena 50/)
+  assert.equal(await page.locator('[data-action=create]').count(),0)
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('vb1.stats')).records.duo),undefined)
+  await page.screenshot({path:'test-results/solo50-locked.png',animations:'disabled'})
   assert.deepEqual(errors,[])
   console.log('Verified manual save, exit, reload, continue, slot layout and reset.')
 }finally{await browser.close()}

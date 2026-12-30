@@ -1,4 +1,5 @@
 import {gameStorage,accountName} from './profileStore.js'
+import {rankModes} from './rankRules.js'
 import {WEAPONS} from './arsenal.js'
 import {LAST_LEVEL} from './campaign.js'
 import {freshRun,isStarterChest,loot,stageHasChest} from './progression.js'
@@ -9,7 +10,25 @@ import {logo} from './logo.js'
 
 const slots=[1,2,3]
 const key=slot=>'vb1.slot'+slot
-const format=1
+const format=2
+
+// Format 1 had no party size. A team streak is written by the host after
+// a co-op kill. Use a single matching team record if one exists. Otherwise
+// keep a confirmed team save co-op only until its first new checkpoint.
+export function saveMode(data,records={}){
+  if(!data?.run)return null
+  if(data.format===format)return typeof data.mode==='string'&&Object.hasOwn(rankModes,data.mode)?data.mode:null
+  if(data.format!==1)return null
+  if(data.run.sandbox||data.run.teamStreak!==true)return 'solo'
+  const candidates=Object.keys(rankModes).filter(mode=>mode!=='solo'&&records?.[mode]?.best>=data.run.stage)
+  return candidates.length===1?candidates[0]:'team'
+}
+export function fitsMode(saved,mode){
+  if(!Object.hasOwn(rankModes,mode))return false
+  if(!saved)return true
+  const required=saved.mode??saveMode(saved)
+  return required===mode||required==='team'&&mode!=='solo'
+}
 const two=n=>String(n).padStart(2,'0')
 const runDefaults=freshRun(),motionDefaults=movement()
 const fields=['yaw','pitch','time','sceneryTime','aim','kick','injury','direction',
@@ -19,7 +38,7 @@ const fields=['yaw','pitch','time','sceneryTime','aim','kick','injury','directio
 // save. During a flyover the camera is away from the playable position.
 export function snapshotGame(g){
   return {
-    format,written:Date.now(),seed:g.seed,run:structuredClone(g.run),
+    format,mode:g.matchMode??'solo',written:Date.now(),seed:g.seed,run:structuredClone(g.run),
     position:(g.transition?.from??g.pos).toArray(),motion:{...g.motion},
     ...Object.fromEntries(fields.map(k=>[k,g[k]??0])),
     clear:g.clear,drop:g.drop?{...g.drop}:null,startView:g.opening?{...g.startView}:null,
@@ -38,7 +57,7 @@ function validFields(obj,defaults){
     typeof defaults[k]==='number'?Number.isFinite(obj[k]):obj[k]&&typeof obj[k]==='object')
 }
 function valid(data){
-  if(data?.format!==format||!Number.isSafeInteger(data.seed)||!Number.isSafeInteger(data.written))return false
+  if(!data?.run||!saveMode(data)||!Number.isSafeInteger(data.seed)||!Number.isSafeInteger(data.written))return false
   const {run:r,enemies:e}=data
   return validFields(r,runDefaults)&&validFields(r.mods,runDefaults.mods)&&validFields(data.motion,motionDefaults)&&
     Number.isInteger(r.stage)&&r.stage>=1&&r.stage<=LAST_LEVEL&&r.hp>0&&r.hp<=r.maxHp&&
@@ -54,6 +73,8 @@ function valid(data){
 
 export function restoreGame(g,data,discovered=[]){
   if(!valid(data))throw Error('Nie można odczytać zapisu')
+  if(!fitsMode(data,g.matchMode??'solo'))
+    throw Error('Tryb zapisu nie pasuje do rozgrywki.')
   g.discovered=new Set(discovered)
   g.seed=data.seed
   g.run=structuredClone(data.run)
@@ -96,7 +117,13 @@ export function readSlot(slot){
   if(!slots.includes(slot))return null
   try{
     const data=JSON.parse(gameStorage.getItem(key(slot)))
-    return valid(data)?data:null
+    if(!valid(data))return null
+    if(data.format===1){
+      let records
+      try{records=JSON.parse(gameStorage.getItem('vb1.stats'))?.records}catch{}
+      data.mode=saveMode(data,records)
+    }
+    return data
   }catch{return null}
 }
 export function saveSlot(slot,game){
@@ -140,11 +167,12 @@ function slotCard(slot,active){
   let broken=false
   try{broken=!data&&gameStorage.getItem(key(slot))!==null}catch{}
   const stamp=new Date(data?.written)
+  const label=r?.sandbox?'Trening':rankModes[data?.mode]??'Kooperacja'
   const date=r?`${two(stamp.getDate())}.${two(stamp.getMonth()+1)}.${stamp.getFullYear()} · ${two(stamp.getHours())}:${two(stamp.getMinutes())}`:''
   return `<div class="save-file${active===slot?' current':''}">
     <button class="save-pick" data-action="slot${slot}" aria-keyshortcuts="${slot}" ${broken?'disabled':''}>
       <span class="save-art">${cartridge(slot)}</span>
-      <span class="save-label">Zapis ${two(slot)}${r?.sandbox?' · Trening':''}</span>
+      <span class="save-label">Zapis ${two(slot)}${r?' · '+label:''}</span>
       <span class="save-title">${r?'Arena '+two(r.stage):broken?'Błąd odczytu':'Nowa gra'}</span>
       ${r?`<span class="save-status">${heart} ${r.hp}/${r.maxHp} ${star} Poz. ${r.level}</span>`:''}
       <span class="save-date">${date||(broken?'Zresetuj ten zapis':'Wolne miejsce')}</span>

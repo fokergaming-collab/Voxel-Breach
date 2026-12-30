@@ -4,8 +4,34 @@ import {registerHooks} from 'node:module'
 import {MathUtils,Scene,Vector3} from 'three'
 import {arenaLayout} from '../src/arenaLayout.js'
 import {createEnemies} from '../src/enemies.js'
-import {normalizeCode,roomCode} from '../src/room.js'
+import {Room,normalizeCode,roomCode} from '../src/room.js'
 import {freshRun,loot,weaponStats,weaponRarity} from '../src/progression.js'
+
+test('resume lobby requires the original size, refuses extra players and reopens a vacated seat',()=>{
+  for(const [mode,size] of [['duo',2],['trio',3],['quad',4]]){
+    const room=new Room(null,{changed(){}},mode)
+    let rejected
+    function join(){
+      const link={open:true,on(event,fn){if(event==='open')fn()},close(){},
+        send(packet){if(packet.type==='reject')rejected=packet.reason}}
+      room.negotiate(link)
+    }
+    while(room.members.length<size){
+      assert.equal(room.canLaunch,false)
+      join()
+    }
+    assert.equal(room.canLaunch,true)
+    join()
+    assert.equal(rejected,size===4?'full':'limit')
+    assert.equal(room.members.length,size)
+    room.drop(1)
+    assert.equal(room.canLaunch,false)
+    join()
+    assert.equal(room.canLaunch,true)
+    room.playing=true
+    assert.equal(room.canLaunch,false)
+  }
+})
 
 test('arena 5 grants distinct automatic weapons and consumes each guest choice once',async t=>{
   // The co-op HUD also imports stylesheets, which have no role in the protocol.

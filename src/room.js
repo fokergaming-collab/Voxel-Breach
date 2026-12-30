@@ -1,8 +1,10 @@
+import {sizeForMode} from './rankRules.js'
 import {Relay} from './relay.js'
 
 // PeerJS brokers the offer. The host runs the game over WebRTC or a paired socket.
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const prefix='vbreach-3-'
+// Only peers enforcing the same save rules can share a room.
+const prefix='vbreach-302-'
 export function roomCode(){
   return Array.from(crypto.getRandomValues(new Uint8Array(7)),v=>alphabet[v%32]).join('')
 }
@@ -15,6 +17,7 @@ const problems={
   'unavailable-id':'Kod jest zajęty. Utwórz pokój jeszcze raz.',
   'browser-incompatible':'Ta przeglądarka nie obsługuje połączeń WebRTC.',
   full:'W pokoju jest już czterech graczy.',
+  limit:'Ten zapis wymaga mniejszej drużyny. Wszystkie miejsca są zajęte.',
   started:'Drużyna jest już w grze. Poczekaj na następny pokój.',
   lost:'Utracono połączenie z gospodarzem.',
   bye:'Gospodarz zamknął pokój.',
@@ -22,7 +25,8 @@ const problems={
 }
 
 export class Room {
-  constructor(code,events){
+  constructor(code,events,mode=null){
+    this.requiredSize=sizeForMode(mode)
     this.host=!code
     this.code=code||roomCode()
     this.id=this.host?0:null
@@ -30,6 +34,10 @@ export class Room {
     this.events=events
     this.links=new Map()
     this.attempts=new Set()
+  }
+  get canLaunch(){
+    return this.host&&!this.playing&&this.members.length>=2&&
+      (!this.requiredSize||this.members.length===this.requiredSize)
   }
   async open(){
     this.timeout=setTimeout(()=>this.fail('timeout'),18000)
@@ -79,8 +87,8 @@ export class Room {
       if(!chosen)return
       if(!this.host){this.bind(chosen,0,first);return}
       const id=[1,2,3].find(n=>!this.links.has(n))
-      if(this.playing||!id){
-        chosen.send({type:'reject',reason:this.playing?'started':'full'})
+      if(this.playing||!id||id>=(this.requiredSize||4)){
+        chosen.send({type:'reject',reason:this.playing?'started':!id?'full':'limit'})
         setTimeout(()=>chosen.close(),500)
         return
       }
@@ -105,6 +113,7 @@ export class Room {
         if(m.type==='accept'&&[1,2,3].includes(m.id))this.id=m.id
         if(m.type==='roster'&&Array.isArray(m.members)&&m.members.includes(this.id)&&
           m.members.length<=4&&m.members.every(n=>[0,1,2,3].includes(n))){
+          this.requiredSize=[2,3,4].includes(m.requiredSize)?m.requiredSize:0
           this.members=m.members
           this.connected()
           return
@@ -129,7 +138,7 @@ export class Room {
   roster(){
     this.members=[0,...this.links.keys()].sort()
     if(this.playing){this.events.changed();return}
-    this.send({type:'roster',members:this.members})
+    this.send({type:'roster',members:this.members,requiredSize:this.requiredSize})
     this.connected()
   }
   connected(){
