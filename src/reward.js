@@ -18,7 +18,7 @@ const rows=Math.ceil(tiles.size/6)
 function tile(id){
   const i=tiles.get(id)
   if(!atlas.naturalWidth||i==null)return weaponIcon(id)
-  return `<i style="background-image:url('${atlasUrl}');background-size:600% ${rows*100}%;background-position:${i%6*20}% ${Math.floor(i/6)*100/(rows-1)}%"></i>`
+  return `<i style="background-size:600% ${rows*100}%;background-position:${i%6*20}% ${Math.floor(i/6)*100/(rows-1)}%"></i>`
 }
 
 const format=n=>String(Math.round(n*10)/10).replace('.',',')
@@ -29,8 +29,7 @@ function particles(){
     `<i style="left:${(i*38.3)%98+1}%;top:${(i*23.2)%95+3}%;animation-delay:-${i*.23}s"></i>`).join('')+'</div>'
 }
 
-export function startReel(root,item,run,reveal){
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+export function startReel(root,item,run,reveal,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches){
   const plan=planReel(item,run.stage,reduced)
   const {first,last,start,stop,duration,hold,easing,entries}=plan
   const ticks=reelTicks(plan)
@@ -61,13 +60,15 @@ export function startReel(root,item,run,reveal){
     </div>
     <button data-action="reveal">Pomiń <kbd>Spacja</kbd>${icon('ChevronsRight')}</button>`
   const track=root.querySelector('.reel-track')
+  // Standalone builds embed the atlas as a data URL. Share it once.
+  track.style.setProperty('--reel-atlas',`url("${atlasUrl}")`)
   const target=root.querySelector('.reel-target')
   const fx=mountReelEffects(root,reduced)
   // One composited strip. The window lights the centre continuously, so
   // crossing the pointer never triggers a card resize or repaint.
   const keyframe=p=>({transform:`translate3d(${-100*(p+.5)}%,0,0)`})
   const spin=track.animate([keyframe(start),keyframe(stop)],{duration,fill:'both',easing})
-  let current=first,locked=false,timer,deadline
+  let current=first,locked=false,timer,deadline,lastSpark=0
   let stopAudio=reelAudio(duration,ticks)
   // Keep the stop and reveal on one clock, even when the browser
   // throttles animation frames while compositing the flash.
@@ -94,7 +95,11 @@ export function startReel(root,item,run,reveal){
     const next=Math.round(start+(stop-start)*progress)
     if(next!==current){
       current=next
-      fx.tick()
+      // Give each shower time to travel even during the opening rush.
+      if(spin.currentTime-lastSpark>=50){
+        fx.tick()
+        lastSpark=spin.currentTime
+      }
       if(!reduced&&next>=last-4){
         target.animate([{transform:'scaleY(1.08)'},{transform:'scaleY(1)'}],
           {duration:145,easing:'ease-out'})

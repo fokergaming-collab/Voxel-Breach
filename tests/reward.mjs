@@ -32,10 +32,11 @@ try{
     if(driver.state!=='reel')throw Error('Unexpected screen '+driver.state)
   })
   await page.waitForSelector('.reel')
-  assert.ok(await page.locator('.reel-art i').count()>40)
+  assert.ok(await page.locator('.reel-art i').count()>=69)
   // Measure the strip itself, including direction and any CSS transforms.
   async function checkSpin(){
-    const {positions,duration,delay,offset}=await page.locator('.reel-track').evaluate(track=>{
+    const {positions,duration,delay,offset,crossingError}=await page.locator('.reel-track').evaluate(async track=>{
+      const {reelTicks}=await import('/src/reel.js')
       const spin=track.getAnimations()[0],time=spin.currentTime
       const {duration,delay}=spin.effect.getTiming()
       const positions=Array.from({length:61},(_,i)=>{
@@ -45,9 +46,18 @@ try{
       const winner=[...track.children].find(el=>el.querySelector('b').textContent==='Osobliwość')
       const b=winner.getBoundingClientRect()
       const offset=(b.x+b.width/2-innerWidth/2)/b.width
+      const start=4,last=[...track.children].indexOf(winner)
+      const curve=spin.effect.getTiming().easing.slice(13,-1).split(',').map(Number)
+      const ticks=reelTicks({start,last,stop:last-offset,duration,curve})
+      const crossingError=Math.max(...ticks.map((ms,i)=>{
+        spin.currentTime=ms
+        const x=track.children[start+i+1].getBoundingClientRect().left
+        return Math.abs(x-innerWidth/2)
+      }))
       spin.currentTime=time
-      return {positions,duration,delay,offset}
+      return {positions,duration,delay,offset,crossingError}
     })
+    assert.ok(crossingError<1,crossingError)
     assert.equal(delay,0)
     assert.equal(duration,5400)
     const speeds=positions.slice(1).map((x,i)=>positions[i]-x)

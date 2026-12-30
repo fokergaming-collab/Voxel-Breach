@@ -23,7 +23,7 @@ test('one assigned weapon under the pointer after a six-second reveal',()=>{
       assert.ok(entries.every((w,j)=>allowed.has(w.id)&&w.id!==entries[j-1]?.id))
     }
   }
-  assert.deepEqual(distances,new Set([34,35,36,37,38,39]))
+  assert.deepEqual(distances,new Set([61,62,63,64]))
 })
 
 test('landing point is uniform from the left to the right rim in both modes',()=>{
@@ -38,16 +38,22 @@ test('landing point is uniform from the left to the right rim in both modes',()=
 })
 
 test('one click per boundary, progressively farther apart up to either edge',()=>{
-  for(const r of [0,.5,.99999]){
-    const plan=planReel({id:'mortar',rarity:3},10,false,()=>r)
+  for(const reduced of [false,true])for(const r of [0,.5,.99999]){
+    const plan=planReel({id:'mortar',rarity:3},10,reduced,()=>r)
     const ticks=reelTicks(plan)
     assert.equal(ticks.length,plan.last-plan.first)
+    if(!reduced){
+      const startSpeed=(plan.stop-plan.start)*plan.curve[1]/plan.curve[0]*1000/plan.duration
+      assert.ok(startSpeed>=53&&startSpeed<=58)
+      const firstHalf=ticks.filter(ms=>ms<500).length
+      assert.ok(firstHalf>=21&&firstHalf<=23)
+      const firstSecond=ticks.filter(ms=>ms<1000).length
+      assert.ok(firstSecond>=34&&firstSecond<=37)
+    }
     let previous=0
     for(const [i,time] of ticks.entries()){
       const t=time/plan.duration
       assert.ok(t>0&&t<1)
-      const pos=plan.start+(plan.stop-plan.start)*(2.7*t-2.4*t*t+.7*t*t*t)
-      assert.ok(Math.abs(pos-plan.first-i-.5)<.0001)
       const gap=time-(ticks[i-1]??0)
       assert.ok(gap>previous)
       previous=gap
