@@ -4,7 +4,11 @@ import {isBossLevel,LAST_LEVEL} from './campaign.js'
 export const rarities = ['Zwykła','Niepospolita','Rzadka','Epicka','Legendarna']
 export const colors = ['#d4ddeb','#73ec98','#57baff','#c292ff','#ffb737']
 const pick = (arr,random=Math.random) => arr[Math.floor(random()*arr.length)]
-export const stageHasChest = isBossLevel
+export const isStarterChest = stage => stage===5
+export const stageHasChest = stage => isStarterChest(stage)||isBossLevel(stage)
+// Give the first squad sustained fire, keeping the four arena 10 specials intact.
+const starterWeapons=WEAPONS.filter(w=>w.auto&&(w.frame??w.id)!=='pistol'&&w.id!=='tesla')
+export const chestWeapons = stage => isStarterChest(stage)?starterWeapons:WEAPONS
 
 export function freshRun(){
   return {
@@ -15,7 +19,11 @@ export function freshRun(){
     bonuses:{},mods:{scope:0,grip:0,barrel:0,mag:0}, inventory:[{id:'pistol',rarity:0,ammo:WEAPONS[0].mag}]
   }
 }
+export const STREAK_WINDOW=3
 export function earn(run,enemy){
+  // Use simulation time, so pausing or saving a solo run freezes the window.
+  run.streak=run.elapsed<run.streakUntil?run.streak+1:1
+  run.streakUntil=run.elapsed+STREAK_WINDOW
   run.xp+=enemy.xp
   run.kills++
   if(enemy.boss) run.bosses++
@@ -29,6 +37,7 @@ export function earn(run,enemy){
 export function nextArena(r){
   if(r.stage>=LAST_LEVEL)return false
   for(const w of r.inventory)w.ammo=weaponStats(r,w).mag
+  r.streak=r.streakUntil=0
   r.stage++
   return true
 }
@@ -49,7 +58,8 @@ function roll(floor=0){
 // Prefer unseen models, then higher rarities, then new legendary editions.
 export function loot(r,discovered,offered){
   if(!stageHasChest(r.stage))return null
-  const remaining=WEAPONS.filter(w=>!r.inventory.some(i=>i.id===w.id))
+  const models=chestWeapons(r.stage)
+  const remaining=models.filter(w=>!r.inventory.some(i=>i.id===w.id))
   if(remaining.length){
     const distinct=remaining.filter(w=>!offered?.has(w.id))
     const pool=distinct.length?distinct:remaining
@@ -59,18 +69,23 @@ export function loot(r,discovered,offered){
     const showcase=r.stage===10?unseen.filter(w=>['tesla','mortar','saw','vortex'].includes(w.id)):[]
     return {id:pick(showcase.length?showcase:unseen.length?unseen:pool).id,rarity:roll(2)}
   }
-  const eligible=r.inventory.filter(i=>i.rarity<4)
+  const owned=r.inventory.filter(i=>models.some(w=>w.id===i.id))
+  const eligible=owned.filter(i=>i.rarity<4)
   if(!eligible.length){
-    const min=Math.min(...r.inventory.map(i=>i.mk||0))
-    const w=pick(r.inventory.filter(i=>(i.mk||0)===min))
+    const min=Math.min(...owned.map(i=>i.mk||0))
+    const w=pick(owned.filter(i=>(i.mk||0)===min))
     return {id:w.id,rarity:4,mk:min+1}
   }
   const w=pick(eligible)
   return {id:w.id,rarity:roll(Math.max(w.rarity+1,2))}
 }
+export function selectWeapon(r,index){
+  if(index!==r.active)r.previous=r.active
+  r.active=index
+}
 export function equipDrop(r,item){
   const i=r.inventory.findIndex(w=>w.id===item.id)
-  r.active=i<0?r.inventory.length:i
+  selectWeapon(r,i<0?r.inventory.length:i)
   r.inventory[r.active]={...item,ammo:weaponStats(r,item).mag}
 }
 // Bonuses are summed in the units printed on each card. Clip the last

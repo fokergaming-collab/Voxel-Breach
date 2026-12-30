@@ -109,6 +109,10 @@ try{
   })
   await page.screenshot({path:'test-results/scope.jpg'})
   assert.equal(await page.locator('#optic').evaluate(el=>el.style.opacity),'1')
+  await page.keyboard.press('KeyQ')
+  assert.equal(await page.evaluate(()=>driver.game.item.id),'pistol')
+  await page.keyboard.press('KeyQ')
+  assert.equal(await page.evaluate(()=>driver.game.item.id),'smg')
   for(const stage of [12,32,42,52,62,72,82,92]){
     await page.evaluate(i=>{
       const g=driver.game
@@ -120,6 +124,26 @@ try{
     },stage)
     await page.screenshot({path:'test-results/biome'+Math.ceil(stage/10)+'.jpg'})
   }
+  await page.evaluate(()=>{
+    const g=driver.game
+    g.run.streak=3
+    g.run.streakUntil=g.run.elapsed+3
+    step(1)
+  })
+  assert.equal(await page.locator('#streak:visible span').textContent(),'×3')
+  await page.screenshot({path:'test-results/streak.jpg'})
+  await page.evaluate(()=>{
+    const g=driver.game
+    g.run.streakUntil=0
+    g.clearArena(null)
+    g.yaw=-Math.atan2(g.target.x-g.pos.x,g.pos.z-g.target.z)
+    step(1)
+  })
+  const bearing=()=>page.locator('#prompt.navigate').evaluate(el=>parseFloat(el.style.getPropertyValue('--bearing')))
+  assert.ok(Math.abs(await bearing())<.01)
+  await page.evaluate(()=>{driver.game.yaw+=Math.PI/2;step(1)})
+  assert.ok(Math.abs(await bearing()-Math.PI/2)<.01)
+  await page.screenshot({path:'test-results/guide.jpg'})
   assert.deepEqual(errors,[])
   console.log('OK crouched first shot, automatic reload, held click, mouse spikes, persisted settings, optics and biomes')
 }finally{await browser.close()}

@@ -2,7 +2,7 @@ import {arsenalById} from './arsenal.js'
 import {scorePlan} from './score.js'
 
 /* Each cue is a single mono buffer, even for rapid fire. */
-let ctx, main, bus, volume=.6, muted=false
+let ctx, main, bus, scoreGain, volume=.6, muted=false, scoreVolume=1
 const bank=new Map(), last=new Map()
 let rightFoot=false
 
@@ -45,7 +45,7 @@ export async function playScore(shot){
   cue.master=ctx.createGain()
   source.buffer=buffer
   source.playbackRate.value=rate
-  source.connect(gain).connect(cue.master).connect(bus)
+  source.connect(gain).connect(cue.master).connect(scoreGain)
   const peak=level*Math.min(1,left/fade)
   const rise=Math.min(left*.4,Math.max(.02,attack-shot.elapsed))
   gain.gain.setValueAtTime(0,t)
@@ -140,6 +140,9 @@ export function unlockSound(){
       return Math.abs(x)<.62?x:Math.sign(x)*(.62+.3*Math.tanh((Math.abs(x)-.62)/.3))
     })
     bus.connect(main).connect(ctx.destination)
+    scoreGain=ctx.createGain()
+    scoreGain.gain.value=scoreVolume
+    scoreGain.connect(bus)
     main.gain.value=muted?0:volume
     loadSprite('arsenal',arsenal)
     loadSprite('mechanics',mechanics)
@@ -152,10 +155,45 @@ export function unlockSound(){
   if(ctx.state==='suspended')ctx.resume()
 }
 
-export function mix(v,m){
+export function mix(v,m,score=1){
   volume=Math.max(0,Math.min(1,v))
   muted=m
-  if(ctx)main.gain.setTargetAtTime(muted?0:volume,ctx.currentTime,.009)
+  scoreVolume=Math.max(0,Math.min(1,score))
+  if(ctx){
+    main.gain.setTargetAtTime(muted?0:volume,ctx.currentTime,.009)
+    scoreGain.gain.setTargetAtTime(scoreVolume,ctx.currentTime,.02)
+  }
+}
+
+// Stream the long track instead of keeping a decoded stereo buffer in memory.
+// One player keeps its position across submenus, tab switches and runs.
+let theme,themeGain,meter,pauseTimer
+const spectrum=new Uint8Array(128)
+export function menuMusic(level){
+  if(!ctx||(!level&&!theme))return
+  if(!theme){
+    theme=new Audio('/audio/sygnal-z-bazaru.mp3')
+    theme.loop=true
+    themeGain=ctx.createGain()
+    themeGain.gain.value=0
+    meter=ctx.createAnalyser()
+    meter.fftSize=256
+    meter.maxDecibels=-12
+    ctx.createMediaElementSource(theme).connect(meter).connect(themeGain).connect(bus)
+  }
+  clearTimeout(pauseTimer)
+  themeGain.gain.setTargetAtTime(level,ctx.currentTime,level ? .09 : .035)
+  if(!level){
+    pauseTimer=setTimeout(()=>theme.pause(),200)
+  }else if(theme.paused){
+    // A browser can require a new gesture when the tab regains focus.
+    theme.play().catch(()=>{})
+  }
+}
+export function musicSpectrum(){
+  if(!theme||theme.paused||theme.readyState<2||muted||!volume)return
+  meter.getByteFrequencyData(spectrum)
+  return spectrum
 }
 
 // pitch, length, peak level, degree of electronic coloration

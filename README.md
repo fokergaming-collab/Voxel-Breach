@@ -1,8 +1,14 @@
-# Voxel Breach 2.2.2
+# Voxel Breach 2.3.0
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
 Voxel Breach to strzelanka roguelike z widokiem z pierwszej osoby. Graj solo lub zaproś do trzech znajomych. Przejdź przez 100 proceduralnie generowanych aren, pokonaj 10 bossów i wejdź do ostatniego portalu. Gra wymaga przeglądarki z WebGL 2.
+
+## Nowości w wersji 2.3.0
+
+- **Sygnał z Bazaru** gra po wybraniu zapisu. Kliknij tytuł w menu, aby wstrzymać lub wznowić muzykę. W ustawieniach możesz osobno regulować głośność menu i zapowiedzi. W Arsenale utwór cichnie, żeby ułatwić odsłuch broni.
+- **Skrzynia minibossa** spada po pokonaniu Wezyra artylerii na arenie 5. Na minimapie widać ją już podczas walki. Wyeliminuj pozostałych wrogów i odbierz broń automatyczną. Po walce złota strzałka prowadzi do skrzyni, a turkusowa do portalu.
+- **Seria eliminacji** pojawia się przy czaszce, jeśli pokonasz dwóch wrogów w odstępie krótszym niż 3 sekundy. Każda kolejna eliminacja odnawia pasek. W kooperacji seria jest wspólna. W statystykach znajdziesz swój rekord solo.
 
 ## Zapisywanie gry
 
@@ -18,7 +24,7 @@ Podczas gry naciśnij **Esc** lub **P**. Przycisk **Zapisz grę** zachowa stan a
 4. Na nowych arenach w kooperacji jest około 10% mniej wrogów niż solo. Zdrowie wrogów, w tym elit, posiłków i bossów, wynosi 1,7× wartości z trybu solo przy dwóch graczach, 2,4× przy trzech i 3,1× przy czterech. Po odejściu gracza wrogowie zachowują aktualny procent zdrowia.
 5. Każdy ma własny zapas amunicji i zdrowia. Kolor pancerza odpowiada znacznikowi na minimapie. Jeśli sojusznik przetrwa 8 sekund lub oczyści arenę, powalony gracz wraca z połową maksymalnego zdrowia. Każdą apteczkę można podnieść tylko raz.
 6. Cała drużyna zdobywa EXP i awansuje razem. Po walce każdy sam wybiera kartę za każdy awans. Ulepszenia działają na postać i broń gracza, który je wybrał. Karta „Pierwsza pomoc” zwiększa szansę na apteczkę po jego eliminacjach.
-7. Po bossie każdy może podejść do tej samej skrzyni i nacisnąć **E**. Każdy ogląda własną animację i dostaje osobno wylosowaną broń. Możesz ją zabrać (**E**), zostawić (**Q**) lub jako gość pominąć skrzynię klawiszem **E** przy portalu. Gospodarz zabiera drużynę na następną arenę, gdy wszyscy zakończą wybór.
+7. Po oczyszczeniu areny 5 i po każdym głównym bossie podejdź do skrzyni i naciśnij **E**. Każdy ogląda własną animację i dostaje osobno wylosowaną broń. Możesz ją zabrać (**E**), zostawić (**Q**) lub jako gość pominąć skrzynię klawiszem **E** przy portalu. Gospodarz zabiera drużynę na następną arenę, gdy wszyscy zakończą wybór.
 8. Gospodarz zapisuje kampanię ze swoim wyposażeniem i ulepszeniami. Nowy pokój zaczyna od stanu gospodarza. Indywidualne wybory gości przechodzą na kolejne areny w tym pokoju. Ich zapisy kampanii pozostają bez zmian.
 
 Pokój działa w przeglądarce gospodarza i zamyka się przy jego wyjściu. PeerJS przekazuje ofertę połączenia. Gra najpierw próbuje połączyć graczy bezpośrednio przez WebRTC. Po ok. 3 sekundach uruchamia też połączenie zapasowe przez WebSocket na Vercelu (`/api/relay`). Gospodarz wybiera pierwszy działający kanał. Graj z zaufanymi znajomymi, ponieważ uczestnicy mogą poznać swój adres IP. W razie problemu sprawdź kod, dostęp do PeerJS oraz czy gospodarz nadal czeka w pokoju.
@@ -49,7 +55,7 @@ Flaga pokazuje numer areny, czaszka liczbę pozostałych wrogów ze wszystkich f
 | 1–9, 0 | Wybór pierwszych dziesięciu broni w ekwipunku |
 | Rolka myszy | Zmiana broni w całym ekwipunku |
 | E | Otwarcie skrzyni, podniesienie broni lub przejście przez portal |
-| Q | Zostawienie broni w otwartej skrzyni |
+| Q | Powrót do poprzedniej broni w walce lub zostawienie nagrody w otwartej skrzyni |
 | 1–3 na ekranie ulepszeń | Wybór karty |
 | Esc lub P | Menu pauzy, zapis i wyjście |
 
@@ -116,7 +122,9 @@ Przy strzelaniu z biodra broń trzymasz z prawej strony. Przycelowanie ustawia p
 | Pojedynczy pocisk na strzał | Echo, Ryś, Żubr, Żmija, Pulsar |
 | Trzy iskry podpalające cel na sekundę | Żagiew |
 
-**Skrzynia pojawia się wyłącznie po oczyszczeniu areny bossa.** Taśma z modelami broni zwalnia i zatrzymuje się na nagrodzie. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania. Skrzynia zawiera broń co najmniej rzadką, której nie masz w bieżącym ekwipunku. W pierwszej kolejności wypadają modele, których jeszcze nie udało ci się zebrać w tej przeglądarce. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. W jednej rozgrywce zbierzesz maksymalnie 11 modeli razem z początkowym pistoletem. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki w danej przeglądarce.
+**Pierwsza skrzynia na arenie 5** zawiera jeden z 13 modeli z ogniem ciągłym. Drużyna dostaje różne modele. Kolejne skrzynie pojawiają się co 10 aren od poziomu 10 do 100. W jednej rozgrywce zbierzesz maksymalnie 12 modeli razem z początkowym pistoletem.
+
+Taśma z modelami broni zwalnia i zatrzymuje się na nagrodzie. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania. Skrzynia zawiera broń co najmniej rzadką, której nie masz w bieżącym ekwipunku. W pierwszej kolejności wypadają modele, których jeszcze nie udało ci się zebrać w tej przeglądarce. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki w danej przeglądarce.
 
 ## Uruchomienie lokalne
 
@@ -152,6 +160,7 @@ node tests/campaign.mjs
 node tests/controls.mjs
 node tests/touch.mjs
 node tests/audio.mjs
+node tests/menuMusic.mjs
 node tests/reward.mjs
 node tests/arsenal.mjs
 node tests/launchers.mjs

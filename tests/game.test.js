@@ -4,8 +4,36 @@ import * as THREE from 'three'
 import {WEAPONS,createWeaponModel} from '../src/weapons.js'
 import {createArena} from '../src/arena.js'
 import {createEnemies} from '../src/enemies.js'
-import {freshRun,earn,deal,loot,stageHasChest,equipDrop,weaponStats,nextArena} from '../src/progression.js'
+import {freshRun,earn,deal,loot,stageHasChest,equipDrop,weaponStats,nextArena,selectWeapon} from '../src/progression.js'
 import {isEliteLevel,isBossLevel,startsChapter,chapterIndex} from '../src/campaign.js'
+
+test('a streak follows simulation time, expires and resets on the next arena',()=>{
+  const run=freshRun()
+  earn(run,{xp:5})
+  run.elapsed=2.95
+  earn(run,{xp:5})
+  assert.equal(run.streak,2)
+  run.elapsed=run.streakUntil
+  earn(run,{xp:5})
+  assert.equal(run.streak,1)
+  earn(run,{xp:5})
+  assert.equal(run.xp,20)
+  assert.equal(run.streak,2)
+  nextArena(run)
+  assert.equal(run.streak,0)
+})
+
+test('a new chest weapon can be swapped back, re-equipping does not overwrite history',()=>{
+  const run=freshRun()
+  equipDrop(run,{id:'smg',rarity:1})
+  selectWeapon(run,1)
+  assert.equal(run.previous,0)
+  selectWeapon(run,run.previous)
+  assert.equal(run.previous,1)
+  equipDrop(run,{id:'pistol',rarity:3})
+  assert.equal(run.previous,1)
+  assert.equal(run.active,0)
+})
 
 test('fresh run, multi-level experience and long-run upgrade choices',()=>{
   const r=freshRun()
@@ -71,8 +99,10 @@ test('one campaign, separate map and character levels, no level 101',()=>{
 
 test('all drops are unique and the original pistol can be re-equipped',()=>{
   const r=freshRun(),seen=new Set()
-  assert.deepEqual([0,5,9,10,15,20,100,110].map(stageHasChest),[false,false,false,true,false,true,true,false])
+  assert.equal(stageHasChest(0),false)
+  assert.equal(stageHasChest(110),false)
   for(r.stage=1;r.stage<=100;r.stage++){
+    assert.equal(stageHasChest(r.stage),r.stage===5||r.stage%10===0)
     if(!stageHasChest(r.stage)){
       assert.equal(loot(r),null)
       continue
@@ -87,8 +117,8 @@ test('all drops are unique and the original pistol can be re-equipped',()=>{
     assert.equal(weaponStats(r).id,item.id)
     assert.equal(weaponStats(r).mag,r.inventory[r.active].ammo)
   }
-  assert.equal(seen.size,10)
-  assert.equal(r.inventory.length,11)
+  assert.equal(seen.size,11)
+  assert.equal(r.inventory.length,12)
   assert.equal(weaponStats(r,r.inventory[0]).id,'pistol')
 })
 
@@ -103,11 +133,17 @@ test('new runs favor undiscovered guns without duplicating equipped ones',()=>{
   assert.ok(!r.inventory.some(w=>w.id===next.id))
 })
 
-test('the first four-player chest can showcase all new attacks without duplicates',()=>{
+test('the first boss chest can showcase all new attacks without duplicates',()=>{
   const r=freshRun(), offered=new Set()
+  r.stage=5
+  const showcase=new Set(['tesla','mortar','saw','vortex'])
+  const discovered=new Set(WEAPONS.map(w=>w.id).filter(id=>!showcase.has(id)))
+  const starter=loot(r,discovered)
+  assert.ok(!showcase.has(starter.id))
+  equipDrop(r,starter)
   r.stage=10
   for(let i=0;i<4;i++)offered.add(loot(r,null,offered).id)
-  assert.deepEqual(offered,new Set(['tesla','mortar','saw','vortex']))
+  assert.deepEqual(offered,showcase)
   assert.ok(!offered.has(loot(r,offered).id))
 })
 

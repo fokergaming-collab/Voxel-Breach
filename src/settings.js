@@ -1,7 +1,8 @@
 import {$,panel,btn} from './ui.js'
 
 export const defaults={
-  volume:62, muted:false, sensitivity:50, adsSensitivity:58, fov:64,
+  volume:62, muted:false, menuVolume:65, menuPaused:false, scoreVolume:100,
+  sensitivity:50, adsSensitivity:58, fov:64,
   shadows:true, shake:true, flyovers:true, crossShape:'plus', crossColor:'#ffffff', crossSize:8,
   crossGap:5, crossWidth:2, crossEdge:true, dotColor:'#ff3547', dotSize:5,
 }
@@ -41,7 +42,9 @@ export function configPage(p,scope=false){
   const general=`<div class="sliders">${range('sensitivity','Czułość myszy',2,160,'%',.5)}
     ${range('adsSensitivity','Czułość przy celowaniu',5,125,'%')}
     ${range('fov','Pole widzenia',50,90,'°')}
-    ${range('volume','Głośność',0,100,'%')}
+    ${range('volume','Głośność ogólna',0,100,'%')}
+    ${range('menuVolume','Muzyka menu',0,100,'%')}
+    ${range('scoreVolume','Muzyka zapowiedzi',0,100,'%')}
     ${toggle('shadows','Miękkie cienie')}${toggle('shake','Wstrząsy kamery')}
     ${toggle('flyovers','Przeloty nad mapą')}</div>`
   const sight=`<div class="sightDemos"><div><span id="demoSight">${cross(p)}</span><b>Z biodra</b></div>

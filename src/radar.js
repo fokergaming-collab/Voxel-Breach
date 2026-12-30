@@ -184,10 +184,10 @@ export function radar(g,position=g.pos,yaw=g.yaw){
     const exit=g.arena.exit
     disc(c,exit.x,exit.z,marker*(2.4+.46*Math.sin(g.time*6)),'#35fff15e')
     symbol(c,portal,exit.x,exit.z,marker/6)
-    if(g.drop){
-      const {x,z}=g.arena.chest
-      symbol(c,chest,x,z,marker/6)
-    }
+  }
+  if(g.drop||g.lockedChest){
+    const {x,z}=g.arena.chest
+    symbol(c,chest,x,z,marker/6)
   }
   for(const unit of g.coop?.others??[]){
     const {x,z}=unit.pos

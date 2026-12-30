@@ -37,8 +37,14 @@ export function initUI(muted){
     ${btn('stats','Statystyki','ChartNoAxesColumn')}
     ${btn('settings','Ustawienia','Settings')}
   </nav></div>
-  <div id="tools"></div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.2.2</small></footer>`
+  <div id="menuTools">
+    <button id="theme" data-action="music" class="square">
+      <span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span>Sygnał z Bazaru</span>${icon('Pause')}${icon('Play')}
+    </button>
+    <div id="tools"></div>
+  </div>
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.3.0</small></footer>`
   tools(muted)
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`
@@ -48,7 +54,10 @@ export function initUI(muted){
     <div id="radar"><canvas width="352" height="384" id="map" aria-label="Minimapa areny"></canvas>${mapKey()}</div>
     <div id="stageBox" class="outlined">
       <div id="stageLine">${flag}<span class="stage-label">Poziom</span><span id="stage"></span></div>
-      <div id="threats">${skull}<span id="objective"></span></div>
+      <div class="combatLine">
+        <div id="threats">${skull}<span id="objective"></span></div>
+        <div id="streak" hidden>${icon('Flame')}<span></span><i></i></div>
+      </div>
     </div>
     <div id="experience">
       <div id="xpTrack"><div class="bar"><i id="exp"></i></div><span id="xp" class="outlined"></span></div>
@@ -75,15 +84,15 @@ export function panel(title,content,subtitle='',cls='',close=true){
     ${subtitle?'<small>'+subtitle+'</small>':''}<h2>${title}</h2>${content}</section>`
 }
 export function controlsPage(){
-  const controls=[['W A S D','Ruch'],['Shift','Sprint'],['Spacja','Skok / pomiń animację'],['C','Wślizg'],['X','Kucanie (przytrzymaj)'],['LPM','Strzał'],['PPM','Celowanie'],['V','Cios nożem'],['R','Przeładowanie'],['1–0 / Rolka','Zmiana broni'],['E','Skrzynia / portal'],['Q','Zostaw broń'],['Esc / P','Pauza']]
+  const controls=[['W A S D','Ruch'],['Shift','Sprint'],['Spacja','Skok / pomiń animację'],['C','Wślizg'],['X','Kucanie (przytrzymaj)'],['LPM','Strzał'],['PPM','Celowanie'],['V','Cios nożem'],['R','Przeładowanie'],['1–0 / Rolka','Zmiana broni'],['Q','Poprzednia broń'],['E','Skrzynia / portal'],['Q','Zostaw broń w skrzyni'],['Esc / P','Pauza']]
   return panel('Sterowanie',`<div class="keys">${controls.map(([key,desc])=>'<div><span>'+desc+'</span><kbd>'+key+'</kbd></div>').join('')}</div>
     <p>Drzewa i budynki na minimapie to stałe elementy terenu. Zielony plus oznacza apteczkę. Podejdź do niej, żeby odzyskać do 5 PZ. Liczba pod mapą pokazuje, ile apteczek zostało.</p>
-    <p>W połowie każdego etapu czeka elita, a na końcu boss i skrzynia z bronią. Gdy zdobędziesz awans, pokonaj pozostałych wrogów i wybierz kartę (1–3). Potem przejdź przez portal.</p>
+    <p>Na arenie 5 miniboss zostawia skrzynię z bronią automatyczną. Kolejne skrzynie czekają po każdym bossie. Pokonaj wszystkich wrogów, wybierz karty za awanse (1–3) i otwórz skrzynię przed przejściem przez portal.</p>
     <p>Kucnij, celuj i strzelaj krótkimi seriami. Do 50. areny nóż zabija dwoma cięciami lub jednym trafieniem krytycznym. Potem słabnie.</p>
     <p class="mobileInfo">Na ekranie dotykowym poruszaj się lewym kciukiem. Przeciągaj po prawej stronie, aby celować. Przytrzymaj celownik, aby strzelać. Dotknij strzałek w dół, żeby kucnąć lub wstać.</p>`)
 }
 export function scorePage(stats){
-  return panel('Statystyki',`<div class="records">${[['Trophy','Najwyższy poziom gry',stats.best],['ChevronsUp','Najwyższy poziom postaci',stats.lvl],['Skull','Eliminacje',stats.kills],['Target','Pokonani bossowie',stats.bosses],['Play','Rozgrywki',stats.runs],['Rifle','Odkryte bronie',stats.unlocked.length+' / '+WEAPONS.length]].map(([i,k,v])=>'<div>'+icon(i)+k+'<b>'+v+'</b></div>').join('')}</div><p>Wyniki zapisane w tej przeglądarce.</p>`)
+  return panel('Statystyki',`<div class="records">${[['Trophy','Najwyższy poziom gry',stats.best],['ChevronsUp','Najwyższy poziom postaci',stats.lvl],['Skull','Eliminacje',stats.kills],['Flame','Najdłuższa seria solo',stats.streak||0],['Target','Pokonani bossowie',stats.bosses],['Play','Rozgrywki',stats.runs],['Rifle','Odkryte bronie',stats.unlocked.length+' / '+WEAPONS.length]].map(([i,k,v])=>'<div>'+icon(i)+k+'<b>'+v+'</b></div>').join('')}</div><p>Wyniki zapisane w tej przeglądarce.</p>`)
 }
 export function armoryPage(index,stats,mods={}){
   const w=WEAPONS[index]

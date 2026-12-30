@@ -1,9 +1,47 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
 import {MathUtils,Scene,Vector3} from 'three'
 import {arenaLayout} from '../src/arenaLayout.js'
 import {createEnemies} from '../src/enemies.js'
 import {normalizeCode,roomCode} from '../src/room.js'
+import {freshRun,loot,weaponStats} from '../src/progression.js'
+
+test('arena 5 grants distinct automatic weapons and consumes each guest choice once',async t=>{
+  // The co-op HUD also imports stylesheets, which have no role in the protocol.
+  const styles=registerHooks({load(url,context,next){
+    return url.endsWith('.css')?{format:'module',source:'',shortCircuit:true}:next(url,context)
+  }})
+  t.after(()=>styles.deregister())
+  const {Coop}=await import('../src/coop.js')
+  const run={...freshRun(),stage:5},drop=loot(run)
+  const messages=new Map()
+  const game={run,drop,clear:true,arena:arenaLayout(Math.random,5)}
+  const host=new Coop(game,{host:true,send:(m,id)=>messages.set(id,m)})
+  host.others=[1,2,3].map(id=>({id,run:structuredClone(run)}))
+  host.rewards()
+  const offers=[drop,...host.others.map(p=>messages.get(p.id).drop)]
+  assert.equal(new Set(offers.map(item=>item.id)).size,4)
+  for(const item of offers){
+    assert.ok(item.rarity>=2)
+    assert.ok(weaponStats(run,item).auto)
+    assert.notEqual(item.id,'echo')
+  }
+  const take={type:'chest',stage:5,take:true}
+  const [first,second]=host.others
+  host.receive(first.id,take)
+  assert.equal(weaponStats(first.run).id,offers[1].id)
+  first.run.inventory[first.run.active].ammo=1
+  host.receive(first.id,take)
+  assert.equal(first.run.inventory[first.run.active].ammo,1)
+  host.receive(second.id,{...take,take:false})
+  host.receive(second.id,take)
+  assert.equal(second.run.inventory.length,1)
+  assert.equal(host.choosing,'P4')
+  host.receive(3,take)
+  assert.equal(host.choosing,'')
+  assert.equal(run.inventory.length,1)
+})
 
 test('friendly room codes tolerate case, separators and whitespace',()=>{
   for(let i=0;i<100;i++){

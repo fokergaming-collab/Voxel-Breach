@@ -1,18 +1,17 @@
 import {MathUtils,Vector3} from 'three'
 import {createTeammate,TEAM_COLORS} from './teammate.js'
 import {randomSource} from './random.js'
-import {weaponStats,freshRun,deal,loot,equipDrop,nextArena} from './progression.js'
+import {weaponStats,freshRun,deal,loot,equipDrop,nextArena,stageHasChest} from './progression.js'
 import {arsenalById} from './arsenal.js'
 import {SLASH_DURATION} from './weapons.js'
 import {message,pulse,gainHealth,gainXP,damageText} from './hud.js'
 import {sfx} from './audio.js'
-import {isBossLevel} from './campaign.js'
 import {$} from './ui.js'
 
 const {damp}=MathUtils
 const cues=['bossKill','kill','bossShot','enemyShot','melee','bossCharge','bossImpact']
-function progress({level,kills,xp,goal,bosses,elapsed}){
-  return {level,kills,xp,goal,bosses,elapsed}
+function progress({level,kills,xp,goal,bosses,elapsed,streak=0,streakUntil=0}){
+  return {level,kills,xp,goal,bosses,elapsed,streak,streakUntil}
 }
 // A level grants every player one choice. Spending it is private.
 function syncProgress(run,team){
@@ -151,8 +150,12 @@ export class Coop {
     if(!validRun(packet.run)||!Number.isSafeInteger(packet.seed))throw Error('Nieprawidłowa arena')
     const {g,room}=this
     const active=this.started?packet.run.inventory.findIndex(w=>w.id===g.item.id):-1
+    const previous=this.started?g.run.previous:undefined
     g.run=packet.run
-    if(active>=0)g.run.active=active
+    if(active>=0){
+      g.run.active=active
+      g.run.previous=previous
+    }
     this.started=true
     this.released=false
     g.seed=packet.seed
@@ -366,7 +369,7 @@ export class Coop {
         if(g.clear||m.drop&&!validWeapon(m.drop))return
         this.progress(m.progress)
         g.clearArena(m.drop)
-        if(isBossLevel(g.run.stage)&&!m.drop){
+        if(stageHasChest(g.run.stage)&&!m.drop){
           g.objects.clear(g.item,g.run.mods)
           g.landChest()
           g.claimChest()

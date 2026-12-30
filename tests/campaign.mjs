@@ -108,7 +108,7 @@ try{
       interactAt(g.arena.exit)
       return {stage,boss,elite,drop,leaving:!!g.transition?.leaving,inventory:g.run.inventory.length}
     })
-    assert.deepEqual(result,{stage:n,boss:n%10===0,elite:n%10===5,drop:n%10===0,leaving:n%10===0,inventory:1+Math.floor(n/10)})
+    assert.deepEqual(result,{stage:n,boss:n%10===0,elite:n%10===5,drop:n===5||n%10===0,leaving:n%10===0,inventory:1+Number(n>=5)+Math.floor(n/10)})
     if(n%10===0){
       const gate=await page.evaluate(()=>{
         for(let i=0;i<8;i++)tick()
@@ -127,7 +127,7 @@ try{
     const {state,game:g}=driver
     return {state,stage:g.run.stage,bosses:g.run.bosses,level:g.run.level,inventory:g.run.inventory.length}
   })
-  assert.deepEqual(outcome,{state:'won',stage:100,bosses:10,level:27,inventory:11})
+  assert.deepEqual(outcome,{state:'won',stage:100,bosses:10,level:27,inventory:12})
   await page.waitForTimeout(300)
   await shot('victory')
   await page.locator('[data-action="play"]:visible').click()

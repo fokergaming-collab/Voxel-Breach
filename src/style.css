@@ -29,7 +29,22 @@ nav{display:grid;gap:12px}
 .primary .icon{width:.9em;height:.9em}
 .primary .icon:last-child{width:1em;height:1em;stroke-width:3}
 .square{width:46px;height:46px;font-size:18px;padding:0;background:#0a1221bb;backdrop-filter:blur(8px)}
-#tools{display:flex;gap:10px;position:absolute;top:var(--edge);right:var(--edge)}
+#menuTools,#tools{display:flex;gap:10px}
+#menuTools{position:absolute;top:var(--edge);right:var(--edge)}
+#theme{width:auto;padding:0 15px;gap:12px;font:400 21px var(--face);letter-spacing:.5px}
+#theme .icon{width:15px;height:15px;color:#ffca76}
+#theme[data-paused=true] svg:first-of-type,#theme[data-paused=false] svg:last-of-type{display:none}
+.meter{height:20px;display:flex;align-items:end;gap:2px}
+.meter i{width:3px;height:100%;border-radius:1px;background:var(--hot);transform:scaleY(.5);transform-origin:bottom}
+.meter i:nth-child(even){height:70%}
+.meter i:nth-child(3){height:120%}
+#theme[data-paused=true] .meter i{background:var(--muted);transform:scaleY(.22)!important}
+@media(max-height:550px),(max-width:520px){
+  #menuTools,#tools{gap:6px}
+  #theme{font-size:17px;padding:0 10px;gap:9px}
+  .meter{height:15px}
+}
+@media(max-width:350px){#theme .meter{display:none}}
 footer{position:absolute;bottom:calc(var(--edge)*.8);left:6.25vw;right:var(--edge);display:flex;align-items:center;justify-content:space-between;color:#d9e3ef}
 footer button{padding:5px 0;font:700 16px var(--face);text-transform:uppercase;letter-spacing:1.4px;display:flex;align-items:center;gap:11px}
 footer .icon{width:24px;height:24px;stroke-width:1.8}

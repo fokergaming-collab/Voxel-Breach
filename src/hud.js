@@ -3,7 +3,7 @@ import {displayThreat} from './enemyWarning.js'
 import {SLIDE_RECOVERY} from './motion.js'
 import {spreadCone} from './accuracy.js'
 import {$} from './ui.js'
-import {colors} from './progression.js'
+import {colors,STREAK_WINDOW} from './progression.js'
 import {startsChapter,isBossLevel,LAST_LEVEL} from './campaign.js'
 import {weaponIcon} from './sprites.js'
 const text=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v}
@@ -181,6 +181,17 @@ export function display(g,input){
   $('threats').hidden=g.clear
   text('objective',remain)
   describe('threats','Pozostali wrogowie '+remain)
+  const streak=$('streak')
+  streak.hidden=!(r.streak>=2&&r.streakUntil>r.elapsed)
+  if(!streak.hidden){
+    const label=streak.querySelector('span')
+    if(label.textContent!=='×'+r.streak){
+      label.textContent='×'+r.streak
+      describe('streak',(g.coop?'Seria drużyny':'Seria eliminacji')+' '+r.streak)
+      pop(streak,[{transform:'scale(1.25)'},{transform:'none'}],210)
+    }
+    streak.querySelector('i').style.transform='scaleX('+Math.min(1,(r.streakUntil-r.elapsed)/STREAK_WINDOW)+')'
+  }
   $('use').hidden=!g.nearby
   let hint=''
   if(g.choosingSoon)hint='Arena oczyszczona'
@@ -188,6 +199,8 @@ export function display(g,input){
     const d=Math.round(Math.hypot(g.target.x-g.pos.x,g.target.z-g.pos.z))
     const exit=r.stage===LAST_LEVEL?'Ukończ grę':isBossLevel(r.stage)?'Następny etap':'Następny poziom'
     hint=g.nearby?'[E] '+(chest?'Otwórz skrzynię':exit):(chest?'Skrzynia':'Portal')+' • '+d+' m'
+  }else if(g.lockedChest&&Math.hypot(g.arena.chest.x-g.pos.x,g.arena.chest.z-g.pos.z)<3.15){
+    hint='Pokonaj wrogów, aby otworzyć skrzynię'
   }else if(!input.touch&&r.stage===1&&g.time<6&&!r.kills&&!g.moving&&!g.aim&&!g.slash){
     hint=g.time<3?'WASD   Ruch     LPM   Strzał     PPM   Celuj':'Spacja   Skok     X   Kucnij     C   Wślizg     V   Nóż     R   Przeładuj'
   }
@@ -200,10 +213,19 @@ export function display(g,input){
     }
   }
   text('prompt',hint)
+  const guide=$('prompt')
+  const navigate=g.clear&&!g.choosingSoon&&!g.nearby&&!opening&&
+    (chest||(!g.coop?.guest&&!g.coop?.choosing))
+  guide.classList.toggle('navigate',navigate)
+  if(navigate){
+    const angle=Math.atan2(g.target.x-g.pos.x,g.pos.z-g.target.z)+g.yaw
+    guide.style.setProperty('--bearing',angle+'rad')
+    guide.style.setProperty('--pointer',chest?'#ffc348':'#69f9ff')
+  }
   displayThreat(g)
   const meds=radar(g)
   text('medCount',meds)
-  const key=$('radarKey'),goal=g.clear?(g.drop?'chest':'portal'):'terrain'
+  const key=$('radarKey'),goal=g.drop||g.lockedChest?'chest':g.clear?'portal':'terrain'
   if(key.dataset.goal!==goal)key.dataset.goal=goal
   key.classList.toggle('available',meds>0)
   if(floats.size){

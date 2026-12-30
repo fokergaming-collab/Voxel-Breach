@@ -15,7 +15,7 @@ import {Game} from './game.js'
 import {WEAPONS} from './weapons.js'
 import {deal,equipDrop,weaponStats} from './progression.js'
 import {previewer} from './objects.js'
-import {sfx,unlockSound,mix,stopScore,playScore} from './audio.js'
+import {sfx,unlockSound,mix,stopScore,playScore,menuMusic,musicSpectrum} from './audio.js'
 import { $,initUI,tools,btn,panel,controlsPage,scorePage,armoryPage,cardsPage,pausePage,endPage,coopPage,lobbyPage } from './ui.js'
 
 function read(key,defaults){
@@ -24,7 +24,7 @@ function read(key,defaults){
 function persist(key,obj){
   try{localStorage.setItem('vb1.'+key,JSON.stringify(obj))}catch{}
 }
-const stats=read('stats',{runs:0,best:0,lvl:0,bosses:0,kills:0,unlocked:['pistol']})
+const stats=read('stats',{runs:0,best:0,lvl:0,bosses:0,kills:0,streak:0,unlocked:['pistol']})
 const prefs=read('settings',defaults)
 let scope=false
 const mouse=new MouseLook()
@@ -35,7 +35,8 @@ const trigger=()=>{
 }
 const save=()=>persist('stats',stats)
 const savePrefs=()=>{
-  mix(prefs.volume/100,prefs.muted)
+  mix(prefs.volume/100,prefs.muted,prefs.scoreVolume/100)
+  updateMusic()
   tools(prefs.muted)
   persist('settings',prefs)
 }
@@ -60,6 +61,27 @@ function stopAudition(){
 const preview=previewer()
 let roll
 initUI(prefs.muted)
+const bars=document.querySelectorAll('#theme .meter i')
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+const bins=[1,2,5,12,31]
+let meterTime=0
+function updateMusic(){
+  const paused=prefs.menuPaused||!prefs.menuVolume
+  const button=$('theme')
+  button.dataset.paused=paused
+  button.title=(paused?'Włącz':'Wstrzymaj')+' muzykę menu „Sygnał z Bazaru”'
+  button.setAttribute('aria-label',button.title)
+  const active=slot&&returnPage==='home'&&!document.hidden&&!paused&&!prefs.muted&&prefs.volume
+  menuMusic(active?prefs.menuVolume/100*(state==='arsenal' ? .2 : 1):0)
+}
+function updateMeter(t){
+  if(t-meterTime<50||reducedMotion.matches)return
+  meterTime=t
+  const data=musicSpectrum()
+  bars.forEach((bar,i)=>{
+    bar.style.transform='scaleY('+(data?.[bins[i]]/255||.12)+')'
+  })
+}
 paintSight(prefs)
 savePrefs()
 show('slots',slotsPage())
@@ -76,6 +98,7 @@ function show(next,html=''){
   roll=null
   reset()
   state=next
+  updateMusic()
   const playing=next==='playing'
   if(next==='home'){
     const r=readSlot(slot)?.run
@@ -230,6 +253,7 @@ function start(packet){
       kill(e){
         if(game.run.sandbox)return
         stats.kills++
+        if(!game.coop)stats.streak=Math.max(stats.streak,game.run.streak)
         if(e.boss)stats.bosses++
         stats.lvl=Math.max(stats.lvl,game.run.level)
         save()
@@ -254,6 +278,7 @@ function start(packet){
     if(packet)game.coop.load(packet)
     else if(saved){
       restoreGame(game,saved,stats.unlocked)
+      if(Boolean(game.run.teamStreak)!==Boolean(game.coop))game.run.streak=game.run.streakUntil=0
       game.coop?.begin(true)
     }else{
       game.start(stats.unlocked)
@@ -399,6 +424,12 @@ function activate(a){
       if(a==='take')sfx('ready')
       break
     }
+    case 'music':
+      prefs.menuPaused=!prefs.menuPaused&&prefs.menuVolume>0
+      if(!prefs.menuVolume)prefs.menuVolume=defaults.menuVolume
+      savePrefs()
+      if(!prefs.menuPaused&&(prefs.muted||!prefs.volume))notice('Dźwięk gry jest wyciszony.')
+      break
     case 'sound':prefs.muted=!prefs.muted;savePrefs();if(!prefs.muted)sfx('ready');break
     case 'fullscreen':
       if(document.fullscreenElement)document.exitFullscreen()
@@ -416,6 +447,7 @@ document.addEventListener('input',e=>{
     prefs[el.id]=Number(el.value)
     el.previousElementSibling.textContent=el.value+el.dataset.suffix
     if(el.id==='volume')prefs.muted=false
+    if(el.id==='menuVolume')prefs.menuPaused=false
   }
   savePrefs()
   if(scope)paintSight(prefs)
@@ -452,6 +484,7 @@ document.addEventListener('pointerlockchange',()=>{
 })
 window.addEventListener('blur',()=>{if(state==='playing')pause()})
 document.addEventListener('visibilitychange',()=>{
+  updateMusic()
   if(!document.hidden)return
   if(state==='playing')pause()
   checkpoint()
@@ -517,6 +550,7 @@ document.addEventListener('keydown',e=>{
     input.keys.add(code)
     if(code==='KeyP'||code==='Escape')pause()
     if(code==='KeyR')game.reload()
+    if(code==='KeyQ')game.swapWeapon()
     if(code==='KeyV')game.melee()
     if(code==='Space'){e.preventDefault();input.jump=true}
     if(code==='KeyC')input.slide=true
@@ -579,6 +613,7 @@ for(const id of ['look','stick','aim','shoot','refill','use','jump','slide','kni
 }
 function loop(t){
   requestAnimationFrame(loop)
+  if(state==='home')updateMeter(t)
   const dt=Math.min(game?.transition ? .15 : .05,(t-frame)*.001)
   frame=t
   if(state==='playing'&&locked)mouse.apply(game,dt)

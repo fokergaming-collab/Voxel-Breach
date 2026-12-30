@@ -169,8 +169,63 @@ try{
     await Promise.all(pages.map(p=>p.waitForFunction(()=>readGame().run.stage===2&&!readGame().coop.waiting&&tracks.length>=2)))
     assert.deepEqual(await Promise.all(pages.map(p=>p.evaluate(()=>readGame().run.bonuses))),perks)
     console.log('Revive, healing, personal upgrades and portal OK')
+    const openCase=p=>p.evaluate(()=>{
+      const g=readGame()
+      g.pos.set(g.arena.chest.x,1.65,g.arena.chest.z+2)
+      g.interact()
+      if(!g.opening)throw Error('Missing local animation')
+      if(g.coop.room.members.length>2)g.opening=2.4
+    })
+    await host.evaluate(()=>{const g=readGame();g.run.stage=5;g.load()})
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>readGame().run.stage===5&&!readGame().coop.waiting&&readGame().boss?.elite)))
+    await host.evaluate(()=>{
+      // Kill the elite through the combat system while its escort is still alive.
+      const g=readGame()
+      if(g.drop||g.chestBox||g.clear)throw Error('Premature chest')
+      const escort=new Set(g.enemies.list.filter(e=>e!==g.boss))
+      const origin=g.boss.rig.weak.getWorldPosition(g.point)
+      origin.z+=3
+      const hit=g.enemies.shoot(origin,g.ray.direction.set(0,0,-1),6,999999,0,false,g.run,escort)
+      if(!hit?.killed||!hit.enemy.elite)throw Error('Elite survived')
+    })
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>readGame().chestBox)))
+    await Promise.all(pages.map(p=>p.evaluate(()=>{
+      const g=readGame()
+      g.pos.set(g.arena.chest.x,1.65,g.arena.chest.z+2)
+      g.interact()
+      if(!g.enemies.remaining||g.clear||g.drop||g.opening)throw Error('Chest unlocked before clearing the escort')
+      window.eliteCase=g.chestBox
+    })))
+    await host.evaluate(()=>{
+      const g=readGame(),s=g.enemies.snapshot()
+      g.enemies.restore({...s,units:[],serial:s.total,zones:[],rounds:[]})
+    })
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>readGame().clear&&readGame().chestBox)))
+    const earlyDrops=await Promise.all(pages.map(p=>p.evaluate(()=>{
+      const g=readGame()
+      if(g.chestBox!==window.eliteCase||g.chestLanding>0)throw Error('Duplicate chest')
+      return g.drop.id
+    })))
+    assert.ok(earlyDrops.every(id=>id&&id!=='pistol'))
+    assert.equal(new Set(earlyDrops).size,count)
+    await Promise.all(pages.map(openCase))
+    await Promise.all(pages.map(p=>p.waitForSelector('[data-action=take]')))
+    await click(host,'take')
+    await portal()
+    assert.equal(await host.evaluate(()=>readGame().run.stage),5)
+    await Promise.all(pages.slice(1).map(p=>click(p,'take')))
+    await host.waitForFunction(()=>!readGame().coop.choosing)
+    await portal()
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>readGame().run.stage===6&&!readGame().coop.waiting)))
+    const loadouts=await Promise.all(pages.map(p=>p.evaluate(()=>{
+      const g=readGame()
+      return [g.item.id,...g.run.inventory.map(w=>w.id)]
+    })))
+    assert.deepEqual(loadouts,earlyDrops.map(id=>[id,'pistol',id]))
+    console.log('Arena 5 elite defeated, personal weapons retained on arena 6',earlyDrops)
+    const preBossTracks=await Promise.all(pages.map(p=>p.evaluate(()=>tracks.length)))
     await host.evaluate(()=>{const g=readGame();g.run.stage=10;g.load()})
-    await Promise.all(pages.map(p=>p.waitForFunction(()=>readGame().transition?.scene&&tracks.length>=3)))
+    await Promise.all(pages.map((p,i)=>p.waitForFunction(n=>readGame().transition?.scene&&tracks.length>n,preBossTracks[i])))
     await host.keyboard.press('Space')
     await Promise.all(pages.map(p=>p.waitForFunction(()=>!readGame().transition&&!readGame().coop.waiting)))
     await host.evaluate(()=>{
@@ -180,13 +235,6 @@ try{
     await Promise.all(pages.map(p=>p.waitForFunction(()=>readGame().chestBox)))
     const drops=await Promise.all(pages.map(p=>p.evaluate(()=>readGame().drop.id)))
     assert.equal(new Set(drops).size,count)
-    const openCase=p=>p.evaluate(()=>{
-      const g=readGame()
-      g.pos.set(g.arena.chest.x,1.65,g.arena.chest.z+2)
-      g.interact()
-      if(!g.opening)throw Error('Missing local animation')
-      if(g.coop.room.members.length>2)g.opening=2.4
-    })
     await openCase(host)
     await host.waitForSelector('[data-action=take]')
     assert.equal(await guest.evaluate(()=>readGame().opening),0)
@@ -201,7 +249,7 @@ try{
       if(!i)continue
       if(i===3){
         await click(p,'skip')
-        drops[i]='pistol'
+        drops[i]=earlyDrops[i]
       }else await click(p,'take')
     }
     await host.waitForFunction(()=>!readGame().coop.choosing)

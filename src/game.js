@@ -6,7 +6,7 @@ import {createBallistics} from './ballistics.js'
 import {healthDrops} from './healthDrops.js'
 import {createViewmodel,shotPattern,SLASH_HIT,SLASH_DURATION} from './weapons.js'
 import {createObjects,lighting} from './objects.js'
-import {earn,loot,weaponStats,freshRun,nextArena} from './progression.js'
+import {earn,loot,weaponStats,freshRun,nextArena,selectWeapon,isStarterChest} from './progression.js'
 import {isBossLevel,startsChapter,chapterIndex} from './campaign.js'
 import {beginTransition,updateTransition,endTransition} from './transition.js'
 import {movement,movePlayer} from './motion.js'
@@ -80,6 +80,7 @@ export class Game {
       onKill:(e,attacker)=>{
         const before=this.run.pending
         earn(this.run,e)
+        this.run.teamStreak=!!this.coop
         this.health.spawn(e,undefined,attacker)
         if(this.run.pending>before)message('Awans! Wybór po walce')
         gainXP(e.xp)
@@ -146,8 +147,14 @@ export class Game {
   get choosingSoon(){return this.clear&&this.run.pending>0}
   equip(index){
     if(!this.run.inventory[index]||this.opening||this.transition||this.slash||this.choosingSoon)return
-    this.run.active=index
+    selectWeapon(this.run,index)
     this.applyWeapon()
+  }
+  swapWeapon(){
+    const {inventory,active,previous}=this.run
+    if(inventory.length<2)return
+    const valid=Number.isInteger(previous)&&inventory[previous]&&previous!==active
+    this.equip(valid?previous:(active+inventory.length-1)%inventory.length)
   }
   applyWeapon(){
     this.gun=weaponStats(this.run)
@@ -238,9 +245,11 @@ export class Game {
     if(!knife||crit)sfx(crit?'crit':'hit')
   }
   get nearExit(){return this.clear&&distance(this.pos,this.arena.exit)<3.15}
+  get lockedChest(){return !this.clear&&isStarterChest(this.run.stage)&&(!this.boss||this.boss.hp<=0)}
   get target(){return this.drop&&!this.nearExit?this.arena.chest:this.arena.exit}
   get nearby(){return this.clear&&!this.choosingSoon&&distance(this.pos,this.target)<3.15}
   landChest(){
+    if(this.chestBox)return
     const {x,z}=this.arena.chest
     const box=new T.Box3(new T.Vector3(x-1.03,0,z-.65),new T.Vector3(x+1.03,1.22,z+.65))
     this.chestBox=box
@@ -295,7 +304,7 @@ export class Game {
     this.drop=drop
     this.objects.clear(drop,this.run.mods)
     message(drop?'Skrzynia z bronią!':'Portal otwarty!')
-    if(drop)this.chestLanding=.58
+    if(drop&&!this.chestBox&&this.chestLanding<=0)this.chestLanding=.58
     else sfx('warp')
   }
   advance(){
@@ -383,14 +392,21 @@ export class Game {
         }
       }
       this.ordnance.update(dt)
+      // Guest frames and restored saves both carry the surviving enemy list.
+      // The case lands on the elite kill. Only the host rolls loot on clear.
+      if(this.lockedChest&&!this.chestBox&&this.chestLanding<=0&&this.enemies.remaining){
+        this.objects.dropChest()
+        this.chestLanding=.58
+        message('Zrzut broni! Pokonaj resztę wrogów')
+      }
       if(!this.coop?.guest&&!this.clear&&!this.enemies.remaining){
         this.clearArena(loot(r,this.discovered))
         this.coop?.rewards()
       }
       if(this.clear)this.clearTime+=dt
       if(this.chestLanding>0){
-        this.chestLanding-=dt
-        if(this.chestLanding<=0){
+        this.chestLanding=Math.max(0,this.chestLanding-dt)
+        if(!this.chestLanding){
           this.landChest()
           sfx('chestDrop')
         }

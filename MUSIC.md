@@ -1,4 +1,10 @@
-# Muzyka zapowiedzi
+# Muzyka Voxel Breach
+
+## Menu główne
+
+[Sygnał z Bazaru](public/audio/sygnal-z-bazaru.mp3) to instrumentalny motyw z Sound. Pętla trwa 96 sekund przy tempie 100 BPM. W miksie podniesiono poziom o 1,5 dB i wygaszono ostatnie 90 ms, żeby złagodzić przejście do pierwszego taktu. Gra pobiera utwór po wybraniu zapisu, jeśli muzyka jest włączona. Podczas gry i po ukryciu karty odtwarzanie zatrzymuje się. Po powrocie do menu utwór gra dalej od miejsca zatrzymania.
+
+## Muzyka zapowiedzi
 
 Przelot nad mapą trwa 5,95 s. Wejście bossa trwa 4,8 s, a jego imię pojawia się po 1,82 s. W trybie bez przelotów gra korzysta z krótszych fragmentów tych samych nagrań.
 

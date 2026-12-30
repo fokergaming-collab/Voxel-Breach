@@ -1,6 +1,6 @@
 import {WEAPONS} from './arsenal.js'
-import {LAST_LEVEL,isBossLevel} from './campaign.js'
-import {freshRun} from './progression.js'
+import {LAST_LEVEL} from './campaign.js'
+import {freshRun,isStarterChest,loot,stageHasChest} from './progression.js'
 import {movement} from './motion.js'
 import {btn,icon,panel,square} from './ui.js'
 import {heart,star} from './sprites.js'
@@ -22,6 +22,7 @@ export function snapshotGame(g){
     position:(g.transition?.from??g.pos).toArray(),motion:{...g.motion},
     ...Object.fromEntries(fields.map(k=>[k,g[k]??0])),
     clear:g.clear,drop:g.drop?{...g.drop}:null,startView:g.opening?{...g.startView}:null,
+    chestClaimed:g.clear&&stageHasChest(g.run.stage)&&!g.drop,
     enemies:g.enemies.snapshot(),ordnance:g.ordnance?.snapshot(),health:g.health.snapshot()
   }
 }
@@ -67,12 +68,23 @@ export function restoreGame(g,data,discovered=[]){
   g.startView=data.startView?{...data.startView}:null
   g.clear=data.clear
   g.drop=data.drop?{...data.drop}:null
+  if(!g.clear&&isStarterChest(g.run.stage)&&!g.boss){
+    g.objects.dropChest()
+    g.objects.update(.58-Math.max(0,g.chestLanding),g.time,false)
+    if(g.chestLanding<=0)g.landChest()
+  }
   if(g.clear){
+    // Older builds never offered a reward on arena 5. Once the new case
+    // is taken or declined, chestClaimed distinguishes it from those saves.
+    if(isStarterChest(g.run.stage)&&!g.drop&&data.chestClaimed===undefined){
+      g.drop=loot(g.run,g.discovered)
+    }
     // A claimed case still has a solid lid. Its discarded reward must
     // neither return to the player nor become available a second time.
-    const claimed=isBossLevel(g.run.stage)&&!g.drop
+    const claimed=stageHasChest(g.run.stage)&&!g.drop
     g.objects.clear(claimed?g.item:g.drop,g.run.mods)
-    g.objects.update(g.clearTime,g.time,false)
+    const age=isStarterChest(g.run.stage)?Math.max(g.clearTime,.58-g.chestLanding):g.clearTime
+    g.objects.update(age,g.time,false)
     if(g.opening)g.objects.update(g.opening,g.time,true)
     if((g.drop||claimed)&&g.chestLanding<=0)g.landChest()
     if(claimed)g.claimChest()

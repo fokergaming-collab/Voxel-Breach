@@ -127,10 +127,10 @@ try{
     console.log('Clear',s)
     assert.equal(s.clear,true)
     assert.equal(s.state,'playing')
-    assert.equal(Boolean(s.drop),stage===10)
+    assert.equal(Boolean(s.drop),stage===5||stage===10)
     if(stage<=2)assert.equal(s.level,1)
     await page.evaluate(()=>{const g=driver.game;g.yaw=g.pitch=0;g.pos.set(g.target.x,1.65,g.target.z+2.6);advance(20)})
-    if(stage===1||stage===10)await shot('clear'+stage)
+    if(stage===1||stage===5||stage===10)await shot('clear'+stage)
     if(s.drop){
       const onCase=()=>page.evaluate(()=>{
         const {game:g,input}=driver
@@ -164,7 +164,12 @@ try{
         assert.deepEqual((await get()).inventory,['pistol'])
       }else{
         await click('take')
-        assert.equal((await get()).inventory.length,2)
+        assert.equal((await get()).inventory.length,stage===5?2:3)
+        if(stage===5){
+          assert.ok(await page.evaluate(()=>driver.game.gun.auto))
+          // Keep the existing pistol benchmark for the chapter boss.
+          await page.keyboard.press('Digit1')
+        }
       }
       const opened=await onCase()
       assert.equal(opened.feet,.83)

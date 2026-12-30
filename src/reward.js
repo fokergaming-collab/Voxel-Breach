@@ -1,6 +1,5 @@
 import './reward.css'
-import {rarities,colors,weaponStats} from './progression.js'
-import {WEAPONS} from './arsenal.js'
+import {rarities,colors,weaponStats,isStarterChest,chestWeapons} from './progression.js'
 import {sfx} from './audio.js'
 import {icon} from './ui.js'
 
@@ -15,11 +14,16 @@ function particles(){
 export function startReel(root,item,run,preview){
   // The host (or saved game) already assigned this reward. All other
   // entries are for presentation only, including after a resize or skip.
-  const pool=WEAPONS.filter(w=>w.id!==item.id)
+  const pool=chestWeapons(run.stage).filter(w=>w.id!==item.id)
+  // Shuffle once, then wrap the shorter arena 5 reel without adjacent repeats.
+  for(let i=pool.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1))
+    ;[pool[i],pool[j]]=[pool[j],pool[i]]
+  }
   const first=4,last=26
   const entries=Array.from({length:last+5},(_,i)=>{
     if(i===last)return item
-    const [weapon]=pool.splice(Math.floor(Math.random()*pool.length),1)
+    const weapon=pool[i%pool.length]
     const r=Math.random()
     return {id:weapon.id,rarity:r<.62?2:r<.91?3:4}
   })
@@ -35,7 +39,7 @@ export function startReel(root,item,run,preview){
     </div>`
   }).join('')
   root.innerHTML=`${particles()}
-    <header>${icon('PackageOpen')} Skrzynia bossa <b>${run.stage}</b></header>
+    <header>${icon('PackageOpen')} Skrzynia ${isStarterChest(run.stage)?'minibossa':'bossa'} <b>${run.stage}</b></header>
     <div class="reel-frame" aria-hidden="true">
       <div class="reel-window"><div class="reel-track">${cards}</div></div>
       <div class="reel-target"></div>

@@ -26,7 +26,7 @@ function setup(stage=6){
       this.health?.dispose()
       this.enemies=createEnemies(this.world,arena,this.run.stage,{timed:true})
       this.health=healthDrops(this.world,arena.bounds,[],this.run,()=>{})
-      this.objects={clear:item=>this.actions.push(item.id),update(){}}
+      this.objects={clear:item=>this.actions.push(item.id),dropChest:()=>this.actions.push('drop'),update(){}}
     }
   }
   game.run.stage=stage
@@ -38,6 +38,21 @@ function killOne(enemies){
   origin.z+=3
   assert.ok(enemies.shoot(origin,new Vector3(0,0,-1),5,99999)?.killed)
 }
+
+test('a mid-fight save restores the elite case without activating the portal',()=>{
+  const game=setup(5)
+  assert.ok(game.enemies.list[0].elite)
+  killOne(game.enemies)
+  for(const time of [.28,0]){
+    game.chestLanding=time
+    const restored=setup()
+    restoreGame(restored,json(snapshotGame(game)))
+    assert.ok(restored.enemies.remaining)
+    assert.equal(restored.drop,null)
+    assert.equal(restored.chestLanding,time)
+    assert.deepEqual(restored.actions,time?['drop']:['drop','land'])
+  }
+})
 
 test('three independent slots, confirmation, damaged data and unavailable storage',t=>{
   const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
@@ -181,6 +196,31 @@ test('a shockwave that hit the host still warns the next player in its path',()=
   for(const id of [1,2,3]){
     guest.enemies.applyFrame(shot,.05,id)
     assert.equal(guest.enemies.threat(team[id-1].pos)?.kind,id===2?'wave':undefined)
+  }
+})
+
+test('an old cleared arena 5 grants its missing reward once, even across saves',()=>{
+  const g=setup(5),copy=setup()
+  g.clear=true
+  g.clearTime=1
+  const legacy=json(snapshotGame(g))
+  delete legacy.chestClaimed
+  restoreGame(copy,legacy)
+  assert.ok(copy.drop)
+  assert.notEqual(copy.drop.id,'pistol')
+  const offered=json(snapshotGame(copy))
+  restoreGame(g,offered)
+  assert.deepEqual(g.drop,copy.drop)
+  for(const take of [true,false]){
+    restoreGame(g,offered)
+    if(take)equipDrop(g.run,g.drop)
+    g.drop=null
+    g.chestLanding=0
+    copy.actions.length=0
+    restoreGame(copy,json(snapshotGame(g)))
+    assert.equal(copy.drop,null)
+    assert.equal(copy.run.inventory.length,take?2:1)
+    assert.deepEqual(copy.actions,[copy.item.id,'land','claim'])
   }
 })
 

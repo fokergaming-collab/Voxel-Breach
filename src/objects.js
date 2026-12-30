@@ -107,15 +107,18 @@ export function createObjects(scene,arena){
   const portal=createPortal(root,arena)
   scene.add(root)
   let chest
+  function dropChest(){
+    if(!chest)chest=createChest(root,arena.chest)
+  }
   function clear(item){
-    if(item&&!chest)chest=createChest(root,arena.chest)
+    if(item)dropChest()
     portal.open()
   }
   function update(dt,t,opening){
     portal.update(dt)
     chest?.update(dt,opening)
   }
-  return {clear,update,claim(){chest?.claim()},dispose:()=>release(root)}
+  return {clear,dropChest,update,claim(){chest?.claim()},dispose:()=>release(root)}
 }
 
 const PI=Math.PI
