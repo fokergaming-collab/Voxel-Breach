@@ -2,7 +2,7 @@
 // a private in-memory snapshot with a per-account outbox for interrupted saves.
 const fields=['stats','mastery','revenge','slot1','slot2','slot3']
 let active
-export const accountName=()=>active?.name
+export const accountName=()=>active?.displayName??active?.name
 export const profile=()=>active
 const draftKey=name=>'vb1.pending.'+name
 export function guestData(){
@@ -41,7 +41,7 @@ export function activateProfile(data,useDraft=true){
   if(useDraft){
     try{pending=JSON.parse(localStorage.getItem(draftKey(name)))}catch{}
   }
-  active={name,cloud,revision,dirty:false,changes:0}
+  active={name,displayName:data.displayName,cloud,revision,dirty:false,changes:0}
   if(pending?.cloud&&JSON.stringify(pending.cloud)!==JSON.stringify(cloud)){
     active.cloud=pending.cloud
     active.revision=pending.revision

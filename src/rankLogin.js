@@ -1,9 +1,9 @@
 import './rankLogin.css'
 import {logo} from './logo.js'
 import {icon,square} from './ui.js'
-import {normalizeName} from './rankRules.js'
+import {MIN_PASSWORD_LENGTH,normalizeName} from './rankRules.js'
 import {legacyProfile} from './ranking.js'
-import {profile} from './profileStore.js'
+import {profile,accountName} from './profileStore.js'
 
 const glyphs={
   player:`<path fill="#557cb7" d="M4 3h2V1h8v2h2v8h-2v2H6v-2H4zM1 19v-4h3v-2h3v2h6v-2h3v2h3v4z"/>
@@ -28,13 +28,19 @@ export function loginPage(){
 const field=(id,text,g,placeholder,autocomplete,secret=false)=>`<label class="authField">
     <span>${text}</span>
     <span class="authBox">${glyph(g)}<input id="${id}" type="${secret?'password':'text'}" name="${id}" autocomplete="${autocomplete}"
-      autocapitalize="off" spellcheck="false" autocorrect="off" placeholder="${placeholder}" required maxlength="${secret?128:64}">
+      autocapitalize="off" spellcheck="false" autocorrect="off" placeholder="${placeholder}" required maxlength="${secret?128:64}"
+      ${secret?`minlength="${MIN_PASSWORD_LENGTH}"`:''}>
       ${secret?`<button type="button" class="authEye" aria-label="Pokaż hasło" aria-pressed="false">${glyph('eye')}</button>`:''}
     </span>
   </label>`
 const errorBox='<p id="rankError" role="alert"></p>'
 const submit=label=>`<button class="btn primary" type="submit" id="rankSubmit"><span>${label}</span>${icon('ChevronsRight')}</button>`
 const hint=`<p class="authNote">Wybierz publiczną nazwę gracza. Użyj 3–16 znaków, w tym przynajmniej jednej litery.</p>`
+function readPassword(root){
+  const password=root.querySelector('#rankPassword').value
+  if(password.length<MIN_PASSWORD_LENGTH||!password.trim())throw Error(`Hasło musi mieć co najmniej ${MIN_PASSWORD_LENGTH} znaków.`)
+  return password
+}
 function passwordButtons(root){
   for(const toggle of root.querySelectorAll('.authEye')){
     toggle.onclick=e=>{
@@ -100,7 +106,7 @@ export function mountLogin(screen,board,enter,skip,reason=''){
       ${claim?'<p class="authNote">Ustaw hasło, aby zachować swój nick, ranking i zapisy na innych urządzeniach.</p>':register?hint:''}
       ${field('rankName','Nazwa gracza','player','Twój nick','username')}
       ${recover?field('rankCode','Kod odzyskiwania','key','Wklej jednorazowy kod','off'):''}
-      ${field('rankPassword',recover?'Nowe hasło':'Hasło','lock',login?'Wpisz hasło':'Minimum 12 znaków',login?'current-password':'new-password',true)}
+      ${field('rankPassword',recover?'Nowe hasło':'Hasło','lock',login?'Wpisz hasło':`Minimum ${MIN_PASSWORD_LENGTH} znaków`,login?'current-password':'new-password',true)}
       ${login?'':field('rankConfirm','Powtórz hasło','lock','Wpisz hasło ponownie','new-password',true)}
       <div class="authOptions">
         ${recover?'':'<label><input id="rankRemember" type="checkbox" checked>Zapamiętaj mnie</label>'}
@@ -119,9 +125,9 @@ export function mountLogin(screen,board,enter,skip,reason=''){
     for(const btn of form.querySelectorAll('[data-auth]'))btn.onclick=()=>draw(btn.dataset.auth,user.value)
     form.querySelector('#rankOffline').onclick=skip
     handle(form,async()=>{
-      const name=normalizeName(user.value),password=form.querySelector('#rankPassword').value
+      const name=normalizeName(user.value)
       if(!name)throw Error('Użyj 3–16 znaków, w tym litery. Dozwolone są też cyfry, myślnik i podkreślenie.')
-      if(password.length<12||!password.trim())throw Error('Hasło musi mieć co najmniej 12 znaków.')
+      const password=readPassword(form)
       if(!login&&password!==form.querySelector('#rankConfirm').value)throw Error('Hasła muszą być takie same.')
       const code=form.querySelector('#rankCode')?.value
       if(recover&&!code.trim())throw Error('Wpisz kod odzyskiwania konta.')
@@ -138,7 +144,7 @@ export function accountButton(){
   return `<button type="button" id="accountButton" class="square">${glyph('player')}<span></span></button>`
 }
 export function updateAccount(button){
-  const player=profile(),label=player?.name||'Zaloguj się'
+  const player=profile(),label=accountName()||'Zaloguj się'
   button.querySelector('span').textContent=label
   button.dataset.status=!player?'guest':player.failure||player.conflict||player.storageError?'error':player.dirty?'saving':'saved'
   button.title=player?'Konto • '+label+(button.dataset.status==='error'?' • Sprawdź synchronizację':''):label
@@ -156,7 +162,7 @@ export function mountAccount(screen,board,{exit,login,reload}){
     const stages=[1,2,3].map(i=>cloud['slot'+i]?.run?.stage||'–')
     return 'Areny '+stages.join(' / ')+' · '+(cloud.stats?.kills||0)+' elim.'
   }
-  root.innerHTML=`<h3>${glyph('player')} ${player.name}</h3>
+  root.innerHTML=`<h3>${glyph('player')} ${accountName()}</h3>
     <p class="syncInfo">${glyph('cloud')} <span></span></p>
     <div class="profileActions">
     ${player.conflict?`<p>Chmura · ${details(player.conflict.cloud)}</p><button id="useCloud" class="btn">Wczytaj z chmury</button>
@@ -190,7 +196,7 @@ export function mountAccount(screen,board,{exit,login,reload}){
       // Keep Escape and the back button from hiding a newly issued code.
       screen.inert=true
       try{
-        const {code}=await board.authenticate({action:'rotate',name:player.name,password:root.querySelector('input').value})
+        const {code}=await board.authenticate({action:'rotate',name:player.name,password:readPassword(root)})
         showCode(root,code,reload)
       }finally{screen.inert=false}
     })

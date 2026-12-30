@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mergeProgress,nameKey,normalizeName,rankPlayers,validateProgress} from '../src/rankRules.js'
-import {rankProgress} from '../src/rankProgress.js'
+import {mergeProgress,nameKey,normalizeName,rankPlayers,validateProgress,modeForSize} from '../src/rankRules.js'
+import {rankProgress,rankRecords,recordArena,recordKills,loadRecords} from '../src/rankProgress.js'
 import {receiveMastery,equipSkin} from '../src/mastery.js'
 
 const zero={best:0,weapons:0,classes:0,skills:0,skins:0,kills:0,bosses:0}
@@ -61,6 +61,44 @@ test('total points decide rank, ties use bosses, kills and then names',()=>{
   assert.deepEqual(rows[0],{...zero,name:'Ewa',best:100,weapons:1,classes:2,skills:3,skins:4,score:10250,rank:1})
   assert.deepEqual(rows,rankPlayers(players.reverse()))
   assert.deepEqual(rankPlayers([{...zero,name:'<x>'},{name:'John'},null]),[])
+})
+
+test('different team sizes keep independent best arenas, team kills, bosses and discoveries across saves',()=>{
+  const stats={best:0,kills:0,bosses:0,unlocked:['pistol']}
+  loadRecords(stats)
+  assert.deepEqual([1,2,3,4].map(modeForSize),['solo','duo','trio','quad'])
+  stats.skills={luck:1}
+  assert.deepEqual(rankRecords(stats),{})
+  recordArena(stats,'duo',10)
+  recordKills(stats,14,1)
+  stats.unlocked.push('smg')
+  recordArena(stats,'solo',2)
+  recordKills(stats,4,0)
+  stats.skills.power=1
+  const restored=JSON.parse(JSON.stringify(stats))
+  loadRecords(restored)
+  recordArena(restored,'trio',8)
+  recordKills(restored,20,0)
+  recordArena(restored,'quad',11)
+  recordKills(restored,42,1)
+  recordArena(restored,'duo',1)
+  recordKills(restored,2,0)
+  assert.deepEqual(rankRecords(restored),{
+    duo:{...zero,best:10,kills:16,bosses:1,skills:1,weapons:1},
+    solo:{...zero,best:2,kills:4,skills:1},
+    trio:{...zero,best:8,kills:20},
+    quad:{...zero,best:11,kills:42,bosses:1}
+  })
+  assert.deepEqual([restored.best,restored.kills,restored.bosses],[11,82,2])
+})
+
+test('old totals seed solo once, even if the next game starts with a team',()=>{
+  const stats={best:3,kills:33,bosses:0}
+  loadRecords(stats)
+  recordArena(stats,'quad',1)
+  recordKills(stats,5,0)
+  loadRecords(stats)
+  assert.deepEqual(rankRecords(stats),{solo:{...zero,best:3,kills:33},quad:{...zero,best:1,kills:5}})
 })
 
 test('browser snapshot counts permanent unlocks once, ignoring starting gear, invalid IDs and unearned skills',()=>{

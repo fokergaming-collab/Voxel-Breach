@@ -1,4 +1,4 @@
-# Voxel Breach 3.0.0
+# Voxel Breach 3.0.1
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
@@ -8,7 +8,7 @@ Voxel Breach to strzelanka roguelike z widokiem z pierwszej osoby. Graj solo lub
 
 **Masz już nick z wersji 2.9.1?** Otwórz grę w dotychczasowej przeglądarce na tym samym adresie. Na ekranie **Zabezpiecz profil** wpisz dwukrotnie nowe hasło. Gra sprawdzi klucz zapisany przy wyborze nazwy i przeniesie lokalne postępy do konta. Zachowasz nick i dotychczasowe rekordy. Przed migracją nie usuwaj danych witryny. Sama nazwa nie wystarcza do potwierdzenia własności.
 
-Nowy gracz wybiera **Rejestracja**, podaje unikalny nick (3–16 znaków, w tym przynajmniej jedna litera) i hasło (12–128 znaków). Dozwolone znaki w nicku to litery polskie i angielskie, cyfry, myślnik i podkreślenie. Wielkość liter w nazwie nie ma znaczenia.
+Nowy gracz wybiera **Rejestracja**, podaje unikalny nick (3–16 znaków, w tym przynajmniej jedna litera) i hasło (10–128 znaków). Dozwolone znaki w nicku to litery polskie i angielskie, cyfry, myślnik i podkreślenie. Wielkość liter w nazwie nie ma znaczenia.
 
 1. Zapisz **jednorazowy kod odzyskiwania** poza grą. Nie podawaj go innym osobom. Na ekranie **Nie pamiętam hasła** podaj nick, kod i nowe hasło. Gra wyloguje wszystkie urządzenia oraz wyświetli nowy kod. Możesz też wygenerować nowy kod w panelu konta po potwierdzeniu hasłem.
 2. Na innym urządzeniu wybierz **Logowanie**. **Zapamiętaj mnie** utrzymuje sesję do 30 dni. Na wspólnym komputerze odznacz tę opcję i wyloguj się po grze. Menu konta otworzysz przy wyborze zapisu lub przyciskiem z hełmem obok diamentów.
@@ -17,12 +17,16 @@ Nowy gracz wybiera **Rejestracja**, podaje unikalny nick (3–16 znaków, w tym 
 
 ## Ranking graczy
 
+W menu głównym i w pełnej tabeli przełączysz cztery rankingi – **Solo**, **Duo**, **Trio** i **Czwórki**. Każdy gracz ma osobne miejsce i wynik w każdym rozegranym trybie. Liczba graczy na starcie rozgrywki określa tryb do momentu wyjścia, nawet po rozłączeniu innej osoby. Przy wczytywaniu zapisu liczy się aktualny skład. Wyniki sprzed aktualizacji 3.0.1 trafiają do Solo, bo wcześniejsze wersje nie zapisywały liczby graczy.
+
+Areny, wspólne eliminacje i bossowie liczą się tylko w trybie, w którym je zdobywasz. Każde nowe odkrycie daje punkty tylko raz. Zakupy w menu trafiają do ostatnio rozegranego trybu, a przed pierwszą grą czekają na jej start. Przeglądanie innych tabel nie zmienia przydziału punktów.
+
 W prawym dolnym rogu menu znajdziesz **TOP 10** i swój wynik. Kliknij puchar, żeby przejrzeć całą tabelę, wskaż gracza, żeby zobaczyć jego odkrycia, albo wpisz numer miejsca. Kliknięcie **Twoje miejsce** przewija tabelę do Twojego wiersza. Na małych ekranach w pionie skrót do rankingu jest pod przyciskami menu.
 
 - Wynik to numer najdalszej osiągniętej areny × 100 pkt, 5 pkt za każdą eliminację, 25 pkt za każde odkrycie i dodatkowe 25 pkt za każdego bossa. Pokonanie bossa daje więc łącznie 30 pkt. Nowe zasady obejmują również wcześniejsze wyniki.
 - Odkrycia obejmują zdobyte bronie, kupione klasy, odblokowane umiejętności i zdobyte skórki broni. Sęp-12, Tytan, kolejne rangi tej samej umiejętności i trening nie dodają punktów.
 - Przy remisie decydują kolejno pokonani bossowie, eliminacje i nazwa gracza. Serwer wylicza wynik i zachowuje najwyższą wartość każdego licznika. Rozgrywka odbywa się w przeglądarce, więc serwer nie może potwierdzić autentyczności każdej eliminacji.
-- Publiczne są nazwa, miejsce, wynik i liczniki. Zawartość zapisów jest dostępna po zalogowaniu.
+- Publiczne są nazwa, miejsce, wynik i liczniki. Wykryte wulgarne nazwy zastępujemy w rankingu pięcioma pikselowymi gwiazdkami. Do logowania nadal używaj swojej pierwotnej nazwy. Zawartość zapisów jest dostępna po zalogowaniu.
 - Postęp trafia do rankingu po powrocie do menu, na końcu gry i co 5 minut podczas rozgrywki, jeśli się zmienił. Po utracie połączenia gra ponawia synchronizację po jego odzyskaniu lub przy kolejnym wejściu do menu.
 
 ## Nowości w wersji 2.8.2
@@ -267,6 +271,7 @@ node tests/balance.mjs
 npm run build
 node tests/ranking.mjs
 node tests/account.mjs
+node tests/rankCoop.mjs
 ```
 
 Skrypt balansu porównuje 29 konfiguracji na trzech układach każdej badanej areny. Bot celuje automatycznie i nie zbiera apteczek. Test liczy obrażenia również po przekroczeniu maksymalnego zdrowia, więc ukończenie symulacji nie oznacza przeżycia walki.

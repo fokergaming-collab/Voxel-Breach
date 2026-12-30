@@ -6,6 +6,8 @@ import './saves.css'
 import './classes.css'
 import './revenge.css'
 import {ranking} from './ranking.js'
+import {modeForSize} from './rankRules.js'
+import {loadRecords,rankRecords,recordArena,recordKills} from './rankProgress.js'
 import {loginPage,mountLogin,accountButton,accountPage,mountAccount,updateAccount} from './rankLogin.js'
 import {gameStorage,profile,activateProfile} from './profileStore.js'
 import {mountRanking,rankingPage,mountDetails} from './rankView.js'
@@ -54,12 +56,16 @@ function loadStats(){
   stats.classes=ownedClasses(stats)
   stats.newClasses=Array.isArray(stats.newClasses)?stats.newClasses.filter(id=>stats.classes.includes(id)):[]
   loadMastery()
+  loadRecords(stats)
 }
 loadStats()
-function save(){return persist('stats',stats)}
+function save(){
+  rankRecords(stats)
+  return persist('stats',stats)
+}
 function saveProgress(previous){
   const gained=earnedPoints(stats)-previous
-  if(save()&&gained>0)notice('+'+gained+' pkt umiejętności')
+  if(persist('stats',stats)&&gained>0)notice('+'+gained+' pkt umiejętności')
 }
 function showBalance(){
   const amount=diamonds()
@@ -89,7 +95,10 @@ let roll,stopPreview,chosen,confirmPurchase,previewGun
 initUI()
 $('menuTools').insertAdjacentHTML('afterbegin',accountButton())
 const status=()=>updateAccount($('accountButton'))
-const board=ranking(stats,mountRanking($('menu'),openRanking),status)
+const board=ranking(stats,mountRanking($('menu'),openRanking,mode=>{
+  board.selectMode(mode)
+  board.refresh()
+}),status)
 $('accountButton').onclick=account
 function account(){
   if(!profile())return login()
@@ -99,6 +108,7 @@ function account(){
 function enterProfile(){
   slot=0
   loadStats()
+  board.selectMode(stats.lastMode||'solo')
   status()
   if(profile()?.conflict)return account()
   show('slots',slotsPage())
@@ -107,7 +117,7 @@ function enterProfile(){
 function openRanking(){
   sfx('click')
   show('ranking',rankingPage())
-  mountDetails($('screen'),board.load,board.name()?null:()=>login())
+  mountDetails($('screen'),board.load,board.name()?null:()=>login(),board.mode(),board.selectMode)
 }
 function login(reason){
   slot=0
@@ -358,34 +368,36 @@ function spin(item,run,demo){
     stopPreview=startDropEffects($('preview'))
   },calm)
 }
+// A disconnect must not reclassify the remaining players mid-match.
+let matchMode
+function reachedArena(stage){
+  recordArena(stats,matchMode,stage)
+  board.selectMode(matchMode)
+  save()
+}
 function start(packet){
   try{
+    matchMode=modeForSize(room?.members.length??1)
     if(!game)game=new Game($('world'),prefs,{
-      teamStage(stage){
-        stats.best=Math.max(stats.best,stage)
-        save()
-      },
+      teamStage:reachedArena,
       teamProgress(team){
         const previous=earnedPoints(stats)
-        stats.bosses+=Math.max(0,team.bosses-game.run.bosses)
-        stats.kills+=Math.max(0,team.kills-game.run.kills)
+        recordKills(stats,team.kills-game.run.kills,team.bosses-game.run.bosses)
         stats.lvl=Math.max(stats.lvl,team.level)
         saveProgress(previous)
       },
       kill(e){
         if(game.run.sandbox)return
         const previous=earnedPoints(stats)
-        stats.kills++
+        recordKills(stats,1,e.boss?1:0)
         if(!game.coop)stats.streak=Math.max(stats.streak,game.run.streak)
-        if(e.boss)stats.bosses++
         stats.lvl=Math.max(stats.lvl,game.run.level)
         saveProgress(previous)
       },
       stage(){
         game.coop?.begin()
         if(game.run.sandbox)return
-        stats.best=Math.max(stats.best,game.run.stage)
-        save()
+        reachedArena(game.run.stage)
       },
       cancelFire,level,loot,
       won(){finish(true)},
@@ -406,6 +418,7 @@ function start(packet){
       restoreGame(game,saved,stats.unlocked)
       if(Boolean(game.run.teamStreak)!==Boolean(game.coop))game.run.streak=game.run.streakUntil=0
       game.coop?.begin(true)
+      if(!game.run.sandbox)reachedArena(game.run.stage)
     }else{
       game.start(stats.unlocked,classId,skillValues(stats))
       stats.runs++

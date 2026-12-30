@@ -1,5 +1,6 @@
 import {setTimeout as delay} from 'node:timers/promises'
-import {nameKey,rankPlayers} from '../src/rankRules.js'
+import {nameKey,rankModes} from '../src/rankRules.js'
+import {rankingPage} from './moderation.js'
 import {accountAction,currentAccount,fail,sessionKey} from './accounts.js'
 
 const actions=new Set(['register','claim','login','recover','rotate','session','sync','logout'])
@@ -46,13 +47,13 @@ async function processRequest(req,store,limited){
   const key=sessionKey(req)
   if(req.method==='GET'){
     const params=new URL(req.url,'http://localhost').searchParams
+    const mode=params.get('mode')??'solo'
+    if(!Object.hasOwn(rankModes,mode)||params.getAll('mode').length>1)return fail(400,'mode')
     const limit=Number(params.get('limit')??10),offset=Number(params.get('offset')??0)
     if(!Number.isSafeInteger(offset)||offset<0||![10,50].includes(limit))return fail(400,'page')
     const {players}=await store.read()
     const active=currentAccount(players,key)
-    const ranked=rankPlayers(players)
-    const me=active?ranked.find(row=>row.name===active.name):null
-    return {data:{rows:ranked.slice(offset,offset+limit),offset,total:ranked.length,me}}
+    return {data:rankingPage(players,active,offset,limit,mode)}
   }
   if(site&&site!=='same-origin'&&site!=='none')return fail(403,'origin')
   if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)return fail(403,'origin')

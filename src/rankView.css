@@ -4,11 +4,35 @@
 #rankWidget{
   position:absolute;right:var(--edge);bottom:calc(var(--edge)*.8 + 42px);
   width:clamp(253px,22vw,375px);max-height:calc(100% - var(--edge)*2 - 102px);
-  display:flex;flex-direction:column;padding:0 10px 10px;
+  display:flex;flex-direction:column;padding:0 10px 9px;gap:7px;
   border:2px solid #101927;border-radius:19px;
   background:linear-gradient(155deg,#384b63f5,#1c2940f0 63%,#152137f5);
   box-shadow:var(--rim),0 12px 30px #04091960;backdrop-filter:blur(8px);
   font:400 clamp(22px,1.81vw,32px)/1 var(--face)
+}
+.rankOpen{padding:0;display:flex;flex-direction:column;min-height:0;border-radius:10px}
+.rankModes{
+  display:grid;grid-template-columns:repeat(3,1fr) 1.48fr;gap:2px;flex:none;
+  font:400 clamp(18px,1.42vw,24px)/1 var(--face);
+  padding:3px;border-radius:11px;background:#101b2c;
+  box-shadow:inset 0 2px 3px #081321,0 1px #ffffff21
+}
+.rankModes button{
+  color:#cad7ec;text-transform:uppercase;letter-spacing:.015em;
+  padding:0;border-radius:8px;min-height:1.55em
+}
+.rankModes button[aria-pressed=true]{
+  background:linear-gradient(#ffbd53,#ff8e21);color:#281b19;
+  box-shadow:inset 0 2px #ffe6aa,inset 0 -3px #d95c0a
+}
+.rankModes button:focus-visible{outline-offset:0}
+.rankPage .rankModes{
+  grid-template-columns:repeat(4,1fr);margin-bottom:10px;
+  font-size:clamp(20px,3.3vh,26px)
+}
+.rankPersonal:not(:has(button)){
+  padding:8px 12px;color:#8ffaf4;text-align:center;border-radius:10px;
+  background:#1852697a
 }
 .rankTitle,.rankSelf,.rankMini{display:flex;width:100%;align-items:center;gap:.36em}
 .rankTitle{padding:.32em .22em;letter-spacing:.03em;text-transform:uppercase;text-shadow:0 2px 0 #0b1429}
@@ -22,6 +46,12 @@
 .rankMini{height:clamp(21px,3.2vh,33px);padding:0 .52em 0 .28em;font-size:.84em;color:#c5d5eb}
 .rankMini:nth-child(even){background:#b1ccff07}
 .rankName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;color:#f5f8ff}
+.rankMask{
+  display:inline-block;vertical-align:middle;width:70px;height:12px;overflow:hidden;
+  color:transparent;text-shadow:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 12' shape-rendering='crispEdges'%3E%3Cpath fill='%232691af' d='M5 2h2v3h3v2H8v2h2v2H7V9H5v2H2V9h2V7H2V5h3z'/%3E%3Cpath fill='%2379edff' d='M5 1h2v3h3v2H8v2h2v2H7V8H5v2H2V8h2V6H2V4h3z'/%3E%3Cpath fill='white' d='M5 1h2v2H5zM2 4h3v1H2z'/%3E%3C/svg%3E") repeat-x left center / 14px 12px
+}
+@media(forced-colors:active){.rankMask{background:none;color:CanvasText;height:auto}}
 .rankMini .rankName,.rankSelf .rankName{font:600 clamp(13px,1.05vw,17px)/1.2 Barlow,sans-serif;text-transform:none;letter-spacing:normal}
 .rankPlace{color:#8aa3c4;text-align:center}
 .rankMini .rankPlace{width:1.55em;flex:none}
@@ -44,12 +74,14 @@
 .rankMini.isMine .rankName,.rankRow.isMine .rankName{color:#83fdf4}
 .rankMini.isMine .rankName:after,.rankRow.isMine .rankName:after{content:' • Ty';font-size:.86em}
 @media(hover:hover){
-  #rankWidget:hover{border-color:#ffbf56;transform:translateY(-3px)}
+  #rankWidget:has(.rankOpen:hover){border-color:#ffbf56}
+  .rankModes button[aria-pressed=false]:hover{background:#32435b;color:#fff}
   .rankRow summary:hover{background:#a6c8fe17}
   .rankPersonal button:hover{filter:brightness(1.2)}
 }
 @media(max-height:550px){
-  #rankWidget{bottom:calc(1vh + 36px);width:min(235px,46vw);font-size:20px;max-height:calc(100% - var(--edge) - 85px);padding:0 7px 7px}
+  #rankWidget{bottom:calc(1vh + 36px);width:min(235px,46vw);font-size:20px;max-height:calc(100% - var(--edge) - 85px);padding:0 7px 6px;gap:4px}
+  #rankWidget .rankModes{font-size:16px}
   .rankTitle{padding:.19em}
   .rankSelf{margin-top:.25em;padding:.25em .48em}
   .rankMini{height:clamp(17px,5vh,21px)}
@@ -57,13 +89,15 @@
 /* Portrait phones use the full width for the menu. Fit a compact strip
    below it and add a scrollable preview where height permits. */
 @media(orientation:portrait) and (max-width:760px){
-  #menu:has(#rankWidget) #front{bottom:calc(49px + 9vh);top:auto;gap:1.2vh}
+  #menu:has(#rankWidget) #front{bottom:calc(49px + max(12vh,78px));top:auto;gap:1.2vh}
   #menu:has(#rankWidget) h1{width:min(100%,42vh)}
   #rankWidget{
     width:min(77.4vw,44.1vh);bottom:calc(43px + 1vh);right:50%;translate:50%;
-    flex-direction:row;align-items:center;gap:5px;height:7vh;min-height:39px;
-    font-size:min(5vw,2.7vh,25px);padding:0 7px;border-radius:13px
+    gap:0;height:max(10.5vh,71px);
+    font-size:min(5vw,2.7vh,25px);padding:0 6px 3px;border-radius:13px
   }
+  #rankWidget .rankOpen{flex-direction:row;align-items:center;gap:4px;flex:1}
+  #rankWidget .rankModes{font-size:clamp(15px,2.22vh,22px);padding:2px}
   #rankWidget .rankTop,#rankWidget .icon,.rankSelf .rankName{display:none}
   .rankTitle{flex:1;padding:0;gap:.2em;white-space:nowrap}
   .rankSelf{width:auto;margin:0;font-size:.82em;gap:.23em;padding:.32em;white-space:nowrap}
@@ -71,9 +105,10 @@
   #menu:has(#rankWidget) footer{bottom:1vh}
 }
 @media(orientation:portrait) and (max-width:760px) and (min-height:741px){
-  #menu:has(#rankWidget) #front{bottom:calc(49px + 15vh)}
-  #menu:has(#rankWidget) h1{width:min(100%,36vh)}
-  #rankWidget:has(.rankMini){display:grid;grid-template-columns:1fr auto;height:13vh;gap:3px;padding:4px 7px 7px}
+  #menu:has(#rankWidget) #front{bottom:calc(49px + 17.5vh)}
+  #menu:has(#rankWidget) h1{width:min(100%,33vh)}
+  #rankWidget:has(.rankMini){height:16vh}
+  #rankWidget:has(.rankMini) .rankOpen{display:grid;grid-template-columns:1fr auto;gap:3px;padding:3px 0}
   #rankWidget .rankTop{display:block;grid-column:1/-1;grid-row:2;max-height:7vh;padding:0}
   .rankMini{height:2.33vh}
 }
@@ -87,6 +122,10 @@
 @media(orientation:portrait) and (max-height:590px){
   #menu:has(#rankWidget) #front{transform:translateX(-50%);width:49vh;gap:.7vh}
   #menu:has(#rankWidget) #front h1{width:27vh}
+}
+@media(orientation:portrait) and (max-height:520px){
+  #menu:has(#rankWidget) #front h1{width:18vh}
+  #menu:has(#rankWidget) #front nav{gap:.65vh}
 }
 
 #screen:has(.rankPage){padding:clamp(6px,3vh,28px) min(2vw,24px);grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
@@ -150,6 +189,8 @@
   .rankPage{--columns:17% minmax(0,1fr) 24% 8%;border-radius:18px}
   .rankPage header .rankCup{width:36px}
   .rankPage h2{font-size:29px}
+  .rankPage .rankModes{font-size:18px;grid-template-columns:repeat(3,1fr) 1.4fr}
+  .rankPersonal:not(:has(button)){font-size:14px}
   .rankHead{font-size:17px}
   .rankRow .rankName,.rankPersonal .rankName{font-size:14px}
   .rankGrid :is(.rankArena,.rankItems),.rankPersonal .rankName,.rankJump label{display:none}
@@ -165,6 +206,8 @@
   .rankPage header{margin-bottom:6px}
   .rankPage header .rankCup{width:39px}
   .rankPage h2{font-size:26px}
+  .rankPage .rankModes{font-size:17px;margin-bottom:5px;padding:2px}
+  .rankPersonal:not(:has(button)){padding:5px;font-size:13px}
   .rankPage p{margin:0;font-size:12px}
   .rankPersonal button{font-size:18px;padding:6px 12px}
   .rankHead{padding:7px 0 5px;font-size:16px}

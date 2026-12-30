@@ -1,5 +1,5 @@
 import './rankView.css'
-import {rankPoints,unlocks} from './rankRules.js'
+import {rankModes,rankPoints,unlocks} from './rankRules.js'
 import {icon,square} from './ui.js'
 
 // Draw the same little cup at two resolutions in the menu and in the full table.
@@ -22,22 +22,72 @@ const pageSize=50
 // Nicknames come from other players. Insert them as text, even on an older server.
 function fillName(el,row){
   const name=el.querySelector('.rankName')
-  name.title=name.textContent=row.name
+  if(row.name!=='*****'){
+    name.title=name.textContent=row.name
+    return
+  }
+  const mask=document.createElement('span')
+  mask.className='rankMask'
+  mask.setAttribute('role','img')
+  mask.setAttribute('aria-label','Ukryta nazwa gracza')
+  mask.textContent=row.name
+  name.title='Ukryta nazwa gracza'
+  name.append(mask)
 }
 
-export function mountRanking(menu,onOpen){
-  const widget=document.createElement('button')
+const modeButtons=`<div class="rankModes" role="group" aria-label="Tryb gry">
+  ${Object.entries(rankModes).map(([mode,label])=>
+    `<button type="button" data-mode="${mode}">${label}</button>`).join('')}
+</div>`
+
+function bindModes(parent,choose){
+  const group=parent.querySelector('.rankModes')
+  const buttons=[...group.querySelectorAll('button')]
+  function select(mode){
+    for(const button of buttons)button.setAttribute('aria-pressed',String(button.dataset.mode===mode))
+  }
+  buttons.forEach((button,index)=>{
+    button.onclick=()=>{
+      if(button.getAttribute('aria-pressed')==='true')return
+      select(button.dataset.mode)
+      choose(button.dataset.mode)
+    }
+    button.onkeydown=e=>{
+      const step={ArrowLeft:-1,ArrowRight:1,Home:-index,End:buttons.length-1-index}[e.key]
+      if(step===undefined)return
+      e.preventDefault()
+      e.stopPropagation()
+      const target=buttons[(index+step+buttons.length)%buttons.length]
+      target.focus()
+      target.click()
+    }
+  })
+  return select
+}
+
+export function mountRanking(menu,onOpen,onMode){
+  const widget=document.createElement('section')
   widget.id='rankWidget'
-  widget.setAttribute('aria-label','Ranking graczy • Zobacz pełną listę')
-  widget.innerHTML=`<span class="rankTitle">${cup} Ranking <b>Top 10</b>${icon('ChevronsRight')}</span>
-    <span class="rankTop"></span><span class="rankSelf"></span>`
-  widget.addEventListener('click',onOpen)
+  widget.setAttribute('aria-label','Ranking graczy')
+  widget.innerHTML=`<button class="rankOpen">
+    <span class="rankTitle">${cup} Ranking <b>Top 10</b>${icon('ChevronsRight')}</span>
+    <span class="rankTop"></span><span class="rankSelf"></span>
+  </button>${modeButtons}`
+  const open=widget.querySelector('.rankOpen')
+  open.addEventListener('click',onOpen)
+  const select=bindModes(widget,mode=>{
+    render(null,mode)
+    onMode(mode)
+  })
   menu.append(widget)
   const top=widget.querySelector('.rankTop'),self=widget.querySelector('.rankSelf')
-  function render(data){
+  function render(data,mode='solo'){
+    select(mode)
+    open.setAttribute('aria-label',`Ranking ${rankModes[mode]} • Zobacz pełną listę`)
     const me=data?.me
     self.innerHTML=me?`<span>#${number(me.rank)}</span> Ty <span class="rankName"></span><b>${number(me.score)} pkt</b>`:
-      !data?'Wczytywanie…':data.error?'Ranking niedostępny':'Zobacz ranking'
+      !data?'Wczytywanie…':data.error?'Ranking niedostępny':data.unranked?'Poza rankingiem':
+      data.total?(data.notPlayed?'Brak wyniku':'Zobacz ranking'):'Brak wyników'
     if(me)fillName(self,me)
     top.replaceChildren()
     top.hidden=!data?.rows?.length
@@ -61,6 +111,7 @@ export function rankingPage(){
       <p>Najwyższa arena × ${rankPoints.arena} pkt · Eliminacja +${rankPoints.kill} pkt · Odkrycie +${rankPoints.discovery} pkt · Premia za bossa +${rankPoints.boss} pkt</p></div>
       ${square('back','X','Wróć')}
     </header>
+    ${modeButtons}
     <div class="rankPersonal"></div>
     <div class="rankGrid rankHead"><span>#</span><span>Gracz</span><span class="rankArena">Arena</span><span class="rankItems">Odkrycia</span><span class="rankKills">Eliminacje</span><span class="rankBosses">Bossowie</span><span>Wynik</span></div>
     <div class="rankRows" tabindex="0" aria-label="Miejsca w rankingu"></div>
@@ -100,16 +151,28 @@ function entry(row,me){
   return el
 }
 
-export function mountDetails(screen,load,signUp){
+export function mountDetails(screen,load,signUp,mode='solo',onMode){
   const page=screen.querySelector('.rankPage')
   const rows=page.querySelector('.rankRows'),self=page.querySelector('.rankPersonal')
   const controls=page.querySelector('.rankControls'),count=controls.querySelector('.rankCount')
   const prev=controls.querySelector('[data-page=prev]'),next=controls.querySelector('[data-page=next]')
   const jump=controls.querySelector('.rankJump'),input=jump.querySelector('input')
-  function personal(me){
-    self.hidden=!me&&!signUp
+  const head=page.querySelector('.rankHead')
+  let request=0
+  const select=bindModes(page,choice=>{
+    mode=choice
+    onMode(mode)
+    go()
+  })
+  select(mode)
+  function personal(me,unranked=false){
+    self.hidden=false
+    if(unranked||!me&&!signUp){
+      self.textContent=unranked?'To konto nie bierze udziału w rankingu.':
+        `Zagraj w trybie ${rankModes[mode]}, aby zdobyć miejsce.`
+      return
+    }
     self.replaceChildren()
-    if(self.hidden)return
     const button=document.createElement('button')
     if(me){
       button.innerHTML=`<span>Twoje miejsce</span><strong>#${number(me.rank)}</strong><span class="rankName"></span><b>${number(me.score)} pkt</b>${icon('Target')}`
@@ -123,26 +186,31 @@ export function mountDetails(screen,load,signUp){
     self.append(button)
   }
   async function go(target){
+    // A previous page or mode may take longer to load than the new selection.
+    const id=++request
     const start=target?Math.floor((target-1)/pageSize)*pageSize:0
-    self.hidden=controls.hidden=true
+    self.hidden=controls.hidden=head.hidden=true
+    rows.setAttribute('aria-label','Ranking '+rankModes[mode])
     rows.innerHTML='<div class="rankStatus" role="status">Wczytywanie…</div>'
     let data
     try{data=await load(start)}
     catch{
-      personal(null)
+      if(request!==id||!page.isConnected)return
+      if(signUp)personal(null)
       rows.innerHTML='<div class="rankStatus" role="alert">Nie udało się pobrać rankingu.<button class="btn">Spróbuj ponownie</button></div>'
       rows.querySelector('button').onclick=()=>go(target)
       return
     }
+    if(request!==id||!page.isConnected)return
     const {total,rows:list,me,offset}=data
-    personal(me)
+    personal(me,data.unranked)
     if(!total){
-      rows.innerHTML='<div class="rankStatus">Brak wyników. Zdobądź pierwsze miejsce!</div>'
+      rows.innerHTML=`<div class="rankStatus" role="status">Brak wyników w trybie ${rankModes[mode]}.</div>`
       return
     }
     rows.replaceChildren(...list.map(row=>entry(row,me)))
     rows.scrollTop=0
-    controls.hidden=false
+    controls.hidden=head.hidden=false
     count.textContent=`${number(offset+1)}–${number(offset+list.length)} z ${number(total)}`
     input.max=total
     input.value=''

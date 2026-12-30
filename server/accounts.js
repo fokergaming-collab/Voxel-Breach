@@ -1,7 +1,8 @@
 import {createHash,randomBytes,scrypt,timingSafeEqual} from 'node:crypto'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {promisify} from 'node:util'
-import {nameKey,normalizeName,validateProgress,mergeProgress} from '../src/rankRules.js'
+import {MIN_PASSWORD_LENGTH,nameKey,normalizeName,validateProgress,mergeProgress,rankModes} from '../src/rankRules.js'
+import {displayName,recordsOf} from './moderation.js'
 
 const derive=promisify(scrypt)
 const digest=value=>createHash('sha256').update(value).digest('hex')
@@ -39,6 +40,23 @@ async function verifier(password,salt=randomBytes(16).toString('hex')){
 }
 
 const isObject=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)
+// A partial update can only improve the submitted modes. Old clients send
+// one progress object, which has always represented the solo leaderboard.
+function mergeRecords(current,input){
+  const submitted=Object.hasOwn(input,'records')?input.records:{solo:input.progress}
+  if(!isObject(submitted))return null
+  const next={...current}
+  let changed=false
+  for(const [mode,value] of Object.entries(submitted)){
+    if(!Object.hasOwn(rankModes,mode))return null
+    const progress=validateProgress(value)
+    if(!progress)return null
+    const before=current[mode]
+    next[mode]=before?mergeProgress(before,progress):progress
+    if(!before||Object.keys(progress).some(k=>next[mode][k]!==before[k]))changed=true
+  }
+  return changed?next:current
+}
 const fields=new Set(['stats','revenge','mastery','slot1','slot2','slot3'])
 function safeTree(value,depth=0){
   if(depth>32)return false
@@ -61,7 +79,10 @@ function snapshot(cloud){
 }
 function restore(player){
   const cloud=JSON.parse(gunzipSync(Buffer.from(player.save,'base64'),{maxOutputLength:2*1024*1024}))
-  return {name:player.name,cloud,revision:player.revision}
+  const data={name:player.name,cloud,revision:player.revision}
+  const label=displayName(player.name)
+  if(label!==player.name)data.displayName=label
+  return data
 }
 function issue(player,remember,previous,code){
   const token=random(),ttl=remember?30*day:day/2
@@ -91,17 +112,16 @@ export async function accountAction(players,key,input){
   if(action==='sync'){
     if(!active||active.name!==name)return expired()
     if(active.revision!==input.revision)return fail(409,'stale')
-    const progress=validateProgress(input.progress),save=snapshot(input.cloud)
-    if(!progress||!save)return fail(400,'profile')
-    const next=mergeProgress(active,progress)
-    const write=save!==active.save||Object.keys(next).some(k=>active[k]!==next[k])
-    if(write)Object.assign(active,next,{save,revision:active.revision+1})
+    const current=recordsOf(active),records=mergeRecords(current,input),save=snapshot(input.cloud)
+    if(!records||!save)return fail(400,'profile')
+    const write=save!==active.save||records!==current
+    if(write)Object.assign(active,{records,save,revision:active.revision+1})
     return {write,data:{revision:active.revision}}
   }
 
   const player=players.find(p=>nameKey(p.name)===nameKey(name))
   const {password,remember}=input
-  if(typeof password!=='string'||password.length<12||password.length>128||!password.trim())return fail(400,'password')
+  if(typeof password!=='string'||password.length<MIN_PASSWORD_LENGTH||password.length>128||!password.trim())return fail(400,'password')
   if(action==='login'||action==='rotate'){
     if(action==='rotate'&&(!active||active!==player))return expired()
     const candidate=await verifier(password,player?.password?.salt)
@@ -127,12 +147,12 @@ export async function accountAction(players,key,input){
   }else if(action==='register'){
     if(player)return fail(409,'taken')
   }else return fail(400,'action')
-  const progress=validateProgress(input.progress),save=snapshot(input.cloud)
-  if(!progress||!save)return fail(400,'profile')
+  const records=mergeRecords(recordsOf(player),input),save=snapshot(input.cloud)
+  if(!records||!save)return fail(400,'profile')
   const hash=await verifier(password)
   if(!hash)return fail(429,'busy')
   const account=player??{name}
-  Object.assign(account,player?mergeProgress(player,progress):progress,{password:hash,save,revision:1,sessions:[]})
+  Object.assign(account,{records,password:hash,save,revision:1,sessions:[]})
   delete account.owner
   if(!player)players.push(account)
   return issue(account,remember===true,key,rotateCode(account))

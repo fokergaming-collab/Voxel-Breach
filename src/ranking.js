@@ -1,5 +1,5 @@
-import {rankProgress} from './rankProgress.js'
-import {normalizeName} from './rankRules.js'
+import {rankRecords} from './rankProgress.js'
+import {normalizeName,rankModes} from './rankRules.js'
 import {accountName,profile,activateProfile,guestData,imported,synced,retryLocal} from './profileStore.js'
 
 const legacyKey='vb1.ranking',offline='vb1.offline',rememberKey='vb1.signedIn'
@@ -46,7 +46,13 @@ function remember(value){
   }catch{}
 }
 export function ranking(stats,render,onStatus){
-  let cached,stamp=0,pending,release
+  let cached,stamp=0,pending,release,mode='solo',generation=0
+  function selectMode(next){
+    if(!Object.hasOwn(rankModes,next)||mode===next)return
+    mode=next
+    cached=null
+    generation++
+  }
   // Tabs share cookies and the local backup. Only one can edit at a time.
   async function lock(){
     if(!navigator.locks||release)return
@@ -91,8 +97,7 @@ export function ranking(stats,render,onStatus){
       if(claim)input.token=legacy.token
       try{input.cloud=transfer?guestData():{}}
       catch{throw Error(messages.profile)}
-      input.progress=rankProgress(transfer?stats:{})
-      if(!transfer)input.progress.classes=input.progress.skins=0
+      input.records=transfer?rankRecords(stats):{}
     }
     if(input.action!=='rotate')await lock()
     let result
@@ -112,7 +117,7 @@ export function ranking(stats,render,onStatus){
   }
   async function send(player,leaving){
     const changes=player.changes
-    const input={action:'sync',name:player.name,revision:player.revision,cloud:player.cloud,progress:rankProgress(stats)}
+    const input={action:'sync',name:player.name,revision:player.revision,cloud:player.cloud,records:rankRecords(stats)}
     player.syncing=true
     onStatus()
     try{
@@ -162,15 +167,16 @@ export function ranking(stats,render,onStatus){
     cached=null
   }
   async function load(offset=0,limit=50){
+    const player=profile(),selected=mode,id=++generation
     await flush()
-    const name=accountName()
-    const response=await fetch('/api/ranking?offset='+offset+'&limit='+limit,{
-      credentials:name?'same-origin':'omit',signal:AbortSignal.timeout(9000)
+    if(id!==generation||player!==profile())throw new Error(messages.unavailable)
+    const response=await fetch('/api/ranking?offset='+offset+'&limit='+limit+'&mode='+selected,{
+      credentials:player?'same-origin':'omit',signal:AbortSignal.timeout(9000)
     })
     const data=await response.json()
-    if(!response.ok||!Array.isArray(data.rows)||name!==accountName())throw new Error(messages.unavailable)
-    if(data.me?.name!==name&&name){
-      profile().failure=Object.assign(new Error(messages.session),{kind:'session'})
+    if(!response.ok||!Array.isArray(data.rows)||id!==generation||player!==profile())throw new Error(messages.unavailable)
+    if(player&&!data.unranked&&!data.notPlayed&&data.me?.name!==accountName()){
+      player.failure=Object.assign(new Error(messages.session),{kind:'session'})
       onStatus()
       data.me=null
     }
@@ -181,10 +187,15 @@ export function ranking(stats,render,onStatus){
     return data
   }
   async function refresh(force=false){
-    if(!force&&cached&&!profile()?.dirty&&Date.now()-stamp<30000)return render(cached)
-    if(!cached)render(null)
-    try{render(await load(0,10))}
-    catch{cached=null;render({error:true})}
+    if(!force&&cached&&!profile()?.dirty&&Date.now()-stamp<30000)return render(cached,mode)
+    if(!cached)render(null,mode)
+    const request=load(0,10),id=generation
+    try{
+      const data=await request
+      if(id===generation)render(data,mode)
+    }catch{
+      if(id===generation){cached=null;render({error:true},mode)}
+    }
   }
-  return {name:accountName,authenticate,restore,returning,logout,unlock,skipped,skip,refresh,flush,sync,resolve,load}
+  return {name:accountName,mode:()=>mode,selectMode,authenticate,restore,returning,logout,unlock,skipped,skip,refresh,flush,sync,resolve,load}
 }
