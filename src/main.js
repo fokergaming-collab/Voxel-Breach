@@ -5,9 +5,9 @@ import './session.css'
 import './saves.css'
 import './classes.css'
 import './revenge.css'
-import {loseRevenge,spendCrystals} from './revenge.js'
-import {classMenu,CLASS_PRICE} from './classMenu.js'
-import {classes,selectedClass,available,classFor,setClass} from './classes.js'
+import {loseRevenge,diamonds,ownedClasses,purchaseClass} from './revenge.js'
+import {classMenu} from './classMenu.js'
+import {CLASS_PRICE,classes,selectedClass,available,classFor,setClass} from './classes.js'
 import {classArt} from './classArt.js'
 import {classPreview} from './classPreview.js'
 import {mountMastery} from './masteryUI.js'
@@ -17,7 +17,7 @@ import {Room,normalizeCode} from './room.js'
 import {openAdmin} from './admin.js'
 import {radar,paintKey} from './radar.js'
 import {MouseLook,movement} from './motion.js'
-import {defaults,configPage,paintSight} from './settings.js'
+import {migrateSound,defaults,configPage,paintSight} from './settings.js'
 import {lootPage,startReel} from './reward.js'
 import {Game} from './game.js'
 import {WEAPONS} from './weapons.js'
@@ -33,7 +33,7 @@ function persist(key,obj){
   try{localStorage.setItem('vb1.'+key,JSON.stringify(obj))}catch{}
 }
 const stats=read('stats',{runs:0,best:0,lvl:0,bosses:0,kills:0,streak:0,unlocked:['pistol']})
-const prefs=read('settings',defaults)
+const prefs=migrateSound(read('settings',defaults))
 let scope=false
 const mouse=new MouseLook()
 const cancelFire=()=>{input.tap=input.fire=false}
@@ -41,20 +41,18 @@ const trigger=()=>{
   if(game.reloading||game.opening||game.transition||game.slash||game.item.ammo<=0)return
   input.tap=input.fire=true
 }
-const knownClasses=new Set(classes.filter(c=>available(c,stats)))
-function save(){
-  for(const c of classes){
-    if(knownClasses.has(c)||!available(c,stats))continue
-    knownClasses.add(c)
-    stats.newClasses=[...stats.newClasses??[],c.id]
-    notice('Odblokowano klasę • '+c.name)
-  }
-  persist('stats',stats)
+stats.classes=ownedClasses(stats)
+stats.newClasses=Array.isArray(stats.newClasses)?stats.newClasses.filter(id=>stats.classes.includes(id)):[]
+function save(){persist('stats',stats)}
+function showBalance(){
+  const amount=diamonds()
+  $('wallet').querySelector('b').textContent=amount.toLocaleString('pl-PL')
+  $('wallet').setAttribute('aria-label','Diamenty • '+amount+' • Otwórz klasy')
 }
 const savePrefs=()=>{
-  mix(prefs.volume/100,prefs.muted,prefs.scoreVolume/100)
+  mix(prefs.volume/100,prefs.muted,prefs.scoreVolume/100,prefs.musicMuted)
   updateMusic()
-  tools(prefs.muted)
+  tools(prefs.musicMuted)
   persist('settings',prefs)
 }
 const input={keys:new Set(),tap:false,fire:false,aim:false,x:0,z:0,touch:matchMedia('(pointer:coarse)').matches}
@@ -77,7 +75,7 @@ function stopAudition(){
 }
 const preview=previewer()
 let roll,stopPreview,chosen,confirmPurchase
-initUI(prefs.muted)
+initUI(prefs.musicMuted)
 const bars=document.querySelectorAll('#theme .meter i')
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const bins=[1,2,5,12,31]
@@ -88,7 +86,7 @@ function updateMusic(){
   button.dataset.paused=paused
   button.title=(paused?'Włącz':'Wstrzymaj')+' muzykę menu „Sygnał z Bazaru”'
   button.setAttribute('aria-label',button.title)
-  const active=slot&&returnPage==='home'&&!document.hidden&&!paused&&!prefs.muted&&prefs.volume
+  const active=slot&&returnPage==='home'&&!document.hidden&&!paused&&!prefs.musicMuted&&!prefs.muted&&prefs.volume
   menuMusic(active?prefs.menuVolume/100*(state==='arsenal' ? .2 : 1):0)
 }
 function updateMeter(t){
@@ -121,6 +119,7 @@ function show(next,html=''){
   const playing=next==='playing'
   if(next==='home'){
     const r=readSlot(slot)?.run
+    showBalance()
     const c=selectedClass(stats)
     const button=document.querySelector('#front [data-action=classes]')
     button.style.setProperty('--tone',c.color)
@@ -188,6 +187,7 @@ function home(){
 function checkpoint(announce=false){
   if(!running||game.coop?.guest)return false
   lastSave=performance.now()
+  if(game.run.chestPreview)return true
   const ok=saveSlot(slot,game)
   if(announce)notice(ok?'Zapisano grę • Zapis 0'+slot:
     game.run.hp<=0?'Poczekaj na powrót do walki.':'Nie udało się zapisać gry. Sprawdź pamięć przeglądarki.')
@@ -198,7 +198,7 @@ function finish(won,killer=game.lastKiller){
   running=false
   const guest=game.coop?.guest
   if(!guest){
-    eraseSlot(slot)
+    if(!game.run.chestPreview)eraseSlot(slot)
     room?.send({type:'end',won,killer})
   }
   if(!won&&!game.run.sandbox)loseRevenge(killer,game.run.stage)
@@ -262,7 +262,6 @@ function level(){
   cardsReadyAt=performance.now()+240
 }
 function loot(){
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return reveal()
   show('reel','<section class="reel" aria-label="Losowanie broni"></section>')
   roll=startReel($('screen').firstElementChild,game.drop,game.run,preview)
 }
@@ -411,8 +410,13 @@ function activate(a){
     if(a.startsWith('pick-'))return browseClasses(classFor(a.slice(5)))
     if(a==='buyClass'&&!available(chosen,stats)){
       if(!confirmPurchase)return browseClasses(chosen,true)
-      if(!spendCrystals(CLASS_PRICE))return notice('Za mało kryształów.')
-      stats.classes=[...stats.classes??[],chosen.id]
+      if(!purchaseClass(chosen.id,stats)){
+        stats.classes=ownedClasses(stats)
+        browseClasses(chosen)
+        return notice(diamonds()<CLASS_PRICE?'Za mało diamentów.':'Zakup nie został zapisany.')
+      }
+      stats.newClasses.push(chosen.id)
+      notice('Odblokowano klasę • '+chosen.name)
       save()
       sfx('level')
       return browseClasses(chosen)
@@ -427,6 +431,7 @@ function activate(a){
   }
   if(a.startsWith('view')){armory(Number(a.slice(4)));return}
   switch(a){
+    case 'wallet':browseClasses(classes.find(c=>!available(c,stats))??selectedClass(stats));break
     case 'classes':browseClasses(stats.newClasses?.length?classFor(stats.newClasses[0]):selectedClass(stats));break
     case 'play':start();break
     case 'slots':show('slots',slotsPage(slot));break
@@ -492,9 +497,10 @@ function activate(a){
       prefs.menuPaused=!prefs.menuPaused&&prefs.menuVolume>0
       if(!prefs.menuVolume)prefs.menuVolume=defaults.menuVolume
       savePrefs()
-      if(!prefs.menuPaused&&(prefs.muted||!prefs.volume))notice('Dźwięk gry jest wyciszony.')
+      if(!prefs.menuPaused&&prefs.musicMuted)notice('Muzyka jest wyciszona. Włącz ją ikoną głośnika.')
+      else if(!prefs.menuPaused&&(prefs.muted||!prefs.volume))notice('Dźwięk gry jest wyciszony.')
       break
-    case 'sound':prefs.muted=!prefs.muted;savePrefs();if(!prefs.muted)sfx('ready');break
+    case 'sound':prefs.musicMuted=!prefs.musicMuted;savePrefs();break
     case 'fullscreen':
       if(document.fullscreenElement)document.exitFullscreen()
       else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>notice('Pełny ekran jest niedostępny.'))
@@ -502,7 +508,13 @@ function activate(a){
       break
   }
 }
-document.addEventListener('fullscreenchange',()=>tools(prefs.muted))
+window.addEventListener('storage',e=>{
+  if(e.key!=='vb1.revenge')return
+  stats.classes=ownedClasses(stats)
+  if(state==='home')showBalance()
+  if(state==='classes')browseClasses(chosen)
+})
+document.addEventListener('fullscreenchange',()=>tools(prefs.musicMuted))
 document.addEventListener('input',e=>{
   const el=e.target
   if(!(el instanceof HTMLInputElement)||state!=='settings')return
@@ -594,6 +606,7 @@ document.addEventListener('keydown',e=>{
     e.preventDefault()
     if(state==='admin'){pause();return}
     if(!running||room||!['playing','pause'].includes(state))return
+    checkpoint()
     show('admin','<div id="admin"></div>')
     admin=openAdmin(game,{back:pause,resume,teleport(stage){
       game.run.sandbox=true

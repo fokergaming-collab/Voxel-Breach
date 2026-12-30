@@ -1,4 +1,4 @@
-# Voxel Breach 2.4.0
+# Voxel Breach 2.5.0
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
@@ -6,31 +6,33 @@ Voxel Breach to strzelanka roguelike z widokiem z pierwszej osoby. Graj solo lub
 
 ## Klasy postaci
 
-W menu **Klasy** wybierz postać przed grą solo, wznowieniem zapisu lub dołączeniem do drużyny. Kliknij ikonę i przeciągnij model, aby zobaczyć pancerz z obu stron. Zatwierdź przyciskiem **Wybierz klasę**. Podczas walki użyj **F** lub dotknij kolorowej ikony. Pierścień pokazuje czas działania mocy, a potem czas pozostały do jej odnowienia. Odnowa liczy się od aktywacji i przechodzi na następną arenę. Zmiana klasy przed wznowieniem kończy aktywny efekt i zachowuje pozostały czas odnowy.
+W menu **Klasy** wybierz postać przed grą solo, wznowieniem zapisu lub dołączeniem do drużyny. Kliknij ikonę i przeciągnij model, aby zobaczyć pancerz z obu stron. Zatwierdź przyciskiem **Wybierz klasę**. Podczas walki użyj **F** lub dotknij kolorowej ikony. Podczas działania mocy pierścień wokół ikony maleje. Przy odnowie wypełnia się ponownie, a na ikonie widać liczbę sekund do kolejnego użycia. Odnowa liczy się od aktywacji i przechodzi na następną arenę. Zmiana klasy przed wznowieniem kończy aktywny efekt i zachowuje pozostały czas odnowy.
 
 | Klasa | Moc | Odnowa | Cecha pasywna | Jak odblokować |
 |---|---|---|---|---|
 | Tytan | Bastion blokuje obrażenia na 4 s | 24 s | 10% mniej otrzymywanych obrażeń | Od początku |
-| Widmo | Przeskok do 10 m przed siebie, do pierwszej przeszkody | 9 s | Ruch szybszy o 12% | Od początku |
-| Berserker | Furia podwaja szybkostrzelność na 6 s i pozwala przytrzymać spust | 22 s | 20% więcej obrażeń broni palnej poniżej połowy PZ | 100 eliminacji |
-| Medyk | Strefa życia leczy drużynę w promieniu 5 m po 4 PZ/s przez 7 s | 35 s | Apteczka przywraca do 8 PZ | Arena 6 |
-| Inżynier | Strażnik strzela do widocznych wrogów do 22 m przez 12 s | 30 s | Przeładowanie krótsze o 15% | Pierwszy pokonany boss |
-| Zabójca | Zasłona ukrywa na 5 s i podwaja obrażenia noża. Strzał przerywa efekt | 24 s | Poza ukryciem nóż zadaje o 25% więcej obrażeń | Seria 8 eliminacji solo |
-| Władca Szczelin | Kolaps przez 5 s zadaje obrażenia i wciąga wrogów w promieniu 8 m. Bossów nie przesuwa | 26 s | Trafienie krytyczne spowalnia wrogów poza bossami na 0,8 s | Arena 31 |
+| Widmo | Przeskok do 10 m przed siebie, do pierwszej przeszkody | 9 s | Ruch szybszy o 12% | 500 diamentów |
+| Berserker | Furia podwaja szybkostrzelność na 6 s i pozwala przytrzymać spust | 22 s | 20% więcej obrażeń broni palnej poniżej połowy PZ | 500 diamentów |
+| Medyk | Strefa życia leczy drużynę w promieniu 5 m po 4 PZ/s przez 7 s | 35 s | Apteczka przywraca do 8 PZ | 500 diamentów |
+| Inżynier | Strażnik strzela do widocznych wrogów do 22 m przez 12 s | 30 s | Przeładowanie krótsze o 15% | 500 diamentów |
+| Zabójca | Zasłona ukrywa na 5 s i podwaja obrażenia noża. Strzał przerywa efekt | 24 s | Poza ukryciem nóż zadaje o 25% więcej obrażeń | 500 diamentów |
+| Władca Szczelin | Kolaps przez 5 s zadaje obrażenia i wciąga wrogów w promieniu 8 m. Bossów nie przesuwa | 26 s | Trafienie krytyczne spowalnia wrogów poza bossami na 0,8 s | 500 diamentów |
+
+Strażnik Inżyniera strzela na przemian z lewej i prawej lufy. Każda ma własny odrzut i błysk, a smuga pocisku prowadzi od wylotu lufy do miejsca trafienia.
 
 ## Zemsta
 
-Po porażce w **Statystykach** zobaczysz imię oprawcy i miejsce rewanżu. W nowej grze na arenie od 2 do 4 wróg pojawi się jako elita z koroną i czerwoną czaszką na radarze. Uciekaj po skosie przed wybuchami ułożonymi w krzyż. Pokonanie go daje **250 kryształów**. Za 500 można odblokować wybraną klasę wcześniej. W kooperacji drużyna poluje na oprawcę gospodarza. Po całkowitej porażce drużyny każdy zapamięta przeciwnika, który powalił ostatniego gracza.
+Po porażce w **Statystykach** zobaczysz imię oprawcy i miejsce rewanżu. W nowej grze na arenie od 2 do 4 wróg pojawi się jako elita z koroną i czerwoną czaszką na radarze. Uciekaj po skosie przed wybuchami ułożonymi w krzyż. Pokonanie go daje **250 diamentów**. Kliknij licznik diamentów w menu głównym, by otworzyć wybór klas. Tytan jest darmowy, każda pozostała klasa kosztuje **500 diamentów**. Dotychczasowe saldo i zakupy zostają zachowane. W kooperacji drużyna poluje na oprawcę gospodarza. Po całkowitej porażce drużyny każdy zapamięta przeciwnika, który powalił ostatniego gracza.
 
 ## Mistrzostwo broni
 
 Każdy z 34 modeli ma własne 30 poziomów. Za eliminację z tej broni dostajesz 10 XP, za elitę 30 XP, a za bossa 100 XP. Pierwszy awans kosztuje 30 XP, każdy kolejny o 10 więcej. Za każde z czterech wyzwań w **Arsenale** dostaniesz jednorazowo 250 XP. Postępy mistrzostwa są indywidualne również w drużynie.
 
-Na poziomach 5, 10, 15, 20, 25 i 30 odblokujesz kolejno skórki **Pustynia, Wojsko, Neon, Złoto, Diament i Otchłań**. W Arsenale wybierz próbkę, obejrzyj ją na modelu i kliknij **Załóż**. Animacja Otchłani respektuje systemowe ograniczenie ruchu. Mistrzostwo, klasy i kryształy pozostają po śmierci i są wspólne dla trzech zapisów w tej przeglądarce. Trening nie przyznaje nagród.
+Na poziomach 5, 10, 15, 20, 25 i 30 odblokujesz kolejno skórki **Pustynia, Wojsko, Neon, Złoto, Diament i Otchłań**. W Arsenale wybierz próbkę, obejrzyj ją na modelu i kliknij **Załóż**. Animacja Otchłani respektuje systemowe ograniczenie ruchu. Mistrzostwo, klasy i diamenty pozostają po śmierci i są wspólne dla trzech zapisów w tej przeglądarce. Trening nie przyznaje nagród.
 
 ## Nowości w wersji 2.3.0
 
-- **Sygnał z Bazaru** gra po wybraniu zapisu. Kliknij tytuł w menu, aby wstrzymać lub wznowić muzykę. W ustawieniach możesz osobno regulować głośność menu i zapowiedzi. W Arsenale utwór cichnie, żeby ułatwić odsłuch broni.
+- **Sygnał z Bazaru** gra po wybraniu zapisu. Głośnik w prawym górnym rogu wycisza muzykę menu i zapowiedzi. Efekty walki pozostają słyszalne. Kliknij tytuł w menu, aby wstrzymać lub wznowić sam utwór menu. W ustawieniach możesz osobno regulować głośność menu i zapowiedzi. W Arsenale utwór cichnie, żeby ułatwić odsłuch broni.
 - **Skrzynia minibossa** spada po pokonaniu Wezyra artylerii na arenie 5. Na minimapie widać ją już podczas walki. Wyeliminuj pozostałych wrogów i odbierz broń automatyczną. Po walce złota strzałka prowadzi do skrzyni, a turkusowa do portalu.
 - **Seria eliminacji** pojawia się przy czaszce, jeśli pokonasz dwóch wrogów w odstępie krótszym niż 3 sekundy. Każda kolejna eliminacja odnawia pasek. W kooperacji seria jest wspólna. W statystykach znajdziesz swój rekord solo.
 
@@ -149,7 +151,9 @@ Przy strzelaniu z biodra broń trzymasz z prawej strony. Przycelowanie ustawia p
 
 **Pierwsza skrzynia na arenie 5** zawiera jeden z 13 modeli z ogniem ciągłym. Drużyna dostaje różne modele. Kolejne skrzynie pojawiają się co 10 aren od poziomu 10 do 100. W jednej rozgrywce zbierzesz maksymalnie 12 modeli razem z początkowym pistoletem.
 
-Taśma z modelami broni zwalnia i zatrzymuje się na nagrodzie. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania. Skrzynia zawiera broń co najmniej rzadką, której nie masz w bieżącym ekwipunku. W pierwszej kolejności wypadają modele, których jeszcze nie udało ci się zebrać w tej przeglądarce. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki w danej przeglądarce.
+W grze solo otwórz **F7 → Teleport**, wybierz etap i kliknij **Skrzynia bez walki**, aby przetestować nagrodę po bossie na arenach 10, 20, aż do 100. Wrogowie są już pokonani. Test nie nadpisuje kampanii ani statystyk.
+
+Taśma z modelami broni zwalnia i zatrzymuje się na nagrodzie. Przy systemowym ograniczeniu ruchu zobaczysz krótką sekwencję modeli bez przewijania. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania. Skrzynia zawiera broń co najmniej rzadką, której nie masz w bieżącym ekwipunku. W pierwszej kolejności wypadają modele, których jeszcze nie udało ci się zebrać w tej przeglądarce. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki w danej przeglądarce.
 
 ## Uruchomienie lokalne
 
@@ -206,6 +210,7 @@ node tests/guardians.mjs
 - `loop.mjs` sprawdza pierwszą walkę z bossem, awanse, skrzynię, śmierć i restart. Opcja `--skip` sprawdza pozostawienie broni w skrzyni.
 - `upgrades.mjs` sprawdza awans podczas ciągłego ostrzału, wybór kilku kart po zakończeniu walki i dostęp do portalu.
 - `campaign.mjs` przechodzi przez 100 aren i sprawdza nagrody, zapowiedzi, wejścia bossów oraz zakończenie. W swojej sesji testowej zwiększa obrażenia i przyspiesza symulację.
+- `classes.mjs` sprawdza zakupy, odnowę mocy i sterowanie dotykowe. `chestPreview.mjs` sprawdza wszystkie dziesięć teleportów do skrzyni oraz ochronę postępów.
 - `controls.mjs` sprawdza mysz, przeładowanie i celowanie. `visuals.mjs` sprawdza przeloty, pomijanie zapowiedzi, ograniczenie ruchu, ikony broni i układ interfejsu na różnych ekranach.
 - `arsenal.mjs` tworzy zestawienia modeli, chwytu, celowania, modyfikacji i przeładowania. `audio.mjs` sprawdza dekodowanie i miks dźwięków, także przy niedostępnych próbkach.
 - `impacts.mjs` sprawdza położenie śladów na ścianie i ich usunięcie po przejściu przez portal. `portals.mjs` i `guardians.mjs` pokazują modele z dziesięciu etapów.

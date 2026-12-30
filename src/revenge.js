@@ -1,3 +1,4 @@
+import {classes,CLASS_PRICE} from './classes.js'
 // The contract travels with a run, while the balance belongs to the browser.
 // Only numeric name indexes and catalogue keys cross the network.
 const storage='vb1.revenge', reward=250
@@ -24,12 +25,23 @@ function read(){
 function write(data){
   try{localStorage.setItem(storage,JSON.stringify(data));return true}catch{return false}
 }
-export function crystals(){return read().balance}
-export function spendCrystals(price){
+export function diamonds(){return read().balance}
+// Keep old purchases recorded in vb1.stats. Store new unlocks alongside their
+// payment so a failed localStorage write cannot take diamonds without the class.
+export function ownedClasses(stats){
+  const legacy=Array.isArray(stats.classes)?stats.classes:[]
+  const paid=read().purchased
+  return classes.filter(c=>c.id!=='titan'&&(legacy.includes(c.id)||Array.isArray(paid)&&paid.includes(c.id))).map(c=>c.id)
+}
+export function purchaseClass(id,stats){
   const data=read()
-  if(!Number.isSafeInteger(price)||price<=0||price>data.balance)return false
-  data.balance-=price
-  return write(data)
+  const owned=ownedClasses(stats)
+  if(!classes.some(c=>c.id===id)||id==='titan'||owned.includes(id)||data.balance<CLASS_PRICE)return false
+  data.purchased=[...owned,id]
+  data.balance-=CLASS_PRICE
+  if(!write(data))return false
+  stats.classes=data.purchased
+  return true
 }
 export function beginRevenge(run){
   const {pending}=read()
@@ -76,11 +88,15 @@ const sigil=`<svg viewBox="0 0 42 46" aria-hidden="true" fill="currentColor">
   <path fill="#280e26" d="M7 11l7 4h14l7-4-4 9v8l-5 3v6l-5 4-5-4v-6l-5-3v-8z"/>
   <path fill="#fff2de" d="M12 19l7 3v4l-7-2zm18 0l-7 3v4l7-2zM21 27l2 4h-4z"/>
 </svg>`
-const gem=`<svg viewBox="0 0 24 24" aria-hidden="true">
-  <path fill="#6cebff" d="M1 9l5-6h12l5 6-11 13z"/>
-  <path fill="#3687df" d="M1 9h22L12 22z"/>
-  <path fill="#a0fbff" d="M7 9h10L12 22z"/>
-  <path fill="#fff" d="M7 9h10l-5-6z"/>
+export const gem=`<svg class="diamond" viewBox="0 0 36 32" width="23" aria-hidden="true">
+  <path fill="#081629" stroke="#081629" stroke-width="3" stroke-linejoin="round" d="M2 12 9 3H27L34 12 18 30Z"/>
+  <path fill="#22a7ff" d="M2 12 9 3H27L34 12 18 30Z"/>
+  <path fill="#2974e8" d="M2 12H11L18 30ZM25 12H34L18 30Z"/>
+  <path fill="#82faff" d="M2 12 9 3H27L34 12Z"/>
+  <path fill="#38dcff" d="M9 3 11 12 18 3 25 12 27 3Z"/>
+  <path fill="#dcffff" d="M11 12 18 3 25 12 18 30Z"/>
+  <path fill="#6aecff" d="M11 12H25L18 30Z"/>
+  <path fill="#fff" d="M9 3H27L26 5H10L5 12H2ZM11 12H25L18 15Z"/>
 </svg>`
 export function revengeEnd(){
   const {pending:r}=read()
@@ -89,7 +105,7 @@ export function revengeEnd(){
 }
 export function revengeStats(){
   const {balance,claimed}=read()
-  return `<div class="vendetta-stats"><span>${sigil} Zemsty <b>${claimed.length}</b></span><span>${gem} Kryształy <b>${balance}</b></span></div>${revengeEnd()}`
+  return `<div class="vendetta-stats"><span>${sigil} Zemsty <b>${claimed.length}</b></span><span>${gem} Diamenty <b>${balance}</b></span></div>${revengeEnd()}`
 }
 export function announceRevenge(r){
   if(validRevenge(r))showBanner(r,false)
@@ -106,7 +122,7 @@ function showBanner(r,won){
     <span>${won?'Zemsta dokonana':'Powrócił twój oprawca'}</span>
     <strong>${revengeName(r)} · ${title(r)}</strong>
     <div>${won?'Nagroda za zemstę':'Zabił cię na arenie '+r.stage}
-    ${paid?`<b>${gem} +${reward} kryształów</b>`:' · Nagroda odebrana'}</div>
+    ${paid?`<b>${gem} +${reward} diamentów</b>`:' · Nagroda odebrana'}</div>
     </div></section>`
   hud.append(box)
   box.onanimationend=e=>{if(e.target===box)box.remove()}

@@ -232,3 +232,15 @@
   .drop-details{width:100%;grid-column:2;grid-row:1/3}
   .drop-actions kbd{display:none}
 }
+#screen:has(.reel,.drop-panel){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.reel-slot,.reel-card{min-width:0}
+.reel-card .reel-art{width:100%;aspect-ratio:2/1;min-width:0}
+.reel-card .reel-art svg{width:80%;height:100%;--paint:var(--tint)}
+.reel-card .reel-art canvas{display:block;width:100%;height:100%}
+.reel-target:before{top:0}
+.reel header{white-space:nowrap}
+@media(prefers-reduced-motion:reduce){
+  .reel .drop-dust,.drop-panel .drop-dust,.drop-panel .drop-burst{display:none}
+  .reel .focus .reel-card{transform:none}
+  .reel.locked .focus .reel-card{border-color:white}
+}

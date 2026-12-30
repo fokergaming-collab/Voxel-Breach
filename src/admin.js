@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {WEAPONS,createViewmodel,SLASH_DURATION} from './weapons.js'
-import {equipDrop,weaponStats,rarities,colors} from './progression.js'
+import {equipDrop,weaponStats,rarities,colors,loot} from './progression.js'
 import {CHAPTER_SIZE,chapterIndex,isEliteLevel,isBossLevel,startsChapter} from './campaign.js'
 import {palettes} from './arena.js'
 import {createTeammate,TEAM_COLORS} from './teammate.js'
@@ -32,6 +32,28 @@ function grant(game,w,rarity,all){
   // Keep the new loadout in sync even when a flyover is in progress.
   game.slash=0
   game.applyWeapon()
+}
+
+// Restore an empty roster (including queued waves), without invoking a kill,
+// boss reward or stage event. This preview uses the normal chest interaction.
+function previewChest(game,stage){
+  if(game.coop||!isBossLevel(stage))return
+  const {run}=game
+  run.sandbox=run.chestPreview=true
+  run.stage=stage
+  run.pending=0
+  run.ability.left=0
+  game.load(true)
+  const state=game.enemies.snapshot()
+  game.enemies.restore({...state,serial:state.total,units:[]})
+  game.boss=null
+  game.clearArena(loot(run,game.discovered))
+  game.chestLanding=0
+  game.landChest()
+  game.objects.update(.9,game.time,false)
+  const {x,z}=game.arena.chest
+  game.pos.set(x,1.65,z+2.7)
+  game.pitch=-.22
 }
 
 // The preview owns its rig, camera and timeline. Previewing a shot never
@@ -148,7 +170,7 @@ export function openAdmin(game,{back,resume,teleport}){
       <button class="square" data-admin="back" aria-label="Wróć">${icon('X')}</button></header>
     <div class="configTabs">${tabs.map(([key,img,name])=>control(key,name,img)).join('')}</div>
     <div class="admin-body"><div class="admin-options"></div><div class="admin-detail"></div></div>
-    <p class="admin-notice">${icon('ShieldPlus')}<span>${run.sandbox?'Trening. Z tego zapisu nie można ustanawiać rekordów, zdobywać osiągnięć ani tworzyć pokoi.':
+    <p class="admin-notice">${icon('ShieldPlus')}<span>${run.chestPreview?'Test skrzyni. Wyjście do menu przywróci dostęp do poprzedniego zapisu.':run.sandbox?'Trening. Z tego zapisu nie można ustanawiać rekordów, zdobywać osiągnięć ani tworzyć pokoi.':
       'Dodanie broni lub teleport włączy trening i wyłączy rekordy, osiągnięcia oraz tworzenie pokoi z tego zapisu.'}</span></p>
     <dialog aria-labelledby="admin-confirm"><h3 id="admin-confirm">Włączyć trening?</h3>
       <p>Z tej rozgrywki nie będzie można ustanawiać rekordów, zdobywać osiągnięć ani tworzyć pokoi. Pozostałe zapisy zachowają te możliwości.</p>
@@ -186,7 +208,8 @@ export function openAdmin(game,{back,resume,teleport}){
           const level=chapter*CHAPTER_SIZE+i+1
           return `<button data-stage="${level}" aria-pressed="${level===stage}">${level}${isBossLevel(level)?skull:isEliteLevel(level)?star:''}</button>`
         }).join('')}</div>
-        ${control('go','Teleportuj na arenę '+stage,'Scan','btn primary')}`
+        ${control('go','Teleportuj na arenę '+stage,'Scan','btn primary')}
+        ${control('chest','Skrzynia bez walki · '+((chapter+1)*CHAPTER_SIZE),'PackageOpen','btn admin-chest')}`
       return
     }
     const owned=run.inventory.find(item=>item.id===weapon.id)
@@ -213,6 +236,10 @@ export function openAdmin(game,{back,resume,teleport}){
   }
   function apply(action){
     if(action==='go')teleport(stage)
+    else if(action==='chest'){
+      previewChest(game,(chapterIndex(stage)+1)*CHAPTER_SIZE)
+      resume()
+    }
     else{
       grant(game,weapon,Number(find('.admin-rarity select').value),action==='all')
       resume()
@@ -232,9 +259,14 @@ export function openAdmin(game,{back,resume,teleport}){
     if(admin==='back')return back()
     if(admin==='confirm'){dialog.close();return apply(pending)}
     if(admin==='cancel')return dialog.close()
-    if(['give','all','go'].includes(admin)){
+    if(['give','all','go','chest'].includes(admin)){
       if(run.sandbox)return apply(admin)
       pending=admin
+      const chest=admin==='chest'
+      find('#admin-confirm').textContent=chest?'Przetestować skrzynię?':'Włączyć trening?'
+      find('dialog p').textContent=chest
+        ?'Trafisz przed skrzynię na oczyszczonej arenie. Test nie zmienia zapisu ani statystyk. Aby wrócić do kampanii, wyjdź do menu.'
+        :'Z tej rozgrywki nie będzie można ustanawiać rekordów, zdobywać osiągnięć ani tworzyć pokoi. Pozostałe zapisy zachowają te możliwości.'
       return dialog.showModal()
     }
     if(tabs.some(([id])=>id===admin)){tab=admin;return renderTab()}

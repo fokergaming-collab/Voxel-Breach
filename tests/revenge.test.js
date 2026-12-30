@@ -4,7 +4,7 @@ import {Scene,Vector3} from 'three'
 import {createEnemies} from '../src/enemies.js'
 import {factions} from '../src/bestiary.js'
 import {vanguards} from '../src/vanguards.js'
-import {beginRevenge,winRevenge,loseRevenge,revengeEnd,crystals,spendCrystals} from '../src/revenge.js'
+import {beginRevenge,winRevenge,loseRevenge,revengeEnd,diamonds,purchaseClass,ownedClasses} from '../src/revenge.js'
 
 const player=new Vector3(0,1.65,7)
 function battle(stage,options={},count=3){
@@ -86,14 +86,37 @@ test('a bounty pays only once across saves, can be spent, and renews after a fre
   beginRevenge(run)
   assert.equal(winRevenge(run.revenge),true)
   assert.equal(winRevenge(run.revenge),false)
-  assert.equal(crystals(),250)
+  assert.equal(diamonds(),250)
   assert.equal(revengeEnd(),'')
-  assert.equal(spendCrystals(500),false)
+  assert.equal(purchaseClass('ghost',{}),false)
   assert.equal(loseRevenge({key:'beast'},3),true)
   beginRevenge(run)
   assert.equal(winRevenge(run.revenge),true)
-  assert.equal(spendCrystals(500),true)
-  assert.equal(crystals(),0)
+  assert.equal(purchaseClass('ghost',{}),true)
+  assert.equal(diamonds(),0)
+  assert.equal(purchaseClass('ghost',{}),false)
+  assert.equal(purchaseClass('titan',{}),false)
+})
+
+test('purchases preserve old unlocks and never debit duplicates or failed writes',t=>{
+  const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  t.after(()=>old?Object.defineProperty(globalThis,'localStorage',old):delete globalThis.localStorage)
+  let data=JSON.stringify({balance:3000,claimed:[]}),blocked=true
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:()=>data,setItem:(key,value)=>{if(blocked)throw Error('Storage full');data=value}
+  }})
+  const stats={classes:['medic']}
+  assert.equal(purchaseClass('engineer',stats),false)
+  assert.deepEqual(ownedClasses(stats),['medic'])
+  blocked=false
+  for(const id of ['titan','medic','unknown'])assert.equal(purchaseClass(id,stats),false)
+  assert.equal(diamonds(),3000)
+  for(const id of ['engineer','ghost','berserker','assassin','rift']){
+    assert.equal(purchaseClass(id,stats),true)
+    assert.equal(purchaseClass(id,{}),false)
+  }
+  assert.equal(diamonds(),500)
+  assert.deepEqual(ownedClasses({}),['ghost','berserker','medic','engineer','assassin','rift'])
 })
 
 test('invisible players drop out of target selection, assassin melee has two bonuses',()=>{

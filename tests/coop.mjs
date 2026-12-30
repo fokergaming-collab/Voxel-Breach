@@ -19,6 +19,7 @@ async function open(){
     localStorage.setItem('vb1.revenge',JSON.stringify({pending:{id:'probe-opponent',key:'sentry',stage:2,mark:3},balance:0,claimed:[]}))
   })
   if(probe&&pages.length===2)await p.addInitScript(()=>{
+    localStorage.setItem('vb1.stats',JSON.stringify({classes:['ghost']}))
     localStorage.setItem('vb1.mastery',JSON.stringify({pistol:{xp:5000,skin:6}}))
   })
   if(forceRelay)await p.addInitScript(()=>{

@@ -4,6 +4,7 @@ import {createImpacts} from './impacts.js'
 
 // Tracer tint, width at the muzzle, exposure time in seconds.
 const loads={
+  sentry:   [0xffae19,.014,.132],
   tesla:    [0x56deff,.018,.142],
   mortar:   [0xff9142,.021,.163],
   saw:      [0xd4ff46,.017,.127],
@@ -197,6 +198,22 @@ export function createBallistics(scene,arena) {
     const pellet=arsenalById.get(gunId)?.pellets>1
     tint.setHex(color)
     core.copy(tint).lerp(white,.59)
+    if(gunId==='sentry'){
+      const beam=emit('beam',start,tint,width,duration)
+      beam.length=d
+      beam.v.copy(dir)
+      const bolt=emit('flash',start,hot,.083,.086)
+      bolt.length=Math.min(.48,d)
+      bolt.v.copy(dir)
+      emit('bloom',start,tint,.83,.09)
+      emit('bloom',end,tint,1.43,.164)
+      for(let i=0;i<9;i++){
+        const spark=emit('spark',end,i%2?tint:hot,.034,.136+.093*Math.random())
+        spark.v.randomDirection().multiplyScalar(3+Math.random()*4).addScaledVector(dir,-2)
+        spark.v.y+=1.55
+      }
+      return
+    }
     if(d>.22&&(!wall||dir.dot(normal)<0)){
       const beam=emit('beam',start,tint,width,duration)
       beam.length=d
@@ -374,6 +391,16 @@ export function createBallistics(scene,arena) {
         ring(f.p,f.size*s,f.color,(1-t)*.83,0)
       }else if(f.type==='beam'){
         trace(f,t)
+      }else if(f.type==='flash'){
+        const depth=f.length*(1-t*t)
+        obj.quaternion.setFromUnitVectors(forward,f.v)
+        obj.position.addScaledVector(f.v,depth*.5)
+        obj.scale.set(f.size,f.size,depth)
+        blocks.draw(obj,f.color,1-t,.17)
+        obj.scale.set(.24*(1-t),.03,depth*.46)
+        blocks.draw(obj,f.color,.92*(1-t),.14)
+        obj.rotateZ(Math.PI/2)
+        blocks.draw(obj,f.color,.92*(1-t),.14)
       }else if(f.type==='bloom'){
         obj.quaternion.identity()
         obj.scale.setScalar(f.size*(1+t*.37))

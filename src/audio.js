@@ -155,10 +155,12 @@ export function unlockSound(){
   if(ctx.state==='suspended')ctx.resume()
 }
 
-export function mix(v,m,score=1){
+export function mix(v,m,score=1,musicMuted=false){
   volume=Math.max(0,Math.min(1,v))
   muted=m
-  scoreVolume=Math.max(0,Math.min(1,score))
+  // The menu player pauses separately. Keep the score timeline running
+  // silently so unmuting mid-intro stays in sync with the camera.
+  scoreVolume=musicMuted?0:Math.max(0,Math.min(1,score))
   if(ctx){
     main.gain.setTargetAtTime(muted?0:volume,ctx.currentTime,.009)
     scoreGain.gain.setTargetAtTime(scoreVolume,ctx.currentTime,.02)
@@ -246,6 +248,20 @@ function bake(name,gun){
   }
   let level=levels[name]
   switch(name){
+    case 'sentry':
+      level=.48
+      noise(0,42,.94,1050,7600)
+      noise(2,157,1.05,145,2120)
+      tone(0,146,.55,362,59)
+      tone(2,97,.32,1680,256)
+      latch(54,1.23)
+      break
+    case 'sentryImpact':
+      level=.14
+      noise(0,62,.93,1140,6300)
+      noise(4,102,.63,160,1190)
+      tone(9,115,.24,1340,681,3)
+      break
     case 'impact':
       if(gun==='mortar'){
         level=.81
@@ -725,8 +741,8 @@ export function sfx(name,gun,distance=0){
   const variance=name==='open'||name==='stage'||name==='flyby'?0:name==='tick'?.08:name==='step'?.045:name==='fire'?.055:.027
   const pitch=custom?1:handling||name==='aim'?(weapons[sample]?.[0]??1)*(model?.pitch??1):name==='fire'?(model?.pitch??1):1
   source.playbackRate.value=pitch*(1+(Math.random()*2-1)*variance)
-  const impact=name==='masonry'||name==='ricochet'||name==='impact'
-  if(name==='fire'&&distance>0){
+  const impact=name==='masonry'||name==='ricochet'||name==='impact'||name==='sentryImpact'
+  if((name==='fire'||name==='sentry')&&distance>0){
     const level=ctx.createGain()
     level.gain.value=.42/(1+distance*.09)
     source.connect(level).connect(bus)

@@ -1,18 +1,15 @@
-import {classes,available,selectedClass} from './classes.js'
+import {CLASS_PRICE,classes,available,selectedClass} from './classes.js'
 import {classArt} from './classArt.js'
 import {icon,square} from './ui.js'
-import {crystals} from './revenge.js'
-export const CLASS_PRICE=500
-const gem='<svg viewBox="0 0 24 24" width="21" aria-hidden="true"><path fill="#66efff" d="M1 9 6 3H18L23 9 12 22Z"/><path fill="#467fe5" d="M1 9H23L12 22Z"/><path fill="#a0fbff" d="M7 9H17L12 22Z"/><path fill="white" d="M7 9H17L12 3Z"/></svg>'
+import {diamonds,gem} from './revenge.js'
 const lock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" width="16" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4"/></svg>'
 export function classMenu(stats,c,confirm){
-  const current=selectedClass(stats),open=available(c,stats),balance=crystals()
+  const current=selectedClass(stats),open=available(c,stats),balance=diamonds()
   const owned=classes.filter(k=>available(k,stats)).length
   const cost=confirm?'Potwierdź zakup':'Odblokuj za'
-  const value=Math.min(c.target,Math.max(0,Number(stats[c.stat])||0))
   return `<section class="panel barracks" style="--tone:${c.color}">
     ${square('back','X','Wróć')}
-    <header><h2>Klasy</h2><span>${owned} / 7</span><strong title="Kryształy za zemstę">${gem} ${balance}</strong></header>
+    <header><h2>Klasy</h2><span>${owned} / 7</span><strong title="Diamenty za zemstę">${gem} ${balance}</strong></header>
     <div class="loadout">
       <nav aria-label="Klasy postaci">${classes.map(k=>`
         <button data-action="pick-${k.id}" aria-pressed="${c===k}" style="--accent:${k.color}">
@@ -27,10 +24,10 @@ export function classMenu(stats,c,confirm){
         <p>${c.bonus}</p>
         <div class="deploy">
         ${open?`<button class="btn primary" data-action="selectClass">${c===current?'Wybrano':'Wybierz klasę'} ${icon('ChevronsRight')}</button>`:`
-          <div class="require">${lock} ${c.goal} <b>${value}/${c.target}</b></div>
-          <div class="classTrack"><i style="width:${100*value/c.target}%"></i></div>
+          <div class="require">${lock} ${balance<CLASS_PRICE?'Zebrane diamenty':'Możesz odblokować klasę'} <b>${balance<CLASS_PRICE?balance+' / '+CLASS_PRICE:'✓'}</b></div>
+          <div class="classTrack"><i style="width:${Math.min(100,100*balance/CLASS_PRICE)}%"></i></div>
           <button class="btn ${balance>=CLASS_PRICE?'primary':''}" data-action="buyClass" ${balance<CLASS_PRICE?'disabled':''}>${cost} ${gem} ${CLASS_PRICE}</button>
-          <p>Za każdą zemstę otrzymasz 250 kryształów.</p>`}
+          <p>Za każdą zemstę otrzymasz 250 diamentów.</p>`}
         </div>
       </article>
     </div>

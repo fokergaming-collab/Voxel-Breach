@@ -2,6 +2,7 @@ import './reward.css'
 import {rarities,colors,weaponStats,isStarterChest,chestWeapons} from './progression.js'
 import {sfx} from './audio.js'
 import {icon} from './ui.js'
+import {weaponIcon} from './sprites.js'
 
 const format=n=>String(Math.round(n*10)/10).replace('.',',')
 const star='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 1 15.4 8.2 23 9.2 17.5 14.5 18.8 22 12 18.5 5.2 22 6.5 14.5 1 9.2 8.6 8.2Z"/></svg>'
@@ -20,7 +21,8 @@ export function startReel(root,item,run,preview){
     const j=Math.floor(Math.random()*(i+1))
     ;[pool[i],pool[j]]=[pool[j],pool[i]]
   }
-  const first=4,last=26
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const first=4,last=reduced?9:26
   const entries=Array.from({length:last+5},(_,i)=>{
     if(i===last)return item
     const weapon=pool[i%pool.length]
@@ -32,7 +34,7 @@ export function startReel(root,item,run,preview){
     return `<div class="reel-slot" style="--tint:${tint}">
       <div class="reel-card">
         <div>${star.repeat(entry.rarity+1)}</div>
-        <canvas width="384" height="192"></canvas>
+        <div class="reel-art">${weaponIcon(entry.id)}</div>
         <b>${weaponStats(run,entry).name}</b>
         <span>${rarities[entry.rarity]}</span>
       </div>
@@ -48,8 +50,8 @@ export function startReel(root,item,run,preview){
   const track=root.querySelector('.reel-track'),slots=track.children
   // The track is exactly one slot wide. Percentage motion keeps the pointer
   // centred even when a phone is rotated halfway through the roll.
-  let previous=-1,painted=0
-  function move(position){
+  let previous=-1,painted=0,render3d=true
+  function move(position,paint=true){
     track.style.transform=`translate3d(${-100*(position+.5)}%,0,0)`
     const current=Math.round(position)
     if(current!==previous){
@@ -60,24 +62,40 @@ export function startReel(root,item,run,preview){
       slots[current].classList.add('focus')
       previous=current
     }
-    // Render just ahead of the visible window, never per frame per model.
-    while(painted<entries.length&&painted<=current+5){
-      preview.thumbnail(slots[painted].querySelector('canvas'),entries[painted],run.mods)
-      painted++
+    // At most one GPU readback per frame. The silhouettes keep slow devices
+    // playable and let users skip immediately, even while models compile.
+    painted=Math.max(painted,current-3)
+    if(paint&&render3d&&painted<entries.length&&painted<=current+5){
+      const canvas=document.createElement('canvas')
+      canvas.width=384
+      canvas.height=192
+      try{
+        preview.thumbnail(canvas,entries[painted],run.mods)
+        slots[painted].querySelector('.reel-art').replaceChildren(canvas)
+        painted++
+      }catch{
+        render3d=false
+        preview.stop()
+      }
     }
   }
-  move(first)
+  move(first,false)
   sfx('reel')
-  const start=performance.now()+240
+  const duration=reduced?1700:3700
+  let elapsed=0,previousFrame
   return t=>{
-    const u=Math.min(1,Math.max(0,(t-start)/3700))
-    move(last-(last-first)*(1-u)**2.32)
+    // A throttled tab or an expensive WebGL frame must not skip the spin.
+    if(!document.hidden&&previousFrame!=null)elapsed+=Math.min(100,Math.max(0,t-previousFrame))
+    previousFrame=t
+    const u=Math.min(1,Math.max(0,(elapsed-240)/duration))
+    // Reduced motion still shows the draw, one stationary choice at a time.
+    move(reduced?first+Math.floor((last-first)*u):last-(last-first)*(1-u)**2.32)
     if(u===1&&!root.classList.contains('locked')){
       root.style.setProperty('--loot',colors[item.rarity])
       root.classList.add('locked')
       sfx('lockIn')
     }
-    return t-start>=4280
+    return elapsed>=240+duration+650
   }
 }
 

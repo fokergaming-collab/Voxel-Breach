@@ -47,19 +47,16 @@ export function paintAbility(run,touch,clear){
     el.dataset.state=""
     el.dataset.id=c.id
     el.style.setProperty('--tone',c.color)
-    el.innerHTML=`<div class="powerRing">${classArt(c.id)}<b></b></div>`+
-      (touch?'':`<div><span>${c.skill}</span><strong></strong></div><kbd>F</kbd>`)
+    el.innerHTML=`<div class="powerRing">${classArt(c.id)}<b></b></div>`
   }
   const state=run.hp<=0||clear?'off':a.left>0?'active':a.cd>0?'wait':'ready'
-  const value=state==='active'?a.left:state==='wait'?a.cd:0
-  const time=value>0?value>10?String(Math.ceil(value)):(Math.ceil(value*10)/10).toFixed(1):''
+  const time=state==='wait'?String(Math.ceil(a.cd)):''
   const ratio=state==='active'?a.left/c.duration:state==='wait'?Math.max(0,1-a.cd/c.cd):1
-  const label=state==='ready'?'Gotowe':state==='off'?'Poza walką':(state==='active'?'Aktywne ':'Odnowa ')+time+' s'
+  const label=state==='ready'?'Gotowe':state==='off'?'Poza walką':state==='active'?'Aktywne':'Odnowa '+time+' s'
   if(el.dataset.state!==state||el.dataset.time!==time){
     el.dataset.state=state
     el.dataset.time=time
-    el.querySelector('b').textContent=touch?time:''
-    if(!touch)el.querySelector('strong').textContent=label
+    el.querySelector('b').textContent=time
     el.setAttribute('aria-label',c.name+' · '+c.skill+' · '+label)
     fx.style.setProperty('--tone',c.color)
     fx.hidden=state!=='active'

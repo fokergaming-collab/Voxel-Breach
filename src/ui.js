@@ -1,4 +1,4 @@
-import {revengeStats,revengeEnd} from './revenge.js'
+import {gem,revengeStats,revengeEnd} from './revenge.js'
 import {classFor} from './classes.js'
 import {logo} from './logo.js'
 import {Users,Save,Copy,Clock3,Radio} from 'lucide'
@@ -24,7 +24,7 @@ export function btn(action,name,img,style=''){
 }
 export const square=(action,img,name)=>`<button class="square" title="${name}" aria-label="${name}" data-action="${action}">${icon(img)}</button>`
 export function tools(muted){
-  $('tools').innerHTML=square('sound',muted?'VolumeX':'Volume2',muted?'Włącz dźwięk':'Wycisz')+square('fullscreen',document.fullscreenElement?'Minimize':'Maximize',document.fullscreenElement?'Zamknij pełny ekran':'Pełny ekran')
+  $('tools').innerHTML=square('sound',muted?'VolumeX':'Volume2',muted?'Włącz muzykę':'Wycisz muzykę')+square('fullscreen',document.fullscreenElement?'Minimize':'Maximize',document.fullscreenElement?'Zamknij pełny ekran':'Pełny ekran')
 }
 function mapKey(paused=false){
   const entries=[['terrain','Teren'],['chest','Skrzynia'],['portal','Portal'],['pickup',paused?'Apteczka':'Apteczki <b id="medCount">0</b>']]
@@ -41,13 +41,14 @@ export function initUI(muted){
     ${btn('settings','Ustawienia','Settings')}
   </nav></div>
   <div id="menuTools">
+    <button id="wallet" class="square" title="Diamenty za zemstę · Otwórz klasy" data-action="wallet">${gem}<b>0</b></button>
     <button id="theme" data-action="music" class="square">
       <span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       <span>Sygnał z Bazaru</span>${icon('Pause')}${icon('Play')}
     </button>
     <div id="tools"></div>
   </div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.4.0</small></footer>`
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 2.5.0</small></footer>`
   tools(muted)
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`
@@ -142,10 +143,10 @@ export function pausePage(game,slot){
     <nav>
       <div class="modeTag">${classFor(r.classId).name} · ${mode} <span>${coop?'Gra trwa':'Zapis 0'+slot}</span></div>
       ${btn('resume','Wznów','Play','primary')}
-      ${guest?'':btn('save','Zapisz grę','Save')}
+      ${guest||r.chestPreview?'':btn('save','Zapisz grę','Save')}
       ${btn('settings','Ustawienia','Settings')}
       ${btn('controls','Sterowanie','Keyboard')}
-      ${btn('leave',guest?'Opuść drużynę':'Zapisz i wyjdź','DoorOpen')}
+      ${btn('leave',guest?'Opuść drużynę':r.chestPreview?'Zakończ podgląd':'Zapisz i wyjdź','DoorOpen')}
       ${coop?'<p>'+(guest?'Zapis rozgrywki prowadzi gospodarz.':'Wyjście zamknie pokój dla drużyny.')+'</p>':''}
     </nav>
   </section>`
@@ -172,8 +173,8 @@ export function lobbyPage(room){
 }
 export function endPage(r,won=false,guest=false){
   const t=Math.floor(r.elapsed)
-  return panel(won?'Zwycięstwo!':'Koniec gry',`${won?'<div class="victory">'+icon('Trophy')+' 10 etapów · 10 bossów</div>':''}
+  return panel(r.chestPreview?'Koniec podglądu':won?'Zwycięstwo!':'Koniec gry',`${won&&!r.chestPreview?'<div class="victory">'+icon('Trophy')+' 10 etapów · 10 bossów</div>':''}
     <div class="numbers"><div>Poziom gry<b>${r.stage}</b></div><div>Eliminacje<b>${r.kills}</b></div><div>Czas<b>${Math.floor(t/60)}:${('0'+t%60).slice(-2)}</b></div></div>
     ${!won&&!r.sandbox?revengeEnd():''}
-    <nav>${guest?'':btn('play','Zagraj ponownie','RotateCw','primary')}${btn('home','Menu główne','ArrowLeft')}</nav>`,'Poziom postaci '+r.level,'centered',false)
+    <nav>${guest||r.chestPreview?'':btn('play','Zagraj ponownie','RotateCw','primary')}${btn('home','Menu główne','ArrowLeft')}</nav>`,'Poziom postaci '+r.level,'centered',false)
 }

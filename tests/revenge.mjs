@@ -18,7 +18,7 @@ try{
   })
   await page.addInitScript(()=>{
     window.manual=true
-    localStorage.setItem('vb1.stats',JSON.stringify({streak:8,selectedClass:'assassin'}))
+    localStorage.setItem('vb1.stats',JSON.stringify({classes:['assassin'],selectedClass:'assassin'}))
   })
   await page.goto(process.env.VB_URL||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
   await click('slot1')

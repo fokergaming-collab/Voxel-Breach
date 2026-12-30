@@ -1,5 +1,6 @@
 import {Ray,Vector3 as V} from 'three'
 import {classFor,active} from './classes.js'
+import {pivotHeight,firingLine} from './sentry.js'
 
 function clearShot(g,p,q){
   const ray=new Ray(p,q.clone().sub(p).normalize()),hit=new V()
@@ -54,23 +55,30 @@ export function cast(g,unit=g){
     for(const box of g.walls)if(point.x>=box.min.x&&point.x<=box.max.x&&point.z>=box.min.z&&point.z<=box.max.z)point.y=Math.max(point.y,box.max.y)
   }
   Object.assign(a,{cd:c.cd,left:c.duration,tick:0,point:point.toArray(),yaw:unit===g?g.yaw:unit.pose.yaw})
+  if(c.id==='engineer')Object.assign(a,{pitch:0,range:22,volley:0,firedAt:0})
   return true
 }
 function sentry(g,unit,p,a){
-  p.y+=1.04
-  let best=22,target
+  p.y+=pivotHeight
+  let best=22,target,aim,from
   const q=new V()
   for(const e of g.enemies.list){
     q.copy(e.position).y+=e.aimHeight
     const d=p.distanceTo(q)
-    if(d<best&&clearShot(g,p,q)){best=d;target=e}
+    if(d>=best||!clearShot(g,p,q))continue
+    const shot={point:a.point,range:d,volley:(a.volley??0)+1,firedAt:a.left,
+      yaw:Math.atan2(p.x-q.x,p.z-q.z),pitch:Math.atan2(q.y-p.y,Math.hypot(p.x-q.x,p.z-q.z))}
+    const {mount,muzzle}=firingLine(shot)
+    if(!clearShot(g,p,mount)||!clearShot(g,mount,q))continue
+    best=d
+    target=e
+    aim=shot
+    from=muzzle
   }
   if(!target)return
   q.copy(target.position).y+=target.aimHeight
-  a.yaw=Math.atan2(p.x-q.x,p.z-q.z)
-  const hit=g.enemies.injure(target,p,q,Math.round((27+unit.run.stage*.85)*unit.run.damage),false,unit.run)
-  g.traces.shot(p,q,'smg',true)
-  g.coop?.trace(-2,p,q,'smg',true)
+  Object.assign(a,aim)
+  const hit=g.enemies.injure(target,from,q,Math.round((27+unit.run.stage*.85)*unit.run.damage),false,unit.run)
   g.reportHits(unit.id??0,[hit])
 }
 function vortex(g,unit,p,dt,pulse){
