@@ -17,8 +17,8 @@ import {$} from './ui.js'
 
 const {damp}=MathUtils
 const cues=['bossKill','kill','bossShot','enemyShot',...attackSounds.keys(),'melee','bossCharge','bossImpact']
-function progress({level,kills,xp,goal,bosses,elapsed,streak=0,streakUntil=0,streakSpan=STREAK_WINDOW}){
-  return {level,kills,xp,goal,bosses,elapsed,streak,streakUntil,streakSpan}
+function progress({level,kills,xp,goal,bosses,elapsed,streak=0,streakUntil=0,streakSpan=STREAK_WINDOW,streakXPCarry=0}){
+  return {level,kills,xp,goal,bosses,elapsed,streak,streakUntil,streakSpan,streakXPCarry}
 }
 // A level grants every player one choice. Spending it is private.
 function syncProgress(run,team){

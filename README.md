@@ -1,4 +1,4 @@
-# Voxel Breach 3.2.1
+# Voxel Breach 3.2.2
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
@@ -138,7 +138,7 @@ Na poziomach 5, 10, 15, 20, 25 i 30 odblokujesz kolejno skórki **Pustynia, Wojs
 
 - **Muzyka menu** gra po wybraniu zapisu. Kliknij głośnik w prawym górnym rogu, żeby ustawić głośność lub wyciszyć ją suwakiem na 0%. Muzykę między poziomami i przed walkami z bossami ustawisz osobno w **Ustawieniach → Gra → Muzyka w grze**.
 - **Skrzynia minibossa** spada po pokonaniu Wezyra artylerii na arenie 5. Na minimapie widać ją już podczas walki. Wyeliminuj pozostałych wrogów i odbierz broń automatyczną. Po walce złota strzałka prowadzi do skrzyni, a turkusowa do portalu.
-- **Seria eliminacji** pojawia się pod paskiem EXP, jeśli pokonasz dwóch wrogów w odstępie krótszym niż 3 sekundy. Druga eliminacja daje +2% EXP, a każda następna zwiększa premię o 2 punkty procentowe, do +10% od szóstej. Każda eliminacja odnawia czas serii. Po oczyszczeniu areny odliczanie zatrzymuje się na czas zbierania łupów. Portal dodaje 3 sekundy, więc na pierwszą eliminację po przejściu masz do 6 sekund walki. W kooperacji seria jest wspólna. W statystykach znajdziesz swój rekord solo.
+- **Seria eliminacji** pojawia się pod paskiem EXP, jeśli pokonasz dwóch wrogów w odstępie krótszym niż 3 sekundy. Każda para eliminacji zwiększa premię o 1 punkt procentowy. Przy ×2 zyskujesz +1% EXP, przy ×10 masz +5%, a od ×20 otrzymujesz maksymalne +10%. Gra sumuje ułamki premii i dolicza każdy pełny punkt EXP do paska. Każda eliminacja odnawia czas serii. Po oczyszczeniu areny odliczanie zatrzymuje się na czas zbierania łupów. Portal dodaje 3 sekundy, więc na pierwszą eliminację po przejściu masz do 6 sekund walki. W kooperacji seria jest wspólna. W statystykach znajdziesz swój rekord solo.
 
 ## Zapisywanie gry
 

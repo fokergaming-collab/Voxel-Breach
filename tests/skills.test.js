@@ -100,7 +100,7 @@ test('recovery, streak effects and second life run once per intended event',()=>
   const r=freshRun()
   applySkills(r,{rest:4,revive:35,regen:8,guard:20,aura:24,charge:20,xp:12,bossXP:30,momentum:15})
   assert.equal(earn(r,{xp:100,boss:true}),142)
-  assert.equal(earn(r,{xp:100}),114) // +12% from the skill and +2% for the second elimination
+  assert.equal(earn(r,{xp:100}),113) // +12% from the skill and +1% for the second elimination
   assert.equal(adjustedDamage(r,{damage:100}).damage,115)
   assert.equal(healthChance(r,{}),.24)
   assert.equal(cooldown(r,{cd:10}),8)

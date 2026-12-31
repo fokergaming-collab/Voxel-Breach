@@ -69,7 +69,7 @@ test('a guest choice is rebuilt from the selected slot even when the host still 
 test('host and guest get the same streak, XP and one portal extension',t=>{
   const {g,run,coop,packets}=peer(t,0)
   g.draw=()=>{}
-  for(let n=0;n<3;n++)earn(run,{xp:100})
+  for(let n=0;n<3;n++)earn(run,{xp:80})
   advanceClock(run,1,false)
   advanceClock(run,43,true)
   nextArena(run)
@@ -78,7 +78,7 @@ test('host and guest get the same streak, XP and one portal extension',t=>{
   const guest=packets.find(m=>m.type==='begin').run
   const team=packets.find(m=>m.type==='frame').progress
   for(const p of [run,guest,team]){
-    assert.deepEqual([p.xp,p.streak,p.streakSpan,p.streakUntil-p.elapsed],[306,3,5,5])
+    assert.deepEqual([p.xp,p.streakXPCarry,p.streak,p.streakSpan,p.streakUntil-p.elapsed],[241,60,3,5,5])
   }
 })
 

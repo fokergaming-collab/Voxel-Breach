@@ -32,7 +32,7 @@ try{
   const action=name=>page.locator('[data-action="'+name+'"]:visible').first().click()
   const admin=name=>page.locator('[data-admin="'+name+'"]:visible').first().click()
   await action('slot1')
-  assert.equal(await page.textContent('footer small'),'V 3.2.1')
+  assert.equal(await page.textContent('footer small'),'V 3.2.2')
   for(const id of Object.keys(events))for(const layer of ['event','theme']){
     const path='/audio/'+layer+'-'+id+'.mp3'
     const response=await page.request.get(new URL(path,url).href)
@@ -70,5 +70,5 @@ try{
   assert.ok(await page.isDisabled('[data-action=classes]'))
   assert.ok(await page.isDisabled('[data-action=skills]'))
   assert.deepEqual(errors,[])
-  console.log('3.2.1 OK: 8 themes and 8 effects, pause, F7, Blood Moon intro, sound start and stop, badge, save, locked menu',url)
+  console.log('3.2.2 OK: 8 themes and 8 effects, pause, F7, Blood Moon intro, sound start and stop, badge, save, locked menu',url)
 }finally{await browser.close()}

@@ -42,7 +42,7 @@ function killOne(enemies){
 test('a save preserves the remaining streak across rewards and the portal',()=>{
   const g=setup()
   earn(g.run,{xp:100})
-  earn(g.run,{xp:100})
+  earn(g.run,{xp:30})
   advanceClock(g.run,.5,false)
   advanceClock(g.run,80,true)
   nextArena(g.run)
@@ -51,7 +51,9 @@ test('a save preserves the remaining streak across rewards and the portal',()=>{
   restoreGame(restored,json(snapshotGame(g)))
   assert.equal(restored.run.streakSpan,5.5)
   assert.equal(restored.run.streakUntil-restored.run.elapsed,1.5)
-  assert.equal(earn(restored.run,{xp:100}),104)
+  assert.equal(restored.run.streakXPCarry,30)
+  assert.equal(earn(restored.run,{xp:70}),71)
+  assert.equal(restored.run.streakXPCarry,0)
 })
 
 test('arena 50 is locked to the original mode before loading a scene or awarding points',()=>{

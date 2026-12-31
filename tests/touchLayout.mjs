@@ -69,7 +69,7 @@ try{
     await skill.waitFor({state:'visible'})
     assert.equal(await mastery.count(),1)
     assert.equal(await mastery.isVisible(),false)
-    assert.equal(await page.textContent('#streakXP'),'+8% EXP')
+    assert.equal(await page.textContent('#streakXP'),'+2% EXP')
     await page.waitForTimeout(360)
     await page.screenshot({path:'test-results/skill-'+reducedMotion+'.jpg',quality:90})
     await skill.evaluate(el=>el.getAnimations().forEach(a=>a.finish()))
@@ -78,6 +78,15 @@ try{
     assert.ok(toast.x+toast.width<fire.x)
     await mastery.evaluate(el=>el.getAnimations().forEach(a=>a.finish()))
     await mastery.waitFor({state:'detached'})
+  }
+  for(const [streak,percent,tier] of [[2,1,'warm'],[10,5,'warm'],[19,9,'hot'],[20,10,'max'],[25,10,'max']]){
+    await page.evaluate(streak=>{
+      const {game:g,input}=driver
+      Object.assign(g.run,{streak,streakUntil:g.run.elapsed+3})
+      g.update(.01,input)
+    },streak)
+    assert.equal(await page.textContent('#streakXP'),'+'+percent+'% EXP')
+    assert.equal(await page.getAttribute('#streak','data-tier'),tier)
   }
   assert.deepEqual(errors,[])
   console.log('Touch controls clear at ten viewport sizes')

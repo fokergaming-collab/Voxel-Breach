@@ -27,7 +27,7 @@ test('a streak only counts combat time, with grace for the first kill past a por
   assert.equal(run.streak,2)
   assert.equal(run.streakSpan,5)
   advanceClock(run,4.99,false)
-  assert.equal(earn(run,{xp:100}),104)
+  assert.equal(earn(run,{xp:100}),101)
   assert.equal(run.streak,3)
   assert.equal(run.streakSpan,3)
   advanceClock(run,3,false)
@@ -35,15 +35,30 @@ test('a streak only counts combat time, with grace for the first kill past a por
   assert.equal(run.streak,0)
 })
 
-test('XP grows by two points per extra kill up to ten percent, before Blood Moon',()=>{
+test('each pair of kills adds one percent through x20, including Blood Moon',()=>{
   const run=freshRun()
   earn(run,{xp:100})
   nextArena(run)
   advanceClock(run,5.9,false)
-  for(const amount of [102,104,106,108,110,110])assert.equal(earn(run,{xp:100}),amount)
+  for(const amount of [101,101,102,102,103,103,104,104,105,105,106,106,107,107,108,108,109,109,110,110,110])
+    assert.equal(earn(run,{xp:100}),amount)
   assert.equal(earn(run,{xp:100},2),220)
   advanceClock(run,3,false)
   assert.equal(earn(run,{xp:100}),100)
+})
+
+test('small kills accrue fractional streak XP across level ups and expired chains',()=>{
+  const run=freshRun()
+  run.xp=480
+  earn(run,{xp:20})
+  earn(run,{xp:20},2)
+  assert.equal(run.level,2)
+  assert.equal(run.xp,20)
+  assert.equal(run.streakXPCarry,40)
+  advanceClock(run,4,false)
+  for(let i=0;i<20;i++)earn(run,{xp:22})
+  assert.equal(run.xp,482) // 20 enemies, with a total bonus of 100% of one enemy.
+  assert.equal(run.streakXPCarry,40)
 })
 
 test('a new chest weapon can be swapped back, re-equipping does not overwrite history',()=>{

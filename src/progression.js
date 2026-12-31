@@ -25,7 +25,7 @@ export function freshRun(){
 export const STREAK_WINDOW=3
 const PORTAL_GRACE=3
 export const MAX_STREAK_XP=10
-export const streakXP=count=>Math.min(MAX_STREAK_XP,Math.max(0,count-1)*2)
+export const streakXP=count=>Math.min(MAX_STREAK_XP,Math.floor(Math.max(0,count)/2))
 
 export function advanceClock(run,dt,clear){
   // Keep the run timer ticking while the player collects rewards. Moving
@@ -39,8 +39,14 @@ export function earn(run,enemy,xpMultiplier=1){
   run.streakSpan=STREAK_WINDOW
   run.streakUntil=run.elapsed+run.streakSpan
   const s=run.skills
-  const bonusXP=(s?.xp||0)+(enemy.boss?s?.bossXP||0:enemy.elite?s?.eliteXP||0:0)+streakXP(run.streak)
-  const gain=xpMultiplier*Math.round(enemy.xp*(1+bonusXP/100))
+  const skillXP=(s?.xp||0)+(enemy.boss?s?.bossXP||0:enemy.elite?s?.eliteXP||0:0)
+  // Carry hundredths across kills so +1% on small enemies is never rounded away.
+  // Old saves start with no credit. Only whole XP go to the level bar.
+  const carry=run.streakXPCarry
+  const hundredths=enemy.xp*xpMultiplier*streakXP(run.streak)+
+    (Number.isInteger(carry)&&carry>=0&&carry<100?carry:0)
+  run.streakXPCarry=hundredths%100
+  const gain=xpMultiplier*Math.round(enemy.xp*(1+skillXP/100))+Math.floor(hundredths/100)
   run.xp+=gain
   run.kills++
   if(enemy.boss) run.bosses++
