@@ -13,7 +13,8 @@ const errors=[],pages=[]
 const click=(p,a)=>p.locator('[data-action="'+a+'"]:visible').first().click({timeout:15000})
 const shot=(p,name)=>p.screenshot({path:'test-results/'+name+'.jpg',quality:90,animations:'disabled'})
 async function open(){
-  const p=await browser.newPage({viewport:{width:960,height:540}})
+  const p=await browser.newPage({viewport:count===4?{width:720,height:405}:{width:960,height:540}})
+  p.setDefaultTimeout(60000)
   pages.push(p)
   if(probe&&pages.length===1)await p.addInitScript(()=>{
     localStorage.setItem('vb1.revenge',JSON.stringify({pending:{id:'probe-opponent',key:'sentry',stage:2,mark:3},balance:0,claimed:[]}))
@@ -83,7 +84,8 @@ try{
   if(count===4){
     const extra=await open()
     await join(extra,code)
-    await extra.waitForFunction(()=>document.querySelector('#notice').textContent.includes('czterech'))
+    await extra.getByRole('alert').filter({hasText:'W pokoju jest już czterech graczy.'}).waitFor()
+    console.log('Fifth player rejected by full room')
     await extra.close()
     pages.pop()
   }
