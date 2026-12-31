@@ -6,6 +6,7 @@ import {weaponRarity} from './rarity.js'
 export {rarities,colors,weaponRarity,rarityIndex} from './rarity.js'
 
 const pick = (arr,random=Math.random) => arr[Math.floor(random()*arr.length)]
+export const WEAPON_LIMIT=3
 export const isStarterChest = stage => stage===5
 export const stageHasChest = stage => isStarterChest(stage)||isBossLevel(stage)
 // Give the first squad sustained fire, keeping the four arena 10 specials intact.
@@ -22,12 +23,12 @@ export function freshRun(){
   }
 }
 export const STREAK_WINDOW=3
-export function earn(run,enemy){
+export function earn(run,enemy,xpMultiplier=1){
   // Use simulation time, so pausing or saving a solo run freezes the window.
   run.streak=run.elapsed<run.streakUntil?run.streak+1:1
   run.streakUntil=run.elapsed+STREAK_WINDOW
   const s=run.skills
-  const gain=Math.round(enemy.xp*(1+((s?.xp||0)+(enemy.boss?s?.bossXP||0:enemy.elite?s?.eliteXP||0:0))/100))
+  const gain=xpMultiplier*Math.round(enemy.xp*(1+((s?.xp||0)+(enemy.boss?s?.bossXP||0:enemy.elite?s?.eliteXP||0:0))/100))
   run.xp+=gain
   run.kills++
   if(enemy.boss) run.bosses++
@@ -65,7 +66,7 @@ export function weaponStats(r,item=r.inventory[r.active]){
 // excluding equipped weapons and, when possible, the squad's other offers.
 function editions(r,offered){
   const models=chestWeapons(r.stage)
-  const remaining=models.filter(w=>!r.inventory.some(i=>i.id===w.id))
+  const remaining=models.filter(w=>!r.inventory.some(i=>i.id===w.id)&&!r.retired?.includes(w.id))
   if(remaining.length){
     const distinct=remaining.filter(w=>!offered?.has(w.id))
     const pool=distinct.length?distinct:remaining
@@ -102,11 +103,34 @@ export function selectWeapon(r,index){
   if(index!==r.active)r.previous=r.active
   r.active=index
 }
-export function equipDrop(r,item){
-  const i=r.inventory.findIndex(w=>w.id===item.id)
+// Legacy saves can include every accepted drop. Keep quick-swap intact,
+// then prefer rarer and more recent items, preserving the original order.
+export function migrateLoadout(r){
+  if(r.sandbox||r.inventory.length<=WEAPON_LIMIT)return
+  const rank=i=>i===r.active?10:i===r.previous?9:r.inventory[i].rarity
+  const slots=r.inventory.map((_,i)=>i).sort((a,b)=>rank(b)-rank(a)||b-a)
+  r.retired=slots.slice(WEAPON_LIMIT).map(i=>r.inventory[i].id)
+  const keep=slots.slice(0,WEAPON_LIMIT).sort((a,b)=>a-b)
+  r.inventory=keep.map(i=>r.inventory[i])
+  r.active=keep.indexOf(r.active)
+  if(keep.includes(r.previous))r.previous=keep.indexOf(r.previous)
+  else delete r.previous
+}
+export function needsSwap(r,item){
+  // F7 training saves with an expanded inventory keep their full catalogue.
+  return r.inventory.length===WEAPON_LIMIT&&!r.inventory.some(w=>w.id===item.id)
+}
+export function equipDrop(r,item,slot,trainingGrant=false){
+  let i=r.inventory.findIndex(w=>w.id===item.id)
+  if(needsSwap(r,item)&&!(r.sandbox&&trainingGrant)){
+    if(!Number.isInteger(slot)||!r.inventory[slot])return false
+    i=slot
+    r.retired=[...(r.retired??[]),r.inventory[i].id]
+  }else if(slot!==undefined)return false
   selectWeapon(r,i<0?r.inventory.length:i)
   const {odds,chance,...weapon}=item
   r.inventory[r.active]={...weapon,ammo:weaponStats(r,item).mag}
+  return true
 }
 // Bonuses are summed in the units printed on each card. Clip the last
 // increment before showing the offer, so its label always matches the gain.

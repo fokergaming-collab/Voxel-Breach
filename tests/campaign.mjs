@@ -10,6 +10,12 @@ const errors=[]
 page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
 const shot=name=>page.screenshot({path:'test-results/'+name+'.jpg',quality:92,timeout:25000})
 try{
+  // This baseline checks exact XP and all ten flyovers. Variable encounters
+  // and their own introductions are covered by arenaEvents.mjs.
+  await page.route('**/src/arenaEvents.js*',async route=>{
+    const response=await route.fetch()
+    await route.fulfill({response,body:(await response.text()).replace('if(sandbox||','if(true||sandbox||')})
+  })
   await page.route('**/src/main.js*',async route=>{
     const response=await route.fetch()
     const source=(await response.text()).replaceAll('requestAnimationFrame(loop)','')
@@ -104,12 +110,13 @@ try{
         for(let i=0;i<65;i++)tick()
         if(driver.state==='reel')driver.activate('reveal')
         if(driver.state!=='loot')throw Error('No loot at '+stage)
+        if(g.run.inventory.length===3)driver.activate('swap0')
         driver.activate('take')
       }
       interactAt(g.arena.exit)
       return {stage,boss,elite,drop,leaving:!!g.transition?.leaving,inventory:g.run.inventory.length}
     })
-    assert.deepEqual(result,{stage:n,boss:n%10===0,elite:n%10===5,drop:n===5||n%10===0,leaving:n%10===0,inventory:1+Number(n>=5)+Math.floor(n/10)})
+    assert.deepEqual(result,{stage:n,boss:n%10===0,elite:n%10===5,drop:n===5||n%10===0,leaving:n%10===0,inventory:Math.min(3,1+Number(n>=5)+Math.floor(n/10))})
     if(n%10===0){
       const gate=await page.evaluate(()=>{
         for(let i=0;i<8;i++)tick()
@@ -128,7 +135,7 @@ try{
     const {state,game:g}=driver
     return {state,stage:g.run.stage,bosses:g.run.bosses,level:g.run.level,inventory:g.run.inventory.length}
   })
-  assert.deepEqual(outcome,{state:'won',stage:100,bosses:10,level:27,inventory:12})
+  assert.deepEqual(outcome,{state:'won',stage:100,bosses:10,level:27,inventory:3})
   await page.waitForTimeout(300)
   await shot('victory')
   const file=page.locator('.secret-file summary')

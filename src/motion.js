@@ -56,6 +56,7 @@ function translate(g,dx,dz){
 }
 export function movePlayer(g,dt,input,sound){
   const m=g.motion,r=g.run,p=g.pos
+  const gravity=g.arenaEvent==='gravity'?GRAVITY/4:GRAVITY
   const down=code=>Number(input.keys.has(code))
   const x=down('KeyD')-down('KeyA')+input.x
   const z=down('KeyS')-down('KeyW')+input.z
@@ -96,8 +97,8 @@ export function movePlayer(g,dt,input,sound){
     for(const box of g.walls){
       if(m.feet>=box.max.y-.001&&above(p,box))ground=Math.max(ground,box.max.y)
     }
-    m.feet+=m.vy*step-.5*GRAVITY*step**2
-    m.vy-=GRAVITY*step
+    m.feet+=m.vy*step-.5*gravity*step**2
+    m.vy-=gravity*step
     if(m.feet<=ground){
       if(!m.grounded&&m.vy<-4){
         m.land=.07*clamp(-m.vy/8.6,.5,1.3)

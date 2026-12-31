@@ -1,6 +1,7 @@
 import './reward.css'
 export {startDropEffects} from './dropEffects.js'
-import {rarities,colors,weaponStats,isStarterChest,rarityIndex} from './progression.js'
+import {rarities,colors,weaponStats,isStarterChest,rarityIndex,needsSwap} from './progression.js'
+import {evolutionArt} from './evolutionArt.js'
 import {sfx,reelAudio} from './audio.js'
 import {icon} from './ui.js'
 import {weaponIcon} from './sprites.js'
@@ -169,15 +170,74 @@ function crest(rarity){
   </div>`
 }
 
-export function lootPage(w,item,currentGun,showcase=false,calm=false){
+function comparison(w,currentGun){
   function stat(label,read,value=read){
     const diff=currentGun?Math.round((read(w)-read(currentGun))*10)/10:0
     const change=!currentGun?'':diff===0?'—':(diff>0?'+':'−')+format(Math.abs(diff))
     return `<div><dt>${label}</dt><dd>${value(w)}<span class="${diff===0?'':diff>0?'gain':'loss'}">${change}</span></dd></div>`
   }
+  return `${stat('Obrażenia',v=>v.damage*v.pellets,v=>v.pellets>1?v.damage+'×'+v.pellets:v.damage)}
+    ${stat('Strzały / s',v=>1/v.interval,v=>format(1/v.interval))}
+    ${stat('Magazynek',v=>v.mag)}`
+}
+
+function swapChoices(run){
+  return `<div class="swap-heading"><span>Ekwipunek 3/3</span> Którą broń wymienić?</div>
+    <div class="swap-slots" role="group" aria-label="Wybierz broń do wymiany">
+      ${run.inventory.map((item,i)=>{
+        const w=weaponStats(run,item)
+        return `<button data-action="swap${i}" aria-pressed="false" aria-keyshortcuts="${i+1}"
+            style="--tint:${colors[item.rarity]};--slot:${i}">
+          <span class="swap-index">${i+1}</span><span class="swap-stars" aria-label="${rarities[item.rarity]}">${star.repeat(item.rarity+1)}</span>
+          <span class="reel-art">${w.evolved?evolutionArt(item.id):tile(item.id)}</span>
+          <span class="swap-name">${w.name}</span>
+        </button>`
+      }).join('')}
+    </div>`
+}
+
+export function chooseSwap(panel,run,item,slot){
+  const slots=panel.querySelectorAll('.swap-slots button')
+  if(!slots[slot])return
+  for(const [i,button] of slots.entries())button.setAttribute('aria-pressed',String(i===slot))
+  slots[slot].focus({preventScroll:true})
+  const old=weaponStats(run,run.inventory[slot]),next=weaponStats(run,item)
+  panel.querySelector('p').innerHTML='Wymiana · <strong>'+old.name+'</strong> → <strong>'+next.name+'</strong>'
+  panel.querySelector('dl').innerHTML=comparison(next,old)
+  panel.querySelector('[data-action="take"]').disabled=false
+  sfx('slotSelect')
+}
+export function mountSwap(panel){
+  panel.querySelector('.swap-slots')?.style.setProperty('--reel-atlas',`url("${atlasUrl}")`)
+}
+
+// Keep the confirmation click available for pointer lock. Fly a copy of the
+// prize into the live HUD while the new viewmodel is drawing.
+export function swapFeedback(origin,item,calm){
+  sfx('slotLock')
+  if(calm)return
+  const hud=document.getElementById('hud')
+  const badge=document.createElement('div')
+  badge.className='swap-flight reel-art'
+  badge.style.setProperty('--loot',colors[item.rarity])
+  badge.style.setProperty('--reel-atlas',`url("${atlasUrl}")`)
+  badge.innerHTML=tile(item.id)
+  hud.append(badge)
+  const target=document.getElementById('gun').getBoundingClientRect()
+  const center=rect=>`translate(${rect.left+rect.width/2}px,${rect.top+rect.height/2}px) translate(-50%,-50%)`
+  badge.animate([
+    {transform:center(origin)+' scale(1.35) rotate(-12deg)',opacity:0},
+    {transform:center(origin)+' scale(1.12) rotate(-6deg)',opacity:1,offset:.21},
+    {transform:center(target)+' scale(.65) rotate(4deg)',opacity:1,offset:.8},
+    {transform:center(target)+' scale(.32)',opacity:0}
+  ],{duration:570,easing:'cubic-bezier(.27,.65,.45,1)'}).onfinish=()=>badge.remove()
+}
+
+export function lootPage(w,item,currentGun,showcase=false,calm=false,run){
+  const swap=!showcase&&run&&needsSwap(run,item)
   const stars=Array.from({length:item.rarity+1},(_,i)=>`<i style="--n:${i}">${star}</i>`).join('')
   const shards=Array.from({length:8+item.rarity*5},(_,i)=>`<i style="--angle:${i*137.5}deg;--reach:${25+i%7*4}vmax;animation-delay:${i%5*.03}s"></i>`).join('')
-  return `<section class="drop-panel" ${calm?'data-calm ':''}data-stars="${item.rarity+1}" aria-label="Nowa broń" style="--loot:${colors[item.rarity]}">
+  return `<section class="drop-panel${swap?' swap-panel':''}" ${calm?'data-calm ':''}data-stars="${item.rarity+1}" aria-label="Nowa broń" style="--loot:${colors[item.rarity]}">
     ${particles()}
     <div class="drop-burst" aria-hidden="true">${shards}</div>
     <header>
@@ -191,17 +251,14 @@ export function lootPage(w,item,currentGun,showcase=false,calm=false){
         <span>Rzadkość <strong>${rarityIndex(item.id)}</strong></span>
       </div>
       ${w.effect?`<div class="weapon-note">${w.effect}</div>`:''}
-      ${currentGun?`<p>Porównanie z bronią <strong>${currentGun.name}</strong></p>`:''}
-      <dl>
-        ${stat('Obrażenia',v=>v.damage*v.pellets,v=>v.pellets>1?v.damage+'×'+v.pellets:v.damage)}
-        ${stat('Strzały / s',v=>1/v.interval,v=>format(1/v.interval))}
-        ${stat('Magazynek',v=>v.mag)}
-      </dl>
+      ${currentGun?`<p aria-live="polite">${swap?'Wybierz broń, aby porównać statystyki.':'Porównanie z bronią <strong>'+currentGun.name+'</strong>'}</p>`:''}
+      <dl>${comparison(w,swap?null:currentGun)}</dl>
+      ${swap?swapChoices(run):''}
       <div class="drop-actions">
         ${showcase?`<button data-action="catalog">Panel admina</button>
         <button data-action="showcase">${icon('RotateCw')} Powtórz</button>`:`
         <button data-action="skip">Zostaw <kbd>Q</kbd></button>
-        <button data-action="take">${icon('Rifle')} Wyposaż <kbd>E</kbd></button>`}
+        <button data-action="take" ${swap?'disabled':''}>${icon('Rifle')} ${swap?'Wymień':'Wyposaż'} <kbd>E</kbd></button>`}
       </div>
     </div>
   </section>`

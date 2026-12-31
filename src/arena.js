@@ -7,6 +7,7 @@ import { arenaLayout, X, Z } from './arenaLayout.js'
 import { dressDistrict } from './districts.js'
 import { regions, decorateRegion } from './regions.js'
 import { crispSurface, softSurface, detailedFloor, lampGlows, streetDetails } from './arenaDetails.js'
+import { eventSkies, eventSkyLight, eventEffects } from './eventAtmosphere.js'
 
 const TAU = Math.PI * 2
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
@@ -252,8 +253,8 @@ function createSky(root, p, elapsed) {
     uniforms: {
       horizon: { value: new THREE.Color(p.horizon) }, zenith: { value: new THREE.Color(p.zenith) },
       sunlight: { value: new THREE.Color(p.sun) }, sunDir: { value: direction },
-      elapsed, night: { value: ['neon','void','fungus'].includes(p.theme) },
-      eclipse: { value: p.theme === 'void' },
+      elapsed, night: { value: p.night ?? ['neon','void','fungus'].includes(p.theme) },
+      eclipse: { value: p.theme === 'void' && !p.eventSky },
     },
     vertexShader: `
       varying vec3 vDir;
@@ -298,8 +299,9 @@ function createSky(root, p, elapsed) {
           float star = hash(floor(sky * 350.));
           color += smoothstep(.9991, 1., star) * (.5 + .35 * sin(elapsed*1.6 + star*9300.)) * smoothstep(.19, .62, dir.y);
         }
-        color += sunlight * (.23 * pow(angle, 13.) + .55 * pow(angle, 140.)
-             + 2. * smoothstep(.9976, .9981, angle));
+        ${p.eventSky ? eventSkyLight(p.eventSky) : `
+          color += sunlight * (.23 * pow(angle, 13.) + .55 * pow(angle, 140.)
+               + 2. * smoothstep(.9976, .9981, angle));`}
         if (dir.y>.015) {
           vec2 uv = sky*vec2(1.65,2.14) + vec2(elapsed*.011,0.);
           float shape = billows(uv);
@@ -313,6 +315,7 @@ function createSky(root, p, elapsed) {
           vec3 shade = mix(zenith,horizon,.56) * (night?.49:.68);
           vec3 crest = mix(vec3(1.),sunlight,.49) + .22*rim;
           if (night) crest = mix(horizon,sunlight,.38)*.7;
+          ${p.eventSky ? 'alpha *= .78 - .57*smoothstep(.954,.995,angle);' : ''}
           color = mix(color, mix(shade,crest,light), alpha * (night?.54:.95));
         }
         if (eclipse) color = mix(color, vec3(.044,.009,.057), smoothstep(.99815,.99838,angle));
@@ -342,7 +345,7 @@ function atmosphere(root, palette, random, elapsed) {
     fungus: [550, 0.42, 0.082, 0x7dffdc],
     void: [430, 1.16, 0.067, 0xffb0ef],
   }
-  const [count, speed, size, color] = settings[theme]
+  const [count, speed, size, color] = palette.motes ?? settings[theme]
   const geometry = new THREE.BufferGeometry()
   const points = new Float32Array(count * 3)
   for (let k = 0; k < count; k++) {
@@ -353,7 +356,7 @@ function atmosphere(root, palette, random, elapsed) {
   geometry.setAttribute('position', new THREE.BufferAttribute(points, 3))
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    defines: ['desert','neon','sakura'].includes(theme) ? { [theme.toUpperCase() + '_WEATHER']: 1 } : {},
+    defines: !palette.motes && ['desert','neon','sakura'].includes(theme) ? { [theme.toUpperCase() + '_WEATHER']: 1 } : {},
     uniforms: {
       elapsed, speed: { value: speed }, size: { value: size }, tint: { value: new THREE.Color(color) },
     },
@@ -1139,28 +1142,33 @@ function furnish(root, p, { obstacles: allCover, mapDetails, upperCover }, rando
   finish()
 }
 
-export function createArena(scene, stage = 1, seed = 0) {
+export function createArena(scene, stage = 1, seed = 0, eventId = null) {
   const p = palettes[chapterIndex(stage)]
+  const lighting = eventSkies[eventId] ? { ...p, ...eventSkies[eventId], eventSky: eventId } : p
   const random = randomSource(seed + ':' + stage)
   const data = arenaLayout(random, stage)
   data.upperCover = []
   const root = new THREE.Group()
   root.name = 'Arena'
-  const fog = new THREE.FogExp2(p.horizon, p.fog * .87)
+  const fog = new THREE.FogExp2(lighting.horizon, lighting.fog * .87)
   const previousFog = scene.fog
   scene.fog = fog
   const elapsed = { value: 0 }
-  createSky(root, p, elapsed)
+  createSky(root, lighting, elapsed)
   createGround(root, p, data, random)
   const lamps = []
   furnish(root, p, data, random, (...args) => lamps.push(args))
   lampGlows(root, elapsed, lamps)
-  atmosphere(root, p, random, elapsed)
+  atmosphere(root, lighting, random, elapsed)
+  const animateEvent = eventEffects(root, eventId, elapsed)
   scene.add(root)
   return {
     ...data, name: p.name, theme: p.theme, mapColors: p.mapColors,
     impact: impactQuery(root),
-    update(dt, time) { elapsed.value = time ?? elapsed.value + dt },
+    update(dt, time, meteors, hunterPos) {
+      elapsed.value = time ?? elapsed.value + dt
+      animateEvent?.(dt, meteors, hunterPos)
+    },
     dispose() {
       scene.remove(root)
       if (scene.fog === fog) scene.fog = previousFog

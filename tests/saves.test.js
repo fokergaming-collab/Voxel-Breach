@@ -123,12 +123,29 @@ test('three independent slots, confirmation, damaged data and unavailable storag
   assert.equal(eraseSlot(1),false)
 })
 
+test('legacy saves keep the active gun, quick swap and rarest backup with ammo',()=>{
+  const g=setup()
+  g.run.inventory.push({id:'smg',rarity:1,ammo:2},{id:'judgement',rarity:6,ammo:1},
+    {id:'mortar',rarity:3,ammo:1},{id:'vortex',rarity:4,ammo:5})
+  g.run.active=4
+  g.run.previous=1
+  const data=json(snapshotGame(g)),copy=setup()
+  restoreGame(copy,data)
+  assert.deepEqual(copy.run.inventory,[1,2,4].map(i=>g.run.inventory[i]))
+  assert.equal(copy.run.active,2)
+  assert.equal(copy.run.previous,0)
+  assert.deepEqual(copy.run.retired.sort(),['mortar','pistol'])
+  const resumed=setup()
+  restoreGame(resumed,json(snapshotGame(copy)))
+  assert.deepEqual(resumed.run,copy.run)
+})
+
 test('reload preserves active weapon, upgrades, jumping, pickups, waves and timers',()=>{
   const g=setup()
   Object.assign(g.run,{pending:2,level:3,hp:79,elapsed:73,xp:332,precision:.9,sandbox:true})
   g.run.mods.scope=1
   g.run.bonuses={charge:7,boost:2,magnet:35,momentum:11,guard:12,gyro:20}
-  for(const w of WEAPONS)equipDrop(g.run,{id:w.id,rarity:3})
+  for(const w of WEAPONS)equipDrop(g.run,{id:w.id,rarity:3},undefined,true)
   g.item.ammo=1
   Object.assign(g.motion,{feet:.4,vy:1,grounded:false})
   Object.assign(g,{reloading:.71,yaw:.33,pitch:.4})

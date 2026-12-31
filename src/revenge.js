@@ -27,6 +27,16 @@ function write(data){
   try{gameStorage.setItem(storage,JSON.stringify(data));return true}catch{return false}
 }
 export function diamonds(){return read().balance}
+// One bit per enemy, including when a checkpoint is replayed with a new party.
+export function claimCrystals(seed,stage,id){
+  if(!Number.isInteger(id)||id<0||id>=30)return false
+  const data=read(),key=seed+'-'+stage,bit=1<<id
+  data.gold??={}
+  if(data.gold[key]&bit)return false
+  data.gold[key]=(data.gold[key]||0)|bit
+  data.balance+=5
+  return write(data)
+}
 // Keep old purchases recorded in vb1.stats. Store new unlocks alongside their
 // payment so a failed localStorage write cannot take diamonds without the class.
 export function ownedClasses(stats){

@@ -4,6 +4,7 @@ import {isEvolved} from './evolutions.js'
 import {equipDrop,weaponStats,rarities,colors,loot,weaponRarity} from './progression.js'
 import {CHAPTER_SIZE,chapterIndex,isEliteLevel,isBossLevel,startsChapter} from './campaign.js'
 import {palettes} from './arena.js'
+import {events} from './arenaEvents.js'
 import {createTeammate,TEAM_COLORS} from './teammate.js'
 import {lighting} from './objects.js'
 import {weaponIcon,skull,flag,star} from './sprites.js'
@@ -28,7 +29,7 @@ function grant(game,w,rarity,all,evolved){
     if(evolved)(run.trainingForms??={})[g.id]=true
     else if(run.trainingForms)delete run.trainingForms[g.id]
     const current=run.inventory.find(item=>item.id===g.id)
-    equipDrop(run,{...current,id:g.id,rarity:Math.max(current?.rarity??0,rarity)})
+    equipDrop(run,{...current,id:g.id,rarity:Math.max(current?.rarity??0,rarity)},undefined,true)
   }
   if(all)for(const g of WEAPONS)if(g!==w)give(g)
   give(w)
@@ -42,7 +43,7 @@ function grant(game,w,rarity,all,evolved){
 function previewChest(game,stage){
   if(game.coop||!isBossLevel(stage))return
   const {run}=game
-  run.sandbox=run.chestPreview=true
+  run.sandbox=run.preview=run.chestPreview=true
   run.stage=stage
   run.pending=0
   run.ability.left=0
@@ -190,7 +191,7 @@ export function openAdmin(game,{back,resume,teleport,showcase,selected:previous}
       <button class="square" data-admin="back" aria-label="Wróć">${icon('X')}</button></header>
     <div class="configTabs">${tabs.map(([key,img,name])=>control(key,name,img)).join('')}</div>
     <div class="admin-body"><div class="admin-options"></div><div class="admin-detail"></div></div>
-    <p class="admin-notice">${icon('ShieldPlus')}<span>${run.chestPreview?'Test skrzyni. Wyjście do menu przywróci dostęp do poprzedniego zapisu.':run.sandbox?'Trening. Z tego zapisu nie można ustanawiać rekordów, zdobywać osiągnięć ani tworzyć pokoi.':
+    <p class="admin-notice">${icon('ShieldPlus')}<span>${run.preview?'Podgląd. Wyjście do menu przywróci dostęp do poprzedniego zapisu.':run.sandbox?'Trening. Z tego zapisu nie można ustanawiać rekordów, zdobywać osiągnięć ani tworzyć pokoi.':
       'Dodanie broni lub teleport włączy trening i wyłączy rekordy, osiągnięcia oraz tworzenie pokoi z tego zapisu.'}</span></p>
     <dialog aria-labelledby="admin-confirm"><h3 id="admin-confirm">Włączyć trening?</h3>
       <p>Z tej rozgrywki nie będzie można ustanawiać rekordów, zdobywać osiągnięć ani tworzyć pokoi. Pozostałe zapisy zachowają te możliwości.</p>
@@ -198,6 +199,7 @@ export function openAdmin(game,{back,resume,teleport,showcase,selected:previous}
     </dialog>
   </section>`
   const find=s=>root.querySelector(s)
+  const notice=find('.admin-notice span'),defaultNotice=notice.textContent
   const options=find('.admin-options'),detail=find('.admin-detail'),dialog=find('dialog')
   function renderTab(){
     for(const button of root.querySelectorAll('.configTabs button'))
@@ -215,6 +217,7 @@ export function openAdmin(game,{back,resume,teleport,showcase,selected:previous}
     options.scrollTop=active.offsetTop-options.firstElementChild.offsetTop-(options.clientHeight-active.offsetHeight)/2
   }
   function renderDetail(){
+    notice.textContent=defaultNotice
     const chapter=chapterIndex(stage)
     for(const [i,button] of [...options.children].entries()){
       const on=tab==='warp'?chapter===i:tab==='clips'?clip===clips[i][0]:weapon===WEAPONS[i]
@@ -226,7 +229,11 @@ export function openAdmin(game,{back,resume,teleport,showcase,selected:previous}
       detail.innerHTML=`<div class="destination" style="--accent:${p.mapColors.accent}">
         <div>${isBossLevel(stage)?skull:isEliteLevel(stage)?star:flag}</div>
         <small>Etap ${two(chapter+1)}</small><h3>${p.name}</h3>
-        <strong>Arena ${stage} · ${arenaType}</strong></div>
+        <strong>Arena ${stage} · ${arenaType}</strong>
+        ${isBossLevel(stage)||isEliteLevel(stage)?'':`<select id="testEvent" aria-label="Wydarzenie w treningu">
+          <option value="">Bez wydarzenia</option>
+          ${Object.entries(events).map(([id,e])=>`<option value="${id}">${e.name}</option>`).join('')}
+        </select>`}</div>
         <div class="admin-stages">${Array.from({length:CHAPTER_SIZE},(_,i)=>{
           const level=chapter*CHAPTER_SIZE+i+1
           return `<button data-stage="${level}" aria-pressed="${level===stage}">${level}${isBossLevel(level)?skull:isEliteLevel(level)?star:''}</button>`
@@ -269,7 +276,7 @@ export function openAdmin(game,{back,resume,teleport,showcase,selected:previous}
       button.setAttribute('aria-pressed',String((button.dataset.admin==='hands')===pov))
   }
   function apply(action){
-    if(action==='go')teleport(stage)
+    if(action==='go')teleport(stage,find('#testEvent')?.value)
     else if(action==='chest'){
       previewChest(game,(chapterIndex(stage)+1)*CHAPTER_SIZE)
       resume()
@@ -280,6 +287,11 @@ export function openAdmin(game,{back,resume,teleport,showcase,selected:previous}
     }
   }
   root.onchange=e=>{
+    if(e.target.id==='testEvent'&&!run.sandbox){
+      notice.textContent=e.target.value
+        ?'Podgląd wydarzenia nie zmienia zapisu kampanii i nie przyznaje nagród.'
+        :defaultNotice
+    }
     if(e.target.matches('.admin-evo input')){
       simulate=e.target.checked
       renderDetail()
@@ -305,7 +317,9 @@ export function openAdmin(game,{back,resume,teleport,showcase,selected:previous}
       pending=admin
       const chest=admin==='chest'
       find('#admin-confirm').textContent=chest?'Przetestować skrzynię?':'Włączyć trening?'
-      find('dialog p').textContent=chest
+      find('dialog p').textContent=admin==='go'&&find('#testEvent')?.value
+        ?'Przetestujesz wydarzenie bez nagród i zmiany zapisu. Po wyjściu do menu możesz wznowić kampanię.'
+        :chest
         ?'Trafisz przed skrzynię na oczyszczonej arenie. Test nie zmienia zapisu ani statystyk. Aby wrócić do kampanii, wyjdź do menu.'
         :'Z tej rozgrywki nie będzie można ustanawiać rekordów, zdobywać osiągnięć ani tworzyć pokoi. Pozostałe zapisy zachowają te możliwości.'
       return dialog.showModal()

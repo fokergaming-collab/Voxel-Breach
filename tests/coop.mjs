@@ -308,8 +308,9 @@ try{
     if(probe)assert.ok(await host.evaluate(n=>readGame().enemies.list.every(e=>e.maxHp===Math.round(e.baseHp*[0,1,1.7,2.4,3.1][n])),i))
   }
   await host.keyboard.press('p')
-  await click(host,'leave')
-  await host.waitForSelector('#front')
+  await click(host,'save')
+  assert.ok(await host.isVisible('.pauseBoard'))
+  assert.equal(await host.locator('[data-action=leave]').count(),0)
   assert.ok(await host.evaluate(()=>JSON.parse(localStorage.getItem('vb1.slot1')).run.stage===(window.readGame?11:1)))
   assert.deepEqual(errors,[])
   console.log('OK, WebRTC co-op, squad scaling, local menus, disconnect and host save',url)

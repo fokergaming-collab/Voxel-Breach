@@ -15,7 +15,8 @@ let rightFoot=false
 const scores=new Map()
 function scoreBuffer(id){
   if(!scores.has(id)){
-    const request=fetch('/audio/score-'+id+'.mp3').then(response=>{
+    const file=typeof id==='number'?'score-'+id:'event-'+id
+    const request=fetch('/audio/'+file+'.mp3').then(response=>{
       if(!response.ok)throw Error('Score unavailable')
       return response.arrayBuffer()
     }).then(bytes=>ctx.decodeAudioData(bytes)).catch(()=>{scores.delete(id);return null})
@@ -27,29 +28,43 @@ let playing
 export function stopScore(){
   const cue=playing
   playing=null
-  if(!cue?.source)return
+  if(!cue)return
   const now=ctx.currentTime
   // A separate fader avoids discontinuities if skipped during the attack.
-  cue.master.gain.setTargetAtTime(0,now,.014)
-  cue.source.stop(now+.08)
+  for(const {master,source} of cue.layers){
+    master.gain.setTargetAtTime(0,now,.014)
+    source.stop(now+.08)
+  }
 }
 export async function playScore(shot){
   if(!ctx||!shot||shot.leaving||playing?.shot===shot)return
   stopScore()
-  const cue=playing={shot}
-  const {id,from,rate,level,attack,fade}=scorePlan(shot)
+  const cue=playing={shot,layers:[]}
+  const plan=scorePlan(shot)
+  if(shot.event){
+    plan.level*=.52
+    playLayer(cue,{id:shot.event,from:0,rate:1,level:.68,attack:.01,fade:.23},bus)
+  }
+  return playLayer(cue,plan,scoreGain)
+}
+async function playLayer(cue,{id,from,rate,level,attack,fade},output){
+  const {shot}=cue
   const buffer=await scoreBuffer(id)
-  if(!buffer||playing!==cue||shot.skipped)return
+  if(playing!==cue||shot.skipped)return
+  if(!buffer){
+    if(output===bus)sfx('warp')
+    return
+  }
   // Resume at the corresponding sample, including after a late decode.
   const offset=from+shot.elapsed*rate
   const left=Math.min(shot.duration-shot.elapsed,(buffer.duration-offset)/rate)
   if(left<.08)return
   const t=ctx.currentTime
-  const source=cue.source=ctx.createBufferSource(),gain=ctx.createGain()
-  cue.master=ctx.createGain()
+  const source=ctx.createBufferSource(),gain=ctx.createGain(),master=ctx.createGain()
+  cue.layers.push({master,source})
   source.buffer=buffer
   source.playbackRate.value=rate
-  source.connect(gain).connect(cue.master).connect(scoreGain)
+  source.connect(gain).connect(master).connect(output)
   const peak=level*Math.min(1,left/fade)
   const rise=Math.min(left*.4,Math.max(.02,attack-shot.elapsed))
   gain.gain.setValueAtTime(0,t)
@@ -276,6 +291,34 @@ function bake(name,gun){
   }
   let level=levels[name]
   switch(name){
+    case 'incoming':
+      level=.33
+      noise(0,830,.42,430,4800,445)
+      tone(0,670,.26,1980,370,310)
+      tone(0,120,.58,810,620,6)
+      tone(144,155,.49,810,620,6)
+      break
+    case 'countdown':
+      level=.27
+      latch(0,.71)
+      tone(3,204,.42,737,702,7)
+      break
+    case 'slotSelect':
+      level=.29
+      latch(0,1.34)
+      tone(16,123,.35,384,768,6)
+      glint(39,1.05)
+      break
+    case 'slotLock':
+      level=.47
+      latch(0,.82)
+      noise(0,230,.58,205,3400,95)
+      tone(8,162,.42,141,572,32)
+      latch(149,1.2)
+      tone(154,270,.62,192,48)
+      glint(162,.86)
+      glint(213,1.29)
+      break
     case 'sentry':
       level=.48
       noise(0,42,.94,1050,7600)

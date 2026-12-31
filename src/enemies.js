@@ -5,6 +5,7 @@ import {factions,loadouts} from './bestiary.js'
 import {createFragments} from './fragments.js'
 import {vanguards} from './vanguards.js'
 import {revengeConfig,killerIdentity} from './revenge.js'
+import {INVASION_TIME} from './arenaEvents.js'
 
 const clamp = THREE.MathUtils.clamp
 const V3 = THREE.Vector3
@@ -213,7 +214,8 @@ function glowTexture() {
   return tex
 }
 
-export function createEnemies(scene, arena, stage, {timed=false, coop=false, run, onWave=()=>{}, onDamage=()=>{}, onKill=()=>{}, onSound=()=>{}} = {}) {
+export function createEnemies(scene, arena, stage, {timed=false, coop=false, run, event, onWave=()=>{}, onDamage=()=>{}, onKill=()=>{}, onSound=()=>{}} = {}) {
+  const invasion=event==='invasion'
   const list = [], rounds = [], debris = [], geometry = new Map(), resources = new Set()
   const root = new THREE.Group()
   root.name = 'Przeciwnicy'
@@ -293,7 +295,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
       baseHp,revenge:cfg.revenge,
       kind, name:cfg.name, boss, elite, xp:timed&&stage>1&&!elite&&!boss?Math.round(cfg.xp*.93):cfg.xp, hp, maxHp:hp, radius:cfg.radius,
       height:cfg.height, aimHeight:cfg.aim, position, model, rig, cfg, shadow, material, glint,
-      id:index, phase:index*2.39, stride:0, speed:cfg.speed*(1+difficulty*.2), flash:0, recoil:0,
+      id:index, phase:index*2.39, stride:0, speed:cfg.speed*(1+difficulty*.2)*(event==='blood'?1.35:1), flash:0, recoil:0,
       timer: boss||elite ? .65 : 1.15+(index%5)*.51, charge:0, pattern:0, attack:'', target:new V3(),
       sidestep:0, evadeAt:0, flank:index%2?1:-1, counter:false,
       dash:0, volley:0, nextShot:0,
@@ -302,6 +304,11 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
 
   const spots=arena.enemySpawns
   const roster=encounter(stage,spots.length)
+  if(event==='hunter'&&spots.length){
+    roster.splice(0,roster.length,{...factions[0].front[2],elite:true,name:'Łowca szczelin',
+      shell:0x391336,trim:0xffbb78,color:0xff1859,hp:630+stage*20,xp:225,scale:1.75,
+      speed:5.7,range:1.45,moves:['dash','ripple','dash','slash'],counter:'wave'})
+  }
   const nemesis=revengeConfig(run,stage,catalogue)
   // Preserve the tutorial, guardian and vanguard slots. The replacement
   // gets a normal ID, so snapshots and guest frames share the same roster.
@@ -310,7 +317,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
   const bossArena=isBossLevel(stage)
   const opening=timed?Math.min(roster.length,3+Math.floor(chapter/3)):roster.length
   const queue=roster.slice(opening)
-  if(timed&&stage>1){
+  if(timed&&stage>1&&event!=='hunter'){
     const {front,special}=factions[chapter]
     const extra=bossArena?2:4+Math.floor(chapter*.8)
     for(let i=0;i<extra;i++){
@@ -333,7 +340,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     // vanguards and individual loadouts, 3 = constellation casters.
     // Never reinterpret a saved ID.
     plan.splice(0,plan.length,...original)
-    if(enabled&&!bossArena&&!isEliteLevel(stage)){
+    if(enabled&&!bossArena&&!isEliteLevel(stage)&&event!=='hunter'){
       const slots=enabled>=2?[1,4,6,5]:[1,4,6]
       for(const [index,slot] of slots.entries()){
         if(slot>=roster.length||local<2+index*2)continue
@@ -350,6 +357,12 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
       }
     }
     if(enabled>=2){
+      if(event==='rift'){
+        for(let i=0;i<plan.length;i++){
+          const world=factions[(chapter+i*3)%factions.length]
+          plan[i]=i%4===3?world.special[i%2]:world.front[i%3]
+        }
+      }
       equipRoster(plan,local)
       // On a revenge run the crowned killer may already be native to
       // the arena. Give its ordinary slot to an unused local fighter.
@@ -361,6 +374,13 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
         }
       }
     }
+    // At most three arrivals per .85s, even when each wave dies instantly.
+    // Reserve deterministic IDs for the entire minute, without spawning models.
+    if(invasion){
+      const size=plan.length
+      const capacity=opening+3*Math.ceil(INVASION_TIME/.85)
+      for(let i=size;size&&i<capacity;i++)plan.push(plan[i%size])
+    }
     return true
   }
   selectRoster(3)
@@ -368,7 +388,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
   // Keep the full plan for restoring in-progress arenas with longer reserves.
   // Fresh fights trim the tail, paying more XP per kill to preserve level pacing.
   let total=plan.length
-  if(timed){
+  if(timed&&!invasion){
     total=Math.max(opening,Math.round(total*(bossArena?.65:.7)))
     if(coop)total-=Math.min(total-opening,Math.round(total*.1))
     queue.length=total-opening
@@ -380,7 +400,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     if(!queue.length)return
     quiet=list.length?0:quiet+dt
     if(quiet<.85&&(time<nextWave||list.length>4))return
-    const final=wave+1>=waves
+    const final=!invasion&&wave+1>=waves
     // Later squads guard the approach to the chest. Avoid spawning on a
     // player who has already crossed the arena, or inside a moving unit.
     const options=spots.filter(p=>targets.every(t=>Math.hypot(p.x-t.pos.x,p.z-t.pos.z)>10)&&
@@ -388,7 +408,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     const score=p=>Math.abs(Math.hypot(p.x-player.x,p.z-player.z)-17)+
       (final?Math.hypot(p.x-arena.exit.x,p.z-arena.exit.z)*1.25:0)
     options.sort((a,b)=>score(a)-score(b))
-    const amount=Math.min(options.length,final?queue.length:Math.floor(queue.length/2))
+    const amount=Math.min(options.length,invasion?3:final?queue.length:Math.floor(queue.length/2))
     if(!amount)return
     const group=queue.splice(0,amount)
     group.forEach((cfg,i)=>{
@@ -396,10 +416,10 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
       // The rear guard holds the exit until approached, hit, or flanked.
       if(final&&stage>1&&i<3)list.at(-1).guardUntil=time+5
     })
-    wave=Math.min(waves,wave+1)
-    nextWave=time+6
+    wave=invasion?wave+1:Math.min(waves,wave+1)
+    nextWave=time+(invasion?4:6)
     quiet=0
-    onWave(wave,waves,group.find(e=>e.standard)?.name)
+    onWave(wave,invasion?null:waves,group.find(e=>e.standard)?.name)
   }
 
   // Trails, bright projectile cores and flying block fragments share two draws.
@@ -476,6 +496,19 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     if (immunity>0) return
     immunity = .29
     onDamage(Math.round(amount*damageScale),source.clone(),undefined,killer)
+  }
+  function meteor({x,z,radius},pos,feet,others=[]){
+    const center=new V3(x,0,z),source=new V3(x,12,z)
+    const inside=p=>Math.hypot(p.x-x,p.z-z)<=radius
+    if(inside(pos)&&feet<2.5)hurt(16,center,-1,solo)
+    for(const unit of others)if(inside(unit.pos)&&unit.feet<2.5)hurt(16,center,-1,unit)
+    for(const e of [...list])if(inside(e.position)){
+      const point=e.position.clone()
+      point.y+=e.aimHeight
+      injure(e,source,point,Math.max(70,e.maxHp*.55),false)
+    }
+    burst(center,32,.32,0xff6824,.9)
+    onSound('bossImpact')
   }
   function effects(dt,player) {
     light.count = pieces.count = 0
@@ -1294,6 +1327,12 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     lastPlayer.copy(player)
     time+=dt
     immunity=Math.max(0,immunity-dt)
+    if(invasion&&time>=INVASION_TIME-1e-8&&(queue.length||list.length)){
+      // Despawn survivors without awarding kills, drops or EXP.
+      syncRoster(serial,[],serial,expanded,true)
+      while(zones.length)removeZone(0)
+      rounds.length=0
+    }
     if(!targets.length){
       // Camouflage breaks target lock, while projectiles, existing
       // telegraphs and status effects continue to expire.
@@ -1481,6 +1520,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     resources.clear()
     geometry.clear()
   }
-  return {list, setPlayers, get remaining(){return list.length+queue.length}, update, previewBoss, shoot, injure, nudge, melee, threat,
+  return {list, setPlayers, meteor, get remaining(){return list.length+queue.length},
+    get secondsLeft(){return Math.max(0,Math.ceil(INVASION_TIME-time))}, update, previewBoss, shoot, injure, nudge, melee, threat,
     snapshot,restore,frame,applyFrame,updateFragments:fragments.update,dispose}
 }

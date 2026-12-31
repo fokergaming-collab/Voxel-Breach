@@ -2,7 +2,7 @@ import {gameStorage,accountName} from './profileStore.js'
 import {rankModes} from './rankRules.js'
 import {WEAPONS} from './arsenal.js'
 import {LAST_LEVEL} from './campaign.js'
-import {freshRun,isStarterChest,loot,stageHasChest} from './progression.js'
+import {freshRun,isStarterChest,loot,stageHasChest,migrateLoadout} from './progression.js'
 import {movement} from './motion.js'
 import {btn,icon,panel,square} from './ui.js'
 import {heart,star} from './sprites.js'
@@ -39,6 +39,7 @@ const fields=['yaw','pitch','time','sceneryTime','aim','kick','injury','directio
 export function snapshotGame(g){
   return {
     format,mode:g.matchMode??'solo',written:Date.now(),seed:g.seed,run:structuredClone(g.run),
+    arenaEvent:g.arenaEvent??null,shower:g.shower?structuredClone(g.shower):undefined,
     position:(g.transition?.from??g.pos).toArray(),motion:{...g.motion},
     ...Object.fromEntries(fields.map(k=>[k,g[k]??0])),
     clear:g.clear,drop:g.drop?{...g.drop}:null,startView:g.opening?{...g.startView}:null,
@@ -63,6 +64,7 @@ function valid(data){
     Number.isInteger(r.stage)&&r.stage>=1&&r.stage<=LAST_LEVEL&&r.hp>0&&r.hp<=r.maxHp&&
     Number.isInteger(r.active)&&Array.isArray(r.inventory)&&r.inventory[r.active]&&
     r.inventory.length<=WEAPONS.length&&r.inventory.every(w=>validWeapon(w)&&Number.isInteger(w.ammo)&&w.ammo>=0)&&
+    (r.retired===undefined||Array.isArray(r.retired)&&r.retired.length<=WEAPONS.length&&r.retired.every(id=>WEAPONS.some(w=>w.id===id)))&&
     vector(data.position)&&fields.every(k=>Number.isFinite(data[k]))&&typeof data.clear==='boolean'&&
     (!data.drop||validWeapon(data.drop))&&(!data.opening||data.drop&&['x','y','z','yaw','pitch'].every(k=>Number.isFinite(data.startView?.[k])))&&
     Array.isArray(data.health)&&Array.isArray(e?.units)&&Number.isInteger(e.serial)&&
@@ -78,7 +80,8 @@ export function restoreGame(g,data,discovered=[]){
   g.discovered=new Set(discovered)
   g.seed=data.seed
   g.run=structuredClone(data.run)
-  g.load(true)
+  migrateLoadout(g.run)
+  g.load(true,data.arenaEvent,data.shower)
   g.enemies.restore(data.enemies)
   g.ordnance?.restore(data.ordnance)
   g.boss=g.enemies.list.find(e=>e.boss||e.elite)

@@ -2,7 +2,7 @@ import {rankModes,modeForSize} from './rankRules.js'
 import {gem,revengeStats,revengeEnd} from './revenge.js'
 import {classFor} from './classes.js'
 import {logo} from './logo.js'
-import {Network,Users,Save,Copy,Clock3,Radio} from 'lucide'
+import {Network,Users,Save,Copy,Clock3,Radio,LockKeyhole} from 'lucide'
 import {TEAM_COLORS} from './teammate.js'
 import {WEAPONS} from './weapons.js'
 import {colors,rarities,weaponRarity,rarityIndex,rarityRank} from './rarity.js'
@@ -18,7 +18,7 @@ import {heart,star,skull,flag,rounds,weaponIcon} from './sprites.js'
 import {Volume2,VolumeX,Maximize,Minimize,Keyboard,Settings,ChartNoAxesColumn,ChevronsRight,ChevronLeft,ChevronRight,Mouse,Heart,Pause,Plus,X,PackageOpen,Target,Skull,ArrowLeft,ShieldPlus,Flame,Crosshair,Footprints,Droplet,Focus,Cross,BatteryCharging,Scan,Zap,RotateCw,ChevronsUp,Trophy,MoveRight,DoorOpen} from 'lucide'
 
 const icons={Volume2,VolumeX,Maximize,Minimize,Keyboard,Settings,ChartNoAxesColumn,ChevronsRight,ChevronLeft,ChevronRight,Mouse,Heart,Pause,Plus,X,PackageOpen,Target,Skull,ArrowLeft,ShieldPlus,Flame,Crosshair,Footprints,Droplet,Focus,Cross,BatteryCharging,Scan,Zap,RotateCw,ChevronsUp,Trophy,MoveRight,DoorOpen}
-Object.assign(icons,{Network,Users,Save,Copy,Clock3,Radio})
+Object.assign(icons,{Network,Users,Save,Copy,Clock3,Radio,LockKeyhole})
 icons.Play=[['path',{d:'M5 3V21L21 12Z',fill:'currentColor'}]]
 icons.Knife=[['path',{d:'M3 19 9 13M6 11l7 7M10 12l5-6 7-4-2 7-7 6M2 19l3 3 6-6',fill:'currentColor'}]]
 icons.Rifle=[['path',{d:'M1 7h5l2 1h2V6h6v2h5v1h3v2h-7l2 4-3 1-2-5h-3l-1 5H7l1-5H6l-4 3H1Z',fill:'currentColor','stroke-width':.8,transform:'rotate(-28,12,12)'}]]
@@ -64,7 +64,7 @@ export function initUI(){
       <div id="fullscreenTool"></div>
     </div>
   </div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 3.1.0</small></footer>`
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 3.2.0</small></footer>`
   updateFullscreen()
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`
@@ -77,7 +77,9 @@ export function initUI(){
         <div id="threats">${skull}<span id="objective"></span></div>
         <div id="streak" hidden>${icon('Flame')}<span></span><i></i></div>
       </div>
+      <div id="eventBadge" hidden></div>
     </div>
+    <div id="meteorAlarm" hidden>Uwaga, meteor!</div>
     <div id="experience">
       <div id="xpTrack"><div class="bar"><i id="exp"></i></div><span id="xp" class="outlined"></span></div>
       <div id="badge">${star}<span id="level"></span></div>
@@ -103,12 +105,13 @@ export function panel(title,content,subtitle='',cls='',close=true){
     ${subtitle?'<small>'+subtitle+'</small>':''}<h2>${title}</h2>${content}</section>`
 }
 export function controlsPage(){
-  const controls=[['W A S D','Ruch'],['Shift','Sprint'],['Spacja','Skok / pomiń animację'],['C','Wślizg'],['X','Kucanie (przytrzymaj)'],['LPM','Strzał'],['PPM','Celowanie'],['V','Cios nożem'],['F','Umiejętność klasy'],['R','Przeładowanie'],['1–0 / Rolka','Zmiana broni'],['Q','Poprzednia broń'],['E','Skrzynia / portal'],['Q','Zostaw broń w skrzyni'],['Esc / P','Pauza']]
+  const controls=[['W A S D','Ruch'],['Shift','Sprint'],['Spacja','Skok / pomiń animację'],['C','Wślizg'],['X','Kucanie (przytrzymaj)'],['LPM','Strzał'],['PPM','Celowanie'],['V','Cios nożem'],['F','Umiejętność klasy'],['R','Przeładowanie'],['1–3 / Rolka','Zmiana broni'],['Q','Poprzednia broń'],['E','Skrzynia / portal'],['Q','Zostaw broń w skrzyni'],['Esc / P','Pauza']]
   return panel('Sterowanie',`<div class="keys">${controls.map(([key,desc])=>'<div><span>'+desc+'</span><kbd>'+key+'</kbd></div>').join('')}</div>
     <p>Drzewa i budynki na minimapie to stałe elementy terenu. Zielony plus oznacza apteczkę. Podejdź do niej, żeby odzyskać zdrowie. Liczba pod mapą pokazuje, ile apteczek zostało.</p>
     <p>Na arenie 5 miniboss zostawia skrzynię z bronią automatyczną. Kolejne skrzynie czekają po każdym bossie. Pokonaj wszystkich wrogów, wybierz karty za awanse (1–3) i otwórz skrzynię przed przejściem przez portal.</p>
+    <p>Możesz nieść trzy bronie. Gdy zabraknie miejsca, kliknij kartę broni lub naciśnij 1–3, aby porównać ją z nagrodą. Potwierdź wymianę klawiszem E albo zostaw nagrodę w skrzyni klawiszem Q.</p>
     <p>Kucnij, celuj i strzelaj krótkimi seriami. Do 50. areny nóż zabija dwoma cięciami lub jednym trafieniem krytycznym. Potem słabnie.</p>
-    <p>W menu Umiejętności wydaj punkty na stałe premie dla wszystkich zapisów. Zaczynasz z 3 pkt. Co 12 eliminacji zdobywasz 1 pkt, a za każdego bossa kolejne 2 pkt. Rozwijaj obie odnogi, aby odblokować finał.</p>
+    <p>Wybierz klasę i wydaj punkty umiejętności przed startem. Te premie obowiązują od początku do końca podejścia, także po wczytaniu zapisu. Zaczynasz z 3 pkt. Co 12 eliminacji zdobywasz 1 pkt, a za każdego bossa kolejne 2 pkt.</p>
     <p>Każda broń ma ewolucję. Sprawdź w Arsenale parę kart, zakończ walkę z wybraną bronią i zbierz obie karty w jednej rozgrywce. Ewolucja działa do końca gry, a odkryty model zostaje w Arsenale. Stałe umiejętności nie zastępują kart.</p>
     <p>„1 na …” to stały indeks rzadkości broni. Szanse w danej skrzyni zależą od dostępnych modeli, odkryć i umiejętności z gałęzi Fortuna.</p>
     <p>Efekty dźwiękowe skrzyni powstały z użyciem ElevenLabs (elevenlabs.io).</p>
@@ -219,11 +222,11 @@ export function pausePage(game,slot){
     <nav>
       <div class="modeTag">${classFor(r.classId).name} · ${mode} <span>${coop?'Gra trwa':'Zapis 0'+slot}</span></div>
       ${btn('resume','Wznów','Play','primary')}
-      ${guest||r.chestPreview?'':btn('save','Zapisz grę','Save')}
+      ${guest||r.preview?'':btn('save','Zapisz grę','Save')}
       ${btn('settings','Ustawienia','Settings')}
       ${btn('controls','Sterowanie','Keyboard')}
-      ${btn('leave',guest?'Opuść drużynę':r.chestPreview?'Zakończ podgląd':'Zapisz i wyjdź','DoorOpen')}
-      ${coop?'<p>'+(guest?'Zapis rozgrywki prowadzi gospodarz.':'Wyjście zamknie pokój dla drużyny.')+'</p>':''}
+      ${guest||r.sandbox?btn('leave',guest?'Opuść drużynę':r.preview?'Zakończ podgląd':'Zapisz i wyjdź','DoorOpen'):btn('surrender','Poddaj się','Skull')}
+      ${coop?'<p>'+(guest?'Zapis rozgrywki prowadzi gospodarz.':'Poddanie zakończy grę całej drużyny.')+'</p>':''}
     </nav>
   </section>`
 }
@@ -234,6 +237,7 @@ export function coopPage(slot,saved){
   return panel('Kooperacja',`<div class="hostInfo">${info}</div>
     ${blocked?'<p>Ten zapis działa tylko solo. Aby utworzyć pokój, wybierz wolny zapis lub zapis drużyny.</p>'+btn('slots','Wybierz zapis','Save'):
       (saved?.mode==='team'?'<p>To starszy zapis drużyny. Liczba graczy przy wznowieniu ustali jego tryb na stałe.</p>':'')+btn('create','Utwórz pokój','Plus','primary')}
+    ${saved&&!blocked?btn('surrender','Zakończ zapisane podejście','Skull'):''}
     <div class="divider">lub dołącz kodem</div>
     <div class="joinRow"><input id="roomCode" maxlength="9" placeholder="KOD GRY" aria-label="Kod pokoju" autocomplete="off" spellcheck="false">${btn('join','Dołącz','Users')}</div>
     <p>Zdobywacie XP razem. Każdy wybiera swoje ulepszenia i otwiera tę samą skrzynię po własną broń. Drużyna korzysta z drzewka umiejętności gospodarza. Gospodarz otwiera portal i zapisuje grę.</p>
@@ -276,9 +280,9 @@ const secretFile=`<details class="secret-file">
 
 export function endPage(r,won=false,guest=false){
   const t=Math.floor(r.elapsed)
-  return panel(r.chestPreview?'Koniec podglądu':won?'Zwycięstwo!':'Koniec gry',`${won&&!r.chestPreview?'<div class="victory">'+icon('Trophy')+' 10 etapów · 10 bossów</div>':''}
+  return panel(r.preview?'Koniec podglądu':won?'Zwycięstwo!':'Koniec gry',`${won&&!r.preview?'<div class="victory">'+icon('Trophy')+' 10 etapów · 10 bossów</div>':''}
     <div class="numbers"><div>Poziom gry<b>${r.stage}</b></div><div>Eliminacje<b>${r.kills}</b></div><div>Czas<b>${Math.floor(t/60)}:${('0'+t%60).slice(-2)}</b></div></div>
-    ${won&&!r.chestPreview?secretFile:''}
+    ${won&&!r.preview?secretFile:''}
     ${!won&&!r.sandbox?revengeEnd():''}
-    <nav>${guest||r.chestPreview?'':btn('play','Zagraj ponownie','RotateCw','primary')}${btn('home','Menu główne','ArrowLeft')}</nav>`,'Poziom postaci '+r.level,'centered',false)
+    <nav>${guest||r.preview?'':btn('play','Zagraj ponownie','RotateCw','primary')}${btn('home','Menu główne','ArrowLeft')}</nav>`,'Poziom postaci '+r.level,'centered',false)
 }

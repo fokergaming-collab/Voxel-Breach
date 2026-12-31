@@ -1,8 +1,29 @@
-# Voxel Breach 3.1.0
+# Voxel Breach 3.2.0
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
 Voxel Breach to strzelanka roguelike z widokiem z pierwszej osoby. Graj solo lub zaproś do trzech znajomych. Przejdź przez 100 proceduralnie generowanych aren, pokonaj 10 bossów i wejdź do ostatniego portalu. Gra wymaga przeglądarki z WebGL 2.
+
+## Trzy bronie i wydarzenia na arenach
+
+W kampanii masz trzy miejsca na broń. Po otwarciu skrzyni z pełnym ekwipunkiem wskaż kartę lub naciśnij **1–3**, porównaj statystyki i zatwierdź wymianę klawiszem **E**. **Q** zostawia nagrodę w skrzyni. Starsze zapisy zachowują aktywną broń, poprzednią oraz najrzadszą z pozostałych. Odkryte modele pozostają w arsenale. Panel F7 w treningu pozwala wypróbować pełną kolekcję.
+
+Klasa i drzewko stałych umiejętności są zablokowane do zakończenia podejścia. Karty za awanse nadal wybierasz po walce.
+
+Każda zwykła arena ma **15% szans** na jedno wydarzenie. Wyjątki to samouczek, elity, bossowie i walka o zemstę. Wydarzenie jest wspólne dla drużyny i nie zmienia się po wczytaniu. Na początku zobaczysz zapowiedź, a w trakcie walki nazwę wydarzenia pod licznikiem wrogów.
+
+| Wydarzenie | Zasady |
+|---|---|
+| Krwawy księżyc | Wrogowie poruszają się o 35% szybciej. Eliminacje dają podwójne EXP. |
+| Deszcz meteorów | Kręgi sygnalizują uderzenia. Meteory ranią graczy i przeciwników. |
+| Niska grawitacja | Skaczesz cztery razy wyżej. |
+| Złota gorączka | Każdy pokonany wróg daje każdemu graczowi 5 diamentów. Kryształy zbierają się automatycznie. |
+| Inwazja | Przetrwaj 60 sekund ciągłych posiłków. Po upływie czasu pozostali wrogowie znikają. |
+| Łowca | Poluje na ciebie jedna potężna bestia, która szarżuje i wywołuje fale uderzeniowe. |
+| Awaria rzeczywistości | Na jednej arenie walczysz z oddziałami z wielu światów. |
+| Nieskończona amunicja | Każda broń strzela bez przeładowywania. |
+
+W grze solo możesz sprawdzić każdą zapowiedź i rozegrać wydarzenie w treningu. W **F7 → Teleport** wybierz arenę bez elity ani bossa, rozwiń **Bez wydarzenia** i wybierz wariant. Podgląd nie przyznaje diamentów.
 
 ## Nowości w arsenale i na arenach
 
@@ -18,7 +39,7 @@ Nowy gracz wybiera **Rejestracja**, podaje unikalny nick (3–16 znaków, w tym 
 
 1. Zapisz **jednorazowy kod odzyskiwania** poza grą. Nie podawaj go innym osobom. Na ekranie **Nie pamiętam hasła** podaj nick, kod i nowe hasło. Gra wyloguje wszystkie urządzenia oraz wyświetli nowy kod. Możesz też wygenerować nowy kod w panelu konta po potwierdzeniu hasłem.
 2. Na innym urządzeniu wybierz **Logowanie**. **Zapamiętaj mnie** utrzymuje sesję do 30 dni. Na wspólnym komputerze odznacz tę opcję i wyloguj się po grze. Menu konta otworzysz przy wyborze zapisu lub przyciskiem z hełmem obok diamentów.
-3. Konto obejmuje trzy zapisy, statystyki, odkrycia, klasy, diamenty, zemsty, umiejętności i mistrzostwo broni. Przed zmianą komputera wybierz **Zapisz i wyjdź**, następnie sprawdź stan w **Moje konto**. Czerwona kropka sygnalizuje problem z synchronizacją. W razie konfliktu wybierz, którą wersję całego profilu zachować.
+3. Konto obejmuje trzy zapisy, statystyki, odkrycia, klasy, diamenty, zemsty, umiejętności i mistrzostwo broni. Przed zmianą komputera wybierz **Zapisz grę** i poczekaj na potwierdzenie zapisu w chmurze. Czerwona kropka sygnalizuje problem z synchronizacją. W razie konfliktu wybierz, którą wersję całego profilu zachować.
 4. **Graj offline** korzysta z osobnych danych gościa w przeglądarce. Pierwsza rejestracja na urządzeniu bez starszego profilu przenosi te zapisy do nowego konta. Logowanie do istniejącego konta pozostawia zapisy gościa oddzielnie. Ustawienia grafiki, dźwięku i sterowania zostają na urządzeniu.
 
 ## Ranking graczy
@@ -54,7 +75,7 @@ W prawym dolnym rogu menu znajdziesz **TOP 10** i swój wynik. Kliknij puchar, �
 
 Wybierz zapis i otwórz **Umiejętności**. Pierwsze 3 punkty dostajesz od razu. Za każde 12 eliminacji zdobywasz 1 pkt, za każdego bossa dodatkowe 2 pkt. Gra uwzględnia wcześniejsze wyniki zapisane w przeglądarce. Trening nie daje punktów.
 
-Każda z sześciu gałęzi ma 10 umiejętności. Wybierz ikonę, sprawdź efekt kolejnego poziomu i cenę, a potem kliknij **Odblokuj** lub **Ulepsz**. Pierwsza ranga otwiera następne węzły. Finał za 4 pkt wymaga dotarcia do końca obu odnóg. Zakupy są stałe i działają po rozpoczęciu lub wznowieniu dowolnego zapisu. W kooperacji drużyna korzysta z drzewka gospodarza, a każdy gracz osobno dobiera karty za awanse.
+Każda z sześciu gałęzi ma 10 umiejętności. Wybierz ikonę, sprawdź efekt kolejnego poziomu i cenę, a potem kliknij **Odblokuj** lub **Ulepsz**. Pierwsza ranga otwiera następne węzły. Finał za 4 pkt wymaga dotarcia do końca obu odnóg. Zakupy są stałe i działają od następnego podejścia. W kooperacji drużyna korzysta z drzewka gospodarza, a każdy gracz osobno dobiera karty za awanse.
 
 | Gałąź | Przykładowe premie | Finał |
 | --- | --- | --- |
@@ -89,7 +110,7 @@ Każda z sześciu gałęzi ma 10 umiejętności. Wybierz ikonę, sprawdź efekt 
 
 ## Klasy postaci
 
-W menu **Klasy** wybierz postać przed grą solo, wznowieniem zapisu lub dołączeniem do drużyny. Kliknij ikonę i przeciągnij model, aby zobaczyć pancerz z obu stron. Zatwierdź przyciskiem **Wybierz klasę**. Podczas walki użyj **F** lub dotknij kolorowej ikony. Podczas działania mocy pierścień wokół ikony maleje. Przy odnowie wypełnia się ponownie, a na ikonie widać liczbę sekund do kolejnego użycia. Odnowa liczy się od aktywacji i przechodzi na następną arenę. Zmiana klasy przed wznowieniem kończy aktywny efekt i zachowuje pozostały czas odnowy.
+W menu **Klasy** wybierz postać przed nową grą solo lub dołączeniem do drużyny. Kliknij ikonę i przeciągnij model, aby zobaczyć pancerz z obu stron. Zatwierdź przyciskiem **Wybierz klasę**. Podczas walki użyj **F** lub dotknij kolorowej ikony. Podczas działania mocy pierścień wokół ikony maleje. Przy odnowie wypełnia się ponownie, a na ikonie widać liczbę sekund do kolejnego użycia. Odnowa liczy się od aktywacji i przechodzi na następną arenę. Wznowienie przywraca klasę i umiejętności zapisane w podejściu.
 
 | Klasa | Moc | Odnowa | Cecha pasywna | Jak odblokować |
 |---|---|---|---|---|
@@ -123,7 +144,7 @@ Na poziomach 5, 10, 15, 20, 25 i 30 odblokujesz kolejno skórki **Pustynia, Wojs
 
 Przy uruchomieniu wybierz jeden z trzech zapisów myszą, dotykiem albo klawiszem 1, 2 lub 3. W menu wybierz **Graj solo** lub **Kontynuuj**. Numer zapisu w stopce otwiera ponownie wybór pliku. Przycisk **Zresetuj** wymaga potwierdzenia i usuwa wybraną rozgrywkę i kolekcję tego zapisu. Statystyki profilu i mistrzostwo zostają.
 
-Podczas gry naciśnij **Esc** lub **P**. Przycisk **Zapisz grę** zachowa stan areny, postaci, broni, ulepszeń, apteczek i przeciwników. **Zapisz i wyjdź** przeniesie Cię do menu głównego. Gra zapisuje też postęp co 10 sekund i przy ukryciu karty. Po wczytaniu zapisu z przelotu rozpoczynasz na arenie. Śmierć całej drużyny lub zakończenie kampanii zwalnia miejsce na nową grę. Przed wyczyszczeniem danych witryny sprawdź synchronizację w panelu konta. Wyczyszczenie usuwa dane gościa i niewysłane zmiany.
+Podczas gry naciśnij **Esc** lub **P**. Przycisk **Zapisz grę** zachowa stan areny, postaci, broni, ulepszeń, apteczek i przeciwników. Podczas kampanii możesz wrócić do walki lub wybrać **Poddaj się** i potwierdzić zakończenie podejścia. Gospodarz kończy grę całej drużyny. Gość może sam opuścić pokój. Gra zapisuje też postęp co 10 sekund i przy ukryciu karty. Po wczytaniu zapisu z przelotu rozpoczynasz na arenie. Śmierć całej drużyny lub zakończenie kampanii zwalnia miejsce na nową grę. Przed wyczyszczeniem danych witryny sprawdź synchronizację w panelu konta. Wyczyszczenie usuwa dane gościa i niewysłane zmiany.
 
 ## Kooperacja online
 
@@ -166,7 +187,7 @@ Flaga pokazuje numer areny, czaszka liczbę pozostałych wrogów ze wszystkich f
 | Mysz, LPM, PPM | Obrót, strzał, celowanie |
 | V | Cios nożem, który przerywa przeładowanie i może trafić do trzech wrogów przed tobą |
 | R | Przeładowanie |
-| 1–9, 0 | Wybór pierwszych dziesięciu broni w ekwipunku |
+| 1–3 | Wybór broni w ekwipunku lub do wymiany w skrzyni |
 | Rolka myszy | Zmiana broni w całym ekwipunku |
 | E | Otwarcie skrzyni, podniesienie broni lub przejście przez portal |
 | Q | Powrót do poprzedniej broni w walce lub zostawienie nagrody w otwartej skrzyni |
@@ -272,7 +293,7 @@ W grze solo otwórz **F7 → Teleport**, wybierz etap i kliknij **Skrzynia bez w
 
 Po otwarciu wieka taśma przesuwa się przez 6 sekund. Pod wskaźnikiem przechodzi 127–130 kart. Po zatrzymaniu widzisz wyróżnioną kartę przez 0,9 sekundy, a potem model 3D. Wskaźnik może trafić zarówno blisko środka, jak i tuż przy krawędzi karty. Od wersji 2.8.1 skrzynie w grze i podgląd w panelu administratora mają własne ustawienie ruchu. Domyślnie pełne efekty działają także przy systemowym ograniczeniu animacji. Włącz **Ustawienia → Gra → Ogranicz animacje skrzyń**, aby skrócić taśmę i wyłączyć smugi, rozbłyski oraz ruch nagrody. Spacja lub przycisk **Pomiń** przenosi od razu do prezentacji broni. Pominięcie animacji nie zmienia wyniku losowania.
 
-Skrzynia oferuje model, którego nie masz w bieżącym ekwipunku. Nieodkryte modele dostają mnożnik wagi ×1,5. Wcześniejsze odkrycia pozostają w puli, o ile nie ma ich w bieżącym ekwipunku. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki na danym profilu.
+Skrzynia oferuje model, którego nie masz w bieżącym ekwipunku. Nieodkryte modele dostają mnożnik wagi ×1,5. Bronie wymienione w tym podejściu wypadają z puli do jego zakończenia. Możesz zabrać broń, zostawić ją albo pominąć skrzynię i przejść od razu do portalu. Lista odkrytych broni w statystykach obejmuje wszystkie rozgrywki na danym profilu.
 
 ### Efekty dźwiękowe
 

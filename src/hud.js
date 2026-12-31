@@ -1,4 +1,6 @@
 import {paintAbility} from './classArt.js'
+import {events} from './arenaEvents.js'
+import {eventArt} from './eventArt.js'
 import {inStreak,wounded} from './classes.js'
 import {announceRevenge} from './revenge.js'
 import {terrain,radar,paintKey} from './radar.js'
@@ -127,6 +129,14 @@ export function pulse(kill,crit){
   m.animate([{opacity:1,transform:'rotate(45deg) scale(1.55)'},{opacity:1,transform:'rotate(45deg) scale(.9)',offset:.38},{opacity:0,transform:'rotate(45deg) scale(1.13)'}],{duration:kill?290:185})
 }
 export function prepareStage(g){
+  const badge=$('eventBadge'),event=events[g.arenaEvent]
+  badge.hidden=!event
+  $('meteorAlarm').hidden=true
+  if(event){
+    badge.style.setProperty('--event',event.color)
+    badge.innerHTML=eventArt(g.arenaEvent)+'<b>'+event.name+'</b><em id="eventInfo"></em>'
+    describe('eventBadge',event.name+'. '+event.tip)
+  }
   for(const el of $('status').querySelectorAll('.healed'))el.remove()
   $('messages').replaceChildren()
   $('rewards').replaceChildren()
@@ -143,6 +153,7 @@ export function prepareStage(g){
   $('hud').style.opacity=1
 }
 export function stageIntro(g){
+  if(g.arenaEvent)return
   const stage=g.run.stage
   if(startsChapter(stage)||g.boss?.boss)return
   if(g.boss?.revenge)return announceRevenge(g.boss.revenge)
@@ -152,6 +163,13 @@ export function stageIntro(g){
 }
 export function display(g,input){
   const {run:r,gun:w,item,boss,injury,opening}=g
+  if(g.arenaEvent){
+    const timer=g.arenaEvent==='invasion'
+    const info=timer?g.enemies.secondsLeft+' s':g.arenaEvent==='blood'?'×2 EXP':g.arenaEvent==='gold'?'+5 ♦':''
+    text('eventInfo',g.clear?'✓':info)
+    $('eventBadge').classList.toggle('urgent',timer&&!g.clear&&g.enemies.secondsLeft<=10)
+  }
+  if(g.shower)$('meteorAlarm').hidden=!g.meteorDanger
   $('power').hidden=input.touch
   paintAbility(r,input.touch,g.clear)
   $('hud').style.opacity=opening?0:1
@@ -178,11 +196,13 @@ export function display(g,input){
   $('badge').classList.toggle('pending',r.pending>0)
   describe('badge','Poziom postaci '+r.level+(r.pending?' · Ulepszenie po walce':''))
   text('xp',r.xp+' / '+r.goal+' EXP')
-  if($('ammo').textContent!==String(item.ammo)){
-    text('ammo',item.ammo)
+  const unlimited=g.arenaEvent==='ammo'
+  const ammo=unlimited?'∞':item.ammo
+  if($('ammo').textContent!==String(ammo)){
+    text('ammo',ammo)
     pop($('ammo'),[{transform:'translateY(-.05em) scale(1.1)'},{transform:'none'}],115)
   }
-  text('mag','/ '+w.mag)
+  text('mag',unlimited?'':'/ '+w.mag)
   const gun=$('gun')
   gun.classList.toggle('multiple',r.inventory.length>1)
   if(gun.dataset.id!==item.id||gun.dataset.rarity!==String(item.rarity)||gun.classList.contains('evolved')!==!!w.evolved){
@@ -216,7 +236,7 @@ export function display(g,input){
   $('slide').classList.toggle('cooling',cd>0)
   $('knife').classList.toggle('cooling',g.knifeCooldown>0)
   text('slideState',slide>0?'Wślizg':cd>0?(Math.ceil(cd*10)/10).toFixed(1)+' s':'')
-  const remain=g.enemies.remaining
+  const remain=g.arenaEvent==='invasion'?g.enemies.list.length:g.enemies.remaining
   const chest=g.drop&&!g.nearExit
   $('threats').hidden=g.clear
   text('objective',remain)

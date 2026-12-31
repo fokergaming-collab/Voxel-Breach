@@ -7,6 +7,9 @@ import {bossScene,BOSS_TIME,REVEAL} from './bossIntro.js'
 import {tactics} from './hud.js'
 import {skull} from './sprites.js'
 import './transition.css'
+import {events} from './arenaEvents.js'
+import {eventArt} from './eventArt.js'
+import './event.css'
 
 const {smoothstep,lerp}=MathUtils
 const two=n=>String(n).padStart(2,'0')
@@ -16,13 +19,14 @@ const two=n=>String(n).padStart(2,'0')
 export function beginTransition(g,leaving=false){
   const screen=$('transition'), stage=g.run.stage, chapter=chapterIndex(stage)+1
   const boss=!leaving&&g.boss?.boss?g.boss:null
+  const event=!leaving&&events[g.arenaEvent]
   const gentle=matchMedia('(prefers-reduced-motion: reduce)').matches
   // A system preference softens the flyover. Only the in-game switch
   // replaces it with a still, including for settings saved before this option.
   const reduced=leaving?gentle:g.prefs.flyovers===false
-  const duration=leaving?(reduced?.2:.58):reduced&&!g.coop?2.8:boss?BOSS_TIME:FLIGHT_TIME
+  const duration=leaving?(reduced?.2:.58):event?3.4:reduced&&!g.coop?2.8:boss?BOSS_TIME:FLIGHT_TIME
   g.transition={chapter,leaving,reduced,gentle,duration,elapsed:0,started:performance.now(),from:g.pos.clone(),yaw:g.yaw,pitch:g.pitch,
-    scene:boss?bossScene(g):null}
+    event:event?g.arenaEvent:null,short:!!event,scene:boss?bossScene(g):null}
   g.events.cancelFire()
   $('touch').style.visibility='hidden'
   $('hud').classList.add('cinema')
@@ -35,7 +39,18 @@ export function beginTransition(g,leaving=false){
   const sparks=Array.from({length:36},(_,i)=>
     '<i style="--angle:'+i*10+'deg;--reach:'+(14+i*37%47)+'vmax;--size:'+(3+i%5)+'px"></i>').join('')
   screen.innerHTML='<div class="streaks">'+sparks+'</div><div class="gate"></div>'
-  if(boss){
+  if(event){
+    screen.classList.add('event-shot')
+    screen.style.setProperty('--accent',event.color)
+    const [first,...rest]=event.name.split(' ')
+    screen.innerHTML=`<section class="event-intro">
+      <div class="event-kicker">${eventArt(g.arenaEvent)} Wydarzenie <i></i> Arena ${two(stage)}</div>
+      <div class="event-title">${first} <strong>${rest.join(' ')}</strong></div>
+      <div class="event-rule"></div>
+      <div class="event-tip">${g.run.sandbox&&g.arenaEvent==='gold'?'Trening • Kryształy nie zwiększają salda.':event.tip}</div>
+      <div class="event-place">${g.arena.name}</div>
+    </section>`
+  }else if(boss){
     screen.innerHTML=`
       <div class="shock"></div>
       <div class="flare"></div>
@@ -78,6 +93,19 @@ function animate(g,t,dt=0){
     g.pos.set(lerp(from.x,x,motion),lerp(from.y,1.9,motion),lerp(from.z,z,motion))
     cam.rotation.set(pitch*(1-motion),yaw-motion*Math.atan2(Math.sin(yaw),Math.cos(yaw)),0,'YXZ')
     cam.fov=g.prefs.fov+25*motion
+  }else if(g.transition.event){
+    const steady=reduced||gentle
+    const enter=steady?1:smoothstep(time,0,.54),exit=smoothstep(t,.76,.98)
+    const glide=steady?0:1-smoothstep(t,.01,.99)
+    screen.style.setProperty('--title',enter*(1-exit))
+    screen.style.setProperty('--reveal',steady?1:smoothstep(time,.18,.77))
+    screen.style.setProperty('--bars',1-exit)
+    screen.style.opacity=1-exit
+    g.pos.y=from.y+glide*3.6
+    const moon=g.arenaEvent==='blood'
+    const turn=moon?Math.max(.06,.46-.19*cam.aspect):-.11
+    cam.rotation.set((moon?.18:-.095)*glide,-turn*glide,0,'YXZ')
+    cam.fov=g.prefs.fov+glide*7
   }else if(scene){
     scene.frame(dt,time,reduced,gentle)
     const appear=reduced?1:smoothstep(time,REVEAL-.2,REVEAL+.15)
@@ -116,7 +144,7 @@ export function updateTransition(g,dt){
   // Match Web Audio even on a peer whose render frames take longer than the simulation cap.
   const elapsed=g.coop?(performance.now()-shot.started)*.001:before+dt
   shot.elapsed=Math.min(shot.duration,shot.skipped?shot.duration:elapsed)
-  if(!shot.reduced&&!shot.leaving&&!shot.skipped){
+  if(!shot.reduced&&!shot.leaving&&!shot.skipped&&!shot.event){
     if(shot.scene){
       if(before<REVEAL&&shot.elapsed>=REVEAL)sfx('reveal',chapterIndex(g.run.stage)+1)
     }else for(const cut of CUTS)if(before<cut-.13&&shot.elapsed>=cut-.13)sfx('flyby')
@@ -124,7 +152,7 @@ export function updateTransition(g,dt){
   const t=Math.min(1,shot.elapsed/shot.duration)
   animate(g,t,dt)
   g.sceneryTime+=dt
-  g.arena.update(dt,g.sceneryTime)
+  g.arena.update(dt,g.sceneryTime,undefined,g.boss?.position)
   g.objects.update(dt,g.time+shot.elapsed,false)
   if(t<1){g.draw();return false}
   endTransition(g)

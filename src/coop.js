@@ -5,7 +5,8 @@ import {equippedSkin,receiveMastery} from './mastery.js'
 import {MathUtils,Vector3} from 'three'
 import {createTeammate,TEAM_COLORS} from './teammate.js'
 import {randomSource} from './random.js'
-import {weaponStats,freshRun,deal,loot,equipDrop,nextArena,stageHasChest} from './progression.js'
+import {meteorState} from './arenaEvents.js'
+import {weaponStats,freshRun,deal,loot,equipDrop,nextArena,stageHasChest,WEAPON_LIMIT} from './progression.js'
 import {arsenalById} from './arsenal.js'
 import {isEvolved} from './evolutions.js'
 import {SLASH_DURATION} from './weapons.js'
@@ -54,7 +55,8 @@ function validRun(r){
   return Number.isInteger(r?.stage)&&r.stage>=1&&r.stage<=100&&!r.sandbox&&
     numericFields.every(k=>Number.isFinite(r[k]))&&r.mods&&Object.keys(baseRun.mods).every(k=>
       Number.isInteger(r.mods[k])&&r.mods[k]>=0&&r.mods[k]<=3)&&r.bonuses&&
-    Array.isArray(r.inventory)&&r.inventory.length<=arsenalById.size&&Number.isInteger(r.active)&&r.inventory[r.active]&&
+    Array.isArray(r.inventory)&&r.inventory.length<=WEAPON_LIMIT&&Number.isInteger(r.active)&&r.inventory[r.active]&&
+    (r.retired===undefined||Array.isArray(r.retired)&&r.retired.length<=arsenalById.size&&r.retired.every(id=>arsenalById.has(id)))&&
     r.inventory.every(w=>validWeapon(w)&&Number.isSafeInteger(w.ammo)&&w.ammo>=0)
 }
 
@@ -131,7 +133,7 @@ export class Coop {
       this.restored=restored
       this.loading=true
       clearTimeout(this.loadingTimer)
-      for(const p of this.others)room.send({type:'begin',run:p.run,seed:g.seed,mode:g.matchMode},p.id)
+      for(const p of this.others)room.send({type:'begin',run:p.run,seed:g.seed,mode:g.matchMode,arenaEvent:g.arenaEvent},p.id)
       this.broadcast()
       if(this.others.length)this.loadingTimer=setTimeout(()=>this.ready(),12000)
       else this.ready()
@@ -180,7 +182,7 @@ export class Coop {
     this.started=true
     this.released=false
     g.seed=packet.seed
-    g.load(true)
+    g.load(true,packet.arenaEvent)
     g.pos.copy(spawn(g,room.id))
     this.begin()
   }
@@ -203,8 +205,8 @@ export class Coop {
       room.send({type:'rewards',stage:g.run.stage,progress:progress(g.run),drop:p.drop},p.id)
     }
   }
-  resolveChest(take){
-    if(this.guest)this.room.send({type:'chest',stage:this.g.run.stage,take},0)
+  resolveChest(take,slot){
+    if(this.guest)this.room.send({type:'chest',stage:this.g.run.stage,take,slot},0)
   }
   get choosing(){
     return this.others.filter(p=>p.run.pending||p.drop).map(p=>'P'+(p.id+1)).join(', ')
@@ -259,7 +261,7 @@ export class Coop {
     const {stage,hp}=g.run
     const info=r=>({classId:r.classId,ability:r.ability})
     const players=[{id:0,pose:pose(g),hp,...info(g.run)},...this.others.map(p=>({id:p.id,pose:p.pose,hp:p.run.hp,...info(p.run),down:p.down,direction:p.direction}))]
-    room.send({type:'frame',stage,players,enemies:g.enemies.frame(),health:g.health.snapshot(),progress:progress(g.run),
+    room.send({type:'frame',stage,players,enemies:g.enemies.frame(),health:g.health.snapshot(),progress:progress(g.run),shower:g.shower??undefined,
       sounds:[...this.sounds],tracers:this.tracers,flights:g.ordnance.frame()},null,true)
     this.sounds.clear()
     this.tracers.length=0
@@ -303,6 +305,7 @@ export class Coop {
     this.lastFrame=now
     g.boss=g.enemies.list.find(e=>e.boss||e.elite)
     g.health.applyFrame(m.health)
+    if(g.shower)g.shower=meteorState(m.shower)
     if(Array.isArray(m.sounds))for(const cue of cues)if(m.sounds.includes(cue))sfx(cue)
     g.ordnance.display(m.flights)
     if(Array.isArray(m.tracers)&&m.tracers.length<=40){
@@ -386,7 +389,7 @@ export class Coop {
         return
       }
       if(m.type==='chest'&&g.clear&&!r.pending&&unit.drop&&typeof m.take==='boolean'){
-        if(m.take)equipDrop(r,unit.drop)
+        if(m.take&&!equipDrop(r,unit.drop,m.slot))return
         unit.drop=null
         return
       }
@@ -401,6 +404,7 @@ export class Coop {
     if(m.type!=='begin'&&m.stage!==g.run.stage)return
     switch(m.type){
       case 'begin':this.load(m);break
+      case 'crystals':if(g.crystals&&vec(m.position))g.crystals.collect(m.id,new Vector3().fromArray(m.position));break
       case 'revenge':if(g.run.revenge&&g.run.revenge.id===m.revenge?.id)winRevenge(m.revenge);break
       case 'mastery':receiveMastery(m);break
       case 'cast':

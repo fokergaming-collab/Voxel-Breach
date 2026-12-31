@@ -68,6 +68,16 @@ test('arena 5 grants distinct automatic weapons and consumes each guest choice o
   host.receive(3,take)
   assert.equal(host.choosing,'')
   assert.equal(run.inventory.length,1)
+  run.stage=first.run.stage=20
+  first.run.inventory.push({id:'judgement',rarity:6,ammo:1})
+  host.rewards()
+  const reward=first.drop.id
+  for(const slot of [undefined,3,-1,'1',.5,null])host.receive(1,{...take,stage:20,slot})
+  assert.equal(first.drop.id,reward)
+  host.receive(1,{...take,stage:20,slot:0})
+  assert.equal(first.drop,null)
+  assert.deepEqual(first.run.inventory.map(w=>w.id),[reward,offers[1].id,'judgement'])
+  assert.equal(first.run.active,0)
 })
 
 test('friendly room codes tolerate case, separators and whitespace',()=>{

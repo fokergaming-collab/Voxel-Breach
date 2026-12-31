@@ -98,7 +98,7 @@ test('one campaign, separate map and character levels, no level 101',()=>{
   console.log('Character upgrades on arenas',cardsOn)
 })
 
-test('all drops are unique and the original pistol can be re-equipped',()=>{
+test('three slots keep all accepted chest drops out of later rolls, even after a swap',()=>{
   const r=freshRun(),seen=new Set()
   assert.equal(stageHasChest(0),false)
   assert.equal(stageHasChest(110),false)
@@ -114,13 +114,22 @@ test('all drops are unique and the original pistol can be re-equipped',()=>{
     seen.add(key)
     assert.equal(item.rarity,weaponRarity(item.id))
     if(r.inventory.length<WEAPONS.length)assert.ok(!r.inventory.some(w=>w.id===item.id))
-    equipDrop(r,item)
+    if(r.inventory.length===3){
+      const before=structuredClone(r)
+      for(const invalid of [undefined,3,-1,'1',.5,null]){
+        assert.equal(equipDrop(r,item,invalid),false)
+        assert.deepEqual(r,before)
+      }
+      assert.equal(equipDrop(r,item,r.stage%3),true)
+      assert.equal(r.active,r.stage%3)
+      assert.ok(r.inventory.every((w,i)=>i===r.active||w.id===before.inventory[i].id))
+    }else assert.equal(equipDrop(r,item),true)
     assert.equal(weaponStats(r).id,item.id)
     assert.equal(weaponStats(r).mag,r.inventory[r.active].ammo)
   }
   assert.equal(seen.size,11)
-  assert.equal(r.inventory.length,12)
-  assert.equal(weaponStats(r,r.inventory[0]).id,'pistol')
+  assert.equal(r.inventory.length,3)
+  assert.equal(r.retired.length,9)
 })
 
 test('discovery boosts a missing Divine by half its weight without forcing it to drop',()=>{

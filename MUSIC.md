@@ -1,5 +1,20 @@
 # Muzyka Voxel Breach
 
+## Wydarzenia na arenach
+
+Zapowiedzi łączą muzykę danego świata z efektami ElevenLabs Sound Effects v2. Pliki MP3 znajdują się w `public/audio/`.
+
+| Wydarzenie | Plik | Identyfikator nagrania |
+|---|---|---|
+| Krwawy księżyc | event-blood.mp3 | grbUYpWe8fye6kygMCPA |
+| Deszcz meteorów | event-meteors.mp3 | bVFbLuluLcd8pfgsZFt4 |
+| Niska grawitacja | event-gravity.mp3 | GJbFd0tJV4wh1NNg7dCS |
+| Złota gorączka | event-gold.mp3 | EMyJLq3o9tAU6mH1AEPK |
+| Inwazja | event-invasion.mp3 | e2ourR6nExp22lbJITBX |
+| Łowca | event-hunter.mp3 | r2IrgYC5CqFT3BE2nXDb |
+| Awaria rzeczywistości | event-rift.mp3 | mkJG08i5xSsMjERqkKhA |
+| Nieskończona amunicja | event-ammo.mp3 | NDQT8XAdiAogKZARWUPp |
+
 ## Menu główne
 
 [Sygnał z Bazaru](public/audio/sygnal-z-bazaru.mp3) to instrumentalny motyw z Sound. Pętla trwa 96 sekund przy tempie 100 BPM. W miksie podniesiono poziom o 1,5 dB i wygaszono ostatnie 90 ms, żeby złagodzić przejście do pierwszego taktu. Gra pobiera utwór po wybraniu zapisu, jeśli muzyka jest włączona. Podczas gry i po ukryciu karty odtwarzanie zatrzymuje się. Po powrocie do menu utwór gra dalej od miejsca zatrzymania.

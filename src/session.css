@@ -74,7 +74,10 @@ footer button[data-action=slots]{margin-left:clamp(12px,3vw,60px);margin-right:a
 .modeTag span{color:#c3cee2}
 .pauseBoard .btn{font-size:20px;height:56px;gap:16px;padding:0 19px}
 .pauseBoard .btn.primary{height:65px;font-size:24px}
-.pauseBoard [data-action=leave]{color:#ffcca3}
+.pauseBoard [data-action=leave],.pauseBoard [data-action=surrender],.save-confirm [data-action=abandon]{color:#ffcca3}
+#menu [aria-disabled=true]{cursor:help;filter:saturate(.6)}
+#front .btn[aria-disabled=true]{color:#cddeed;background:linear-gradient(#2c3b53,#1a293d)}
+#front .btn[aria-disabled=true] .icon{color:#ffcb6b}
 .pauseBoard p{font-size:13px;margin:0;text-align:center}
 @media(max-width:680px),(max-height:575px){
   .pauseBoard{padding:14px;gap:10px 14px;max-width:610px}

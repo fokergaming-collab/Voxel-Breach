@@ -29,7 +29,7 @@ import {openAdmin} from './admin.js'
 import {radar,paintKey} from './radar.js'
 import {MouseLook,movement} from './motion.js'
 import {migrateSound,defaults,configPage,paintSight} from './settings.js'
-import {lootPage,startReel,startDropEffects} from './reward.js'
+import {lootPage,startReel,startDropEffects,mountSwap,chooseSwap,swapFeedback} from './reward.js'
 import {equippedSkin,loadMastery} from './mastery.js'
 import {Game} from './game.js'
 import {WEAPONS} from './weapons.js'
@@ -39,7 +39,7 @@ import {playDiscoveries} from './revealQueue.js'
 import {freshRun,deal,equipDrop,weaponStats,applySkills,weaponRarity} from './progression.js'
 import {previewer} from './objects.js'
 import {sfx,unlockSound,mix,stopScore,playScore,menuMusic} from './audio.js'
-import { $,initUI,updateFullscreen,btn,panel,controlsPage,scorePage,catalogWeapons,armoryPage,cardsPage,pausePage,endPage,coopPage,lobbyPage } from './ui.js'
+import { $,initUI,updateFullscreen,btn,icon,panel,controlsPage,scorePage,catalogWeapons,armoryPage,cardsPage,pausePage,endPage,coopPage,lobbyPage } from './ui.js'
 
 function read(key,defaults){
   try{return {...defaults,...JSON.parse((key==='stats'?gameStorage:localStorage).getItem('vb1.'+key))}}catch{return defaults}
@@ -74,10 +74,12 @@ function saveProgress(previous){
   const gained=earnedPoints(stats)-previous
   if(persist('stats',stats)&&gained>0)skillToast(gained,skillProfile(stats).points)
 }
+const lockMessage='Klasę i stałe umiejętności możesz zmienić po zakończeniu podejścia.'
+const campaignSave=saved=>!!saved&&!saved.run.sandbox
 function showBalance(){
   const amount=diamonds()
   $('wallet').querySelector('b').textContent=amount.toLocaleString('pl-PL')
-  $('wallet').setAttribute('aria-label','Diamenty • '+amount+' • Otwórz klasy')
+  $('wallet').setAttribute('aria-label','Diamenty • '+amount+' • '+$('wallet').title)
 }
 const savePrefs=()=>{
   mix(prefs.volume/100,prefs.muted,prefs.scoreVolume/100,prefs.scoreMuted)
@@ -108,6 +110,7 @@ const board=ranking(stats,mountRanking($('menu'),openRanking,mode=>{
 }),status)
 $('accountButton').onclick=account
 function account(){
+  if(running)return
   if(!profile())return login()
   show('account',accountPage())
   mountAccount($('screen'),board,{login,exit:enterProfile,reload:account})
@@ -122,6 +125,7 @@ function enterProfile(){
   board.flush()
 }
 function openRanking(){
+  if(running)return
   sfx('click')
   show('ranking',rankingPage())
   mountDetails($('screen'),board.load,board.name()?null:()=>login(),board.mode(),board.selectMode)
@@ -189,6 +193,14 @@ function show(next,html=''){
     status()
     board.refresh()
     const saved=readSlot(slot)
+    const frozen=campaignSave(saved)
+    const skills=document.querySelector('#front [data-action=skills]')
+    const button=document.querySelector('#front [data-action=classes]')
+    for(const entry of [button,skills,$('wallet')]){
+      entry.setAttribute('aria-disabled',String(frozen))
+      entry.title=frozen?lockMessage:entry===$('wallet')?'Otwórz klasy':''
+    }
+    skills.querySelector('svg').outerHTML=icon(frozen?'LockKeyhole':'Network')
     showBalance()
     const pending=stats.collections[slot].pending.length
     $('newWeapons').hidden=!pending
@@ -196,11 +208,10 @@ function show(next,html=''){
     const points=skillProfile(stats).points
     $('skillPoints').textContent=points
     $('skillPoints').hidden=!points
-    const c=selectedClass(stats)
-    const button=document.querySelector('#front [data-action=classes]')
+    const c=frozen?classFor(saved.run.classId):selectedClass(stats)
     button.style.setProperty('--tone',c.color)
-    button.innerHTML=classArt(c.id)+'<span>Klasy</span><em>'+c.name+'</em>'
-    button.classList.toggle('hasNew',!!stats.newClasses?.length)
+    button.innerHTML=(frozen?icon('LockKeyhole'):classArt(c.id))+'<span>Klasy</span><em>'+c.name+'</em>'
+    button.classList.toggle('hasNew',!frozen&&!!stats.newClasses?.length)
     document.querySelector('#front [data-action=play] span').textContent=!saved?'Graj solo':
       saved.mode==='solo'?'Kontynuuj':'Wznów · '+(rankModes[saved.mode]??'Kooperacja')
     document.querySelector('footer [data-action=slots] span').textContent='Zapis 0'+slot
@@ -247,6 +258,7 @@ function back(){
   }
   if(state==='reset'){show('slots',slotsPage(slot,stats.collections));return}
   if(state==='slots'&&!slot)return
+  if(state==='surrender'&&!running){activate('coop');return}
   if(state==='lobby'||state==='connecting'){closeRoom();activate('coop');return}
   if(returnPage==='pause')pause()
   else show('home')
@@ -269,7 +281,7 @@ function home(){
 function checkpoint(announce=false){
   if(!running||game.coop?.guest)return false
   lastSave=performance.now()
-  if(game.run.chestPreview)return true
+  if(game.run.preview)return true
   const ok=saveSlot(slot,game)
   if(ok&&(announce||profile()?.storageError)&&profile()){
     board.sync().then(()=>{if(announce)notice('Zapisano w chmurze • Zapis 0'+slot)},error=>notice(error.message))
@@ -282,7 +294,7 @@ function finish(won,killer=game.lastKiller){
   running=false
   const guest=game.coop?.guest
   if(!guest){
-    if(!game.run.chestPreview)eraseSlot(slot)
+    if(!game.run.preview)eraseSlot(slot)
     room?.send({type:'end',won,killer})
   }
   if(!won&&!game.run.sandbox)loseRevenge(killer,game.run.stage)
@@ -351,10 +363,11 @@ function level(){
 function adminPanel(selected){
   previewGun=selected
   show('admin','<div id="admin"></div>')
-  admin=openAdmin(game,{back:pause,resume,selected,showcase,teleport(stage){
+  admin=openAdmin(game,{back:pause,resume,selected,showcase,teleport(stage,event){
+    if(event)game.run.preview=true
     game.run.sandbox=true
     game.run.stage=stage
-    game.load()
+    game.load(false,event)
     resume()
   }})
 }
@@ -370,7 +383,7 @@ function spin(item,run,demo){
   // in the actual panel accounts for the mobile layout and weapon note.
   // Snapshot the chest setting once for both the strip and its prize.
   const calm=prefs.calmChests===true
-  const html=lootPage(weaponStats(run,item),item,demo?null:game.gun,demo,calm)
+  const html=lootPage(weaponStats(run,item),item,demo?null:game.gun,demo,calm,run)
   show(demo?'previewReel':'reel',html)
   preview.warm($('preview'))
   const screen=$('screen')
@@ -381,6 +394,7 @@ function spin(item,run,demo){
       save()
     }
     show(demo?'showcase':'loot',html)
+    mountSwap(screen)
     preview.show($('preview'),item,{...run.mods,evolved:isEvolved(run,item.id)})
     stopPreview=startDropEffects($('preview'))
   },calm)
@@ -427,12 +441,16 @@ function start(packet){
       dead(){finish(false)}
     })
     game.matchMode=matchMode
-    const classId=selectedClass(stats).id
+    // Every campaign keeps its original build. Other slots can still spend
+    // points or change the profile's default class for their next game.
+    const classId=campaignSave(saved)?classFor(saved.run.classId).id:selectedClass(stats).id
     game.coop=room?new Coop(game,room,classId,stats.collections[slot].unlocked):null
     if(packet)game.coop.load(packet)
     else if(saved){
-      setClass(saved.run,classId)
-      applySkills(saved.run,skillValues(stats))
+      if(saved.run.sandbox){
+        setClass(saved.run,classId)
+        applySkills(saved.run,skillValues(stats))
+      }
       restoreGame(game,saved,stats.collections[slot].unlocked)
       if(Boolean(game.run.teamStreak)!==Boolean(game.coop))game.run.streak=game.run.streakUntil=0
       game.coop?.begin(true)
@@ -520,8 +538,15 @@ function browseClasses(c,confirm=false){
 }
 function activate(a){
   unlockSound()
+  if(running&&['play','slots','coop','create','join','launch','arsenal','stats'].includes(a))return
+  if(['skills','classes','wallet','buyClass','selectClass'].includes(a)&&
+    (running||campaignSave(readSlot(slot))))return notice(lockMessage)
   if(a==='reveal'){
     roll?.reveal()
+    return
+  }
+  if(state==='loot'&&/^swap[012]$/.test(a)){
+    chooseSwap($('screen'),game.run,game.drop,Number(a.at(-1)))
     return
   }
   if(a.startsWith('fit-')&&state==='arsenal'){
@@ -603,7 +628,7 @@ function activate(a){
     case 'wallet':browseClasses(classes.find(c=>!available(c,stats))??selectedClass(stats));break
     case 'skills':
       show('skills',skillPage())
-      mountSkills(stats,save,notice)
+      mountSkills(stats,()=>!running&&!campaignSave(readSlot(slot))&&save(),notice)
       break
     case 'classes':browseClasses(stats.newClasses?.length?classFor(stats.newClasses[0]):selectedClass(stats));break
     case 'play':
@@ -644,27 +669,47 @@ function activate(a){
     case 'prev':stepCatalog(-1);break
     case 'back':back();break
     case 'save':checkpoint(true);break
+    case 'surrender':{
+      const run=running?game.run:readSlot(slot)?.run
+      if(!run||run.sandbox||game?.coop?.guest||state!==(running?'pause':'coop'))return
+      show('surrender',panel('Zakończyć podejście?',`<p>${room?'Zakończysz grę całej drużyny i zamkniesz pokój. ':''}Nie będzie można wznowić tej rozgrywki. Zachowasz odkrycia w arsenale, punkty umiejętności i diamenty.</p>
+        <nav>${btn('back','Anuluj','ArrowLeft','primary')}${btn('abandon','Poddaj się','Skull')}</nav>`,
+        'Zapis 0'+slot+' · Arena '+run.stage,'save-confirm',false))
+      break
+    }
+    case 'abandon':
+      if(state!=='surrender')return
+      if(running)finish(false,null)
+      else if(eraseSlot(slot)){board.flush();home()}
+      else notice('Nie udało się usunąć zapisu.')
+      break
     case 'leave':
+      if(state!=='pause'||!game.coop?.guest&&!game.run.sandbox)return
       if(game.coop?.guest||checkpoint(true))home()
       else show('leave',panel('Wyjść bez zapisu?',`<p>Nie zapisano bieżącej chwili. Wcześniejszy zapis pozostanie bez zmian.</p><br><nav>${btn('resume','Graj dalej','Play','primary')}${btn('home','Wyjdź bez zapisu','DoorOpen')}</nav>`))
       break
-    case 'home':home();break
+    case 'home':if(!running||state==='leave'&&game.run.sandbox)home();break
     case 'pause':pause();break
     case 'resume':resume();break
     case 'cycle':cycle(1);break
     case 'skip':case 'take':{
       if(state!=='loot')return
-      const r=game.run
-      if(a==='take')equipDrop(r,game.drop)
+      const r=game.run,take=a==='take'
+      const selected=take&&$('screen').querySelector('.swap-slots [aria-pressed=true]')
+      const replacement=selected?Number(selected.dataset.action.at(-1)):undefined
+      if(take&&!equipDrop(r,game.drop,replacement))return
+      const origin=selected&&$('preview').getBoundingClientRect()
+      const calm=selected&&selected.closest('[data-calm]')
       game.claimChest()
       game.opening=0
       game.drop=null
       game.motion=movement()
       game.equip(r.active)
-      game.coop?.resolveChest(a==='take')
+      game.coop?.resolveChest(take,replacement)
       checkpoint()
       resume()
-      if(a==='take')sfx('ready')
+      if(selected)swapFeedback(origin,game.item,calm)
+      else if(take)sfx('ready')
       break
     }
     case 'sound':showMixer($('menuAudio').hidden);break
@@ -744,14 +789,17 @@ document.addEventListener('pointerlockchange',()=>{
   if(locked&&state!=='playing')document.exitPointerLock()
 })
 window.addEventListener('blur',()=>{if(state==='playing')pause()})
+let leavingPage=false
 document.addEventListener('visibilitychange',()=>{
   updateMusic()
   roll?.setHidden(document.hidden)
-  if(!document.hidden)return
+  // Chrome can hide the page after pagehide. A second checkpoint there
+  // would write a newer local timestamp after the final cloud sync began.
+  if(!document.hidden||leavingPage)return
   if(state==='playing')pause()
   checkpoint()
 })
-window.addEventListener('pagehide',()=>{checkpoint();board.flush(true);room?.close()})
+window.addEventListener('pagehide',()=>{leavingPage=true;checkpoint();board.flush(true);room?.close()})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 window.addEventListener('resize',()=>game?.resize())
 window.addEventListener('contextmenu',e=>e.preventDefault())
@@ -833,7 +881,7 @@ document.addEventListener('keydown',e=>{
   if(code==='Escape'){
     if(state==='showcase'||state==='previewReel')adminPanel(previewGun)
     else if(state==='pause')resume()
-    else if(['ranking','account','skills','classes','settings','stats','arsenal','controls','leave','admin','slots','reset','coop','lobby','connecting'].includes(state))back()
+    else if(['ranking','account','skills','classes','settings','stats','arsenal','controls','leave','surrender','admin','slots','reset','coop','lobby','connecting'].includes(state))back()
   }else if(state==='pause'&&code==='KeyP')resume()
   else if(state==='home'&&code==='Enter'&&document.activeElement===document.body)activate('play')
   else if(state==='classes'&&code.startsWith('Arrow')){
@@ -842,6 +890,7 @@ document.addEventListener('keydown',e=>{
   }
   else if(state==='arsenal'&&code.startsWith('Arrow')&&!(e.target instanceof HTMLSelectElement))activate(code==='ArrowLeft'?'prev':'next')
   else if(state==='cards'&&/^[1-3]$/.test(e.key)&&performance.now()>=cardsReadyAt)activate('card'+(Number(e.key)-1))
+  else if(state==='loot'&&/^[1-3]$/.test(e.key))activate('swap'+(Number(e.key)-1))
   else if(state==='loot'&&code==='KeyE')activate('take')
   else if(state==='loot'&&code==='KeyQ')activate('skip')
   else if((state==='home'||state==='cards')&&code.startsWith('Arrow')){

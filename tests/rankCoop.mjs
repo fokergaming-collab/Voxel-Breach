@@ -4,7 +4,7 @@ import {randomBytes} from 'node:crypto'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 
-// Only the PeerJS transport is substituted. Playwright forwards ordered packets
+// Playwright forwards ordered packets
 // between isolated browser contexts without contacting a broker or ICE server.
 function peerModule(){
   class Events extends EventTarget{
@@ -51,6 +51,9 @@ function peerModule(){
 
 process.env.VB_RANK_DB=':memory:'
 const app=await createServer({
+  // The local PeerJS stub changes Vite's dependency cache. Keep a running
+  // developer server from replacing it during a host's mid-test reload.
+  cacheDir:'node_modules/.vite-rank-coop',
   server:{host:'127.0.0.1',port:0,hmr:false},
   plugins:[{
     name:'local-coop-test',enforce:'pre',
@@ -117,6 +120,13 @@ async function launch(players,resuming){
     const g=readGame()
     return g?.coop?.room.members.length===n&&!g.coop.waiting&&!g.transition&&g.run.elapsed>0
   },size)))
+  // Keep the remaining squad alive during sequential browser reloads.
+  // Otherwise the last guest can leave a downed host and end the run.
+  await Promise.all(players.map(page=>page.evaluate(()=>{
+    const g=readGame()
+    g.draw=()=>{}
+    if(!g.coop.guest)g.enemies.update=()=>{}
+  })))
 }
 
 async function leaveAndCheck(players,names,mode){
@@ -125,7 +135,17 @@ async function leaveAndCheck(players,names,mode){
   for(let i=size-1;i>=0;i--){
     const page=players[i]
     await page.keyboard.press('KeyP')
-    await click(page,'leave')
+    if(i)await click(page,'leave')
+    else{
+      await click(page,'save')
+      await page.waitForSelector('#notice:has-text("Zapisano w chmurze")')
+      await page.reload()
+      await page.waitForSelector('[data-action=slot1],#useCloud,#rankLogin')
+      assert.equal(await page.isVisible('#useCloud'),false,'Reloading a saved run should not cause a profile conflict')
+      await click(page,'slot1')
+      assert.ok(await page.isDisabled('[data-action=classes]'))
+      assert.ok(await page.isDisabled('[data-action=skills]'))
+    }
     await page.waitForSelector('#front')
     await page.waitForFunction(name=>!localStorage.getItem('vb1.pending.'+name),names[i])
     if(i)await host.waitForFunction(count=>readGame().coop.room.members.length===count,i)

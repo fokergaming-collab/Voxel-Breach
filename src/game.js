@@ -4,6 +4,8 @@ import {cast,tickAbilities} from './abilities.js'
 import {classEffects} from './classEffects.js'
 import * as T from 'three'
 import {createArena} from './arena.js'
+import {arenaEvent,events as eventTypes,meteorState,meteorShower} from './arenaEvents.js'
+import {crystals} from './crystals.js'
 import {createEnemies} from './enemies.js'
 import {createOrdnance} from './ordnance.js'
 import {createBallistics} from './ballistics.js'
@@ -53,6 +55,7 @@ export class Game {
     if(this.stinger)stopScore()
     this.stinger=null
     this.classEffects?.dispose()
+    this.crystals?.dispose()
     this.enemies?.dispose()
     this.health?.dispose()
     this.traces?.dispose()
@@ -70,14 +73,21 @@ export class Game {
     this.seed=Math.floor(Math.random()*2147483647)
     this.load()
   }
-  load(restoring=false){
+  load(restoring=false,savedEvent=null,shower=null){
     this.cleanup()
     setClass(this.run,this.run.classId)
     if(!restoring)this.run.ability.left=0
     this.classEffects=classEffects(this)
     this.lastKiller=null
     const {stage}=this.run
-    this.arena=createArena(this.world,stage,this.seed)
+    const rolled=this.run.sandbox&&Object.hasOwn(eventTypes,savedEvent)?savedEvent:arenaEvent(this.seed,this.run)
+    this.arenaEvent=restoring&&savedEvent!==rolled?null:rolled
+    if(this.arenaEvent==='ammo')for(const item of this.run.inventory)item.ammo=weaponStats(this.run,item).mag
+    this.shower=this.arenaEvent==='meteors'?meteorState(shower):null
+    this.meteorDanger=false
+    this.lastSecond=null
+    this.crystals=this.arenaEvent==='gold'?crystals(this):null
+    this.arena=createArena(this.world,stage,this.seed,this.arenaEvent)
     this.walls=this.arena.obstacles.concat(this.arena.upperCover??[]).map(({x,z,w,d,h})=>new T.Box3(
       new T.Vector3(x-w/2,0,z-d/2),new T.Vector3(x+w/2,h,z+d/2)))
     this.chestBox=null
@@ -88,11 +98,15 @@ export class Game {
       sfx('heal')
     })
     this.enemies=createEnemies(this.world,this.arena,stage,{
-      timed:true,run:this.run,coop:!!this.coop,
-      onWave:(n,total,priority)=>message('Fala '+n+'/'+total+(priority?' • '+priority+' wzmacnia oddział!':'')),
+      timed:true,run:this.run,coop:!!this.coop,event:this.arenaEvent,
+      onWave:(n,total,priority)=>message('Fala '+n+(total?'/'+total:'')+(priority?' • '+priority+' wzmacnia oddział!':'')),
       onKill:(e,attacker)=>{
         const before=this.run.pending
-        const xp=earn(this.run,e)
+        const xp=earn(this.run,e,this.arenaEvent==='blood'?2:1)
+        if(this.crystals){
+          this.crystals.collect(e.id,e.position)
+          this.coop?.room.send({type:'crystals',stage,id:e.id,position:e.position.toArray()})
+        }
         const owner=attacker??this.run
         const beforeHp=owner.hp
         heal(owner,e.boss?owner.skills?.feast:e.elite?owner.skills?.vamp:0)
@@ -156,7 +170,8 @@ export class Game {
   present(){
     const {stage}=this.run
     stageIntro(this)
-    if(startsChapter(stage)){
+    if(this.arenaEvent)beginTransition(this)
+    else if(startsChapter(stage)){
       beginTransition(this)
       stageSound()
     }else if(this.boss?.boss)beginTransition(this)
@@ -198,6 +213,7 @@ export class Game {
     this.pitch=clamp(this.pitch-dy*turn,-1.47,1.47)
   }
   reload(){
+    if(this.arenaEvent==='ammo')return
     if(!this.reloading&&this.item.ammo<this.gun.mag&&!this.opening&&!this.transition&&!this.slash&&!this.choosingSoon){
       this.events.cancelFire?.()
       this.reloading=this.gun.reload
@@ -234,7 +250,7 @@ export class Game {
   shoot(){
     const w=adjustedDamage(this.run,this.gun)
     if(active(this.run,'assassin'))this.run.ability.left=0
-    this.item.ammo--
+    if(this.arenaEvent!=='ammo')this.item.ammo--
     this.cooldown=firingDelay(this.run,w)
     this.vm.fire()
     this.vm.muzzle(this.muzzle,this.camera,this.handsCam)
@@ -244,7 +260,7 @@ export class Game {
     const cone=fireCone(this)
     let wall
     for(let i=0;i<w.pellets;i++){
-      const dir=shotPattern(this.ray.direction,w,i,this.aim,w.mag-this.item.ammo-1,cone).applyQuaternion(this.camera.quaternion)
+      const dir=shotPattern(this.ray.direction,w,i,this.aim,Math.max(0,w.mag-this.item.ammo-1),cone).applyQuaternion(this.camera.quaternion)
       if(rays)rays.push(dir.toArray())
       const contact=this.ordnance.fire(this,w,dir,this.muzzle,hits)
       if(contact&&(!wall||contact.distance<wall.distance))wall=contact
@@ -424,6 +440,7 @@ export class Game {
       }
       tickAbilities(this,dt,gainHealth)
       this.ordnance.update(dt)
+      if(this.shower)meteorShower(this,dt)
       // Guest frames and restored saves both carry the surviving enemy list.
       // The case lands on the elite kill. Only the host rolls loot on clear.
       if(this.lockedChest&&!this.chestBox&&this.chestLanding<=0&&this.enemies.remaining){
@@ -453,11 +470,22 @@ export class Game {
       this.health.update(dt,this.pos,this.opening?999:this.motion.feet,this.coop?.others)
     }
     this.coop?.tick(dt)
+    if(this.shower){
+      const danger=this.shower.strikes.some(m=>distance(m,this.pos)<m.radius)
+      if(danger&&!this.meteorDanger)sfx('incoming')
+      this.meteorDanger=danger
+    }
+    if(this.arenaEvent==='invasion'&&!this.clear){
+      const seconds=this.enemies.secondsLeft
+      if(seconds>0&&seconds<=5&&seconds!==this.lastSecond)sfx('countdown')
+      this.lastSecond=seconds
+    }
     this.objects.update(dt,this.time,!!this.opening)
     this.enemies.updateFragments(dt)
     this.traces.update(dt)
     this.sceneryTime+=dt
-    this.arena.update(dt,this.sceneryTime)
+    this.crystals?.update(dt)
+    this.arena.update(dt,this.sceneryTime,this.shower?.strikes,this.boss?.hp>0?this.boss.position:null)
     this.vm.update(dt,{slash:this.slash,slide:this.motion.tilt,crouch:this.motion.crouch,vertical:this.motion.vy,moving:this.moving,sprinting:this.sprinting,aim:this.aim,aspect:this.camera.aspect,reload:this.reloading?1-this.reloading/this.gun.reload:0})
     if(!menu){
       display(this,input)
