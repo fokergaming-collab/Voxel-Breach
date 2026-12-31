@@ -1,8 +1,29 @@
-# Voxel Breach 3.2.2
+# Voxel Breach 3.3.0
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
 Voxel Breach to strzelanka roguelike z widokiem z pierwszej osoby. Graj solo lub zaproś do trzech znajomych. Przejdź przez 100 proceduralnie generowanych aren, pokonaj 10 bossów i wejdź do ostatniego portalu. Gra wymaga przeglądarki z WebGL 2.
+
+## Walka na dachach i niszczalne osłony
+
+Na każdej arenie wypatruj drewnianych skrzyń ze skrzyżowanymi deskami i czerwonych beczek z wykrzyknikiem. Ostrzał obu stron może zniszczyć osłonę. Eksplozja beczki dosięga też graczy i może odpalić kolejne ładunki. Schowaj się za ścianą, zanim strzelisz do następnej. Uszkodzenia pozostają po zapisaniu gry. W kooperacji wszyscy gracze powinni odświeżyć grę przed połączeniem.
+
+Podświetlone stopnie prowadzą na dostępne dachy. Przez parter przejdziesz na drugą stronę, a z okna możesz prowadzić ostrzał. Na mapie Dwie wieże most łączy oba dachy nad główną ulicą. Po walce z elitą w każdym świecie trafisz na cztery nowe układy, w różnej kolejności. W Twierdzy można przebiec przez środek budynku, w Labiryncie wyjść za plecy wrogów boczną alejką, w Koloseum walczyć na ciasnym dziedzińcu, a na Barykadach przeskakiwać przez kolejne linie obrony.
+
+Kolorowy romb na minimapie oznacza miejsce działania mechaniki świata. Czerwone kółko z jasnym paskiem to wybuchowa beczka.
+
+| Świat | Jak wykorzystać otoczenie |
+|---|---|
+| Złoty Bazar | Wbiegnij na dywan z przyprawami, aby odepchnąć wrogów. |
+| Dżungla Jadeitu | Zwab oddział pod kwiat i wycofaj się przed uwolnieniem jadu. |
+| Krater Żaru | Gejzery wybuchają cyklicznie. Opuść czerwony krąg po sygnale. |
+| Zatoka Mgieł | Wejdź na kotwicę, by wir ściągnął wrogów w jedno miejsce. |
+| Lodowa Przełęcz | Wbiegnij na taflę lodu, by wykonać dodatkowy wślizg. |
+| Ogrody Sakury | Uruchom gong, aby ogłuszyć pobliskich wrogów. Boss jest odporny. |
+| Neonowy Horyzont | Dwa niebieskie pierścienie przenoszą cię między stronami areny. |
+| Dolina Faraonów | Przeskocz nad kolcami tuż przed ich wysunięciem. |
+| Las Gigantów | Sprężyste kapelusze wybijają graczy ponad dachy. |
+| Cytadela Otchłani | Stań na runie, by zawisnąć w powietrzu. Wyleć poza krąg, by opaść. |
 
 ## Trzy bronie i wydarzenia na arenach
 
@@ -206,7 +227,7 @@ Flaga pokazuje numer areny, czaszka liczbę pozostałych wrogów ze wszystkich f
 
 W wersji 2.2 nowe areny mają średnio o 30% mniej wrogów. Posiłki przybywają szybciej, a od drugiej areny za szeregowych przeciwników dostajesz więcej EXP. Bossowie mają od 2280 do 13 200 PZ w grze solo. Z bliska uderzają w ziemię. Wyskocz z kręgu albo odskocz na bok. Po utracie połowy PZ bossowie łączą niektóre salwy z wybuchami pod stopami graczy.
 
-Każdy z 10 etapów obejmuje 10 aren o wymiarach **66 × 72 m**. Pięć układów centrum areny, zmienne trasy do portalu, boczne przejścia pod bramami i losowo rozmieszczone osłony pozwalają okrążyć przeciwników. W zależności od etapu możesz schować się choćby za wozem z przyprawami, posągiem węża lub bębnem taiko.
+Każdy z 10 etapów obejmuje 10 aren o wymiarach **66 × 72 m**. Dziewięć układów centrum areny, zmienne trasy do portalu, boczne przejścia pod bramami i losowo rozmieszczone osłony pozwalają okrążyć przeciwników. W zależności od etapu możesz schować się choćby za wozem z przyprawami, posągiem węża lub bębnem taiko.
 
 Każdy z dziesięciu etapów ma **13 własnych typów zwykłych wrogów**. Razem z 16 wariantami wyposażenia daje to 29 modeli na etap, do tego elitę i bossa. Na kolejnych arenach oddziały zmieniają wyposażenie, od osłon po zakrzywione rogi. W nowej kampanii każda sylwetka w obrębie etapu ma inną geometrię, również w falach posiłków. Na drugiej, trzeciej, czwartej, szóstej, siódmej i ósmej arenie etapu poznajesz sześć jednostek z własnymi atakami. Nowa para debiutuje na trzeciej i siódmej arenie. Wirujące punkty światła wskazują, skąd nadleci salwa. Obserwuj też znaczniki na ziemi. Dołączają do zwykłych fal, zachowując ich liczebność. Starsze zapisy zachowują poprzedni skład rozpoczętej areny. Od poziomu 2 na każdej zwykłej arenie strażnik zastępuje jednego szeregowego wroga. Na trzeciej i ósmej arenie etapu pojawia się na głównej alei. Wypatruj wachlarzowych salw, pocisków zamykających drogę z obu stron, poprzecznego pasa wybuchów i fal uderzeniowych. Na piątej arenie każdego etapu czeka elita, a na dziesiątej boss z obstawą.
 

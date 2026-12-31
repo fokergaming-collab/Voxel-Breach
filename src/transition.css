@@ -108,6 +108,11 @@
   clip-path:inset(-50% calc((1 - var(--reveal)) * 108% - 5%) -50% -6%)
 }
 .chapter-range{font-size:max(16px,.24em);color:white;letter-spacing:.11em}
+.chapter-hint{
+  margin-top:.85em;border-left:.23em solid var(--accent);padding:.38em .72em;
+  background:#081427dc;color:#fff;max-width:86vw;width:fit-content;
+  font:700 clamp(13px,min(2.2vw,2.4vh),23px)/1.2 Barlow,sans-serif;letter-spacing:.01em
+}
 .chapter-path{margin:.19em auto 0;display:flex;gap:max(4px,.043em);align-items:center}
 .chapter-path i{
   width:max(11px,.18em);height:max(6px,.066em);background:#364968;transform:skew(-20deg);

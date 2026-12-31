@@ -52,6 +52,7 @@ async function open(){
   await p.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await p.goto(url,{waitUntil:'networkidle'})
   await click(p,'slot1')
+  assert.equal(await p.textContent('footer small'),'V 3.3.0')
   if(probe&&pages.length===2){
     await click(p,'classes')
     await click(p,'pick-ghost')
@@ -202,6 +203,30 @@ try{
     })
     await Promise.all(pages.map(p=>p.waitForFunction(()=>JSON.parse(localStorage.getItem('vb1.revenge'))?.balance===250)))
     console.log('Equipped guest skin, shared nemesis and payout OK')
+    // Exercise the new room protocol through the connected guest. The
+    // host must remove the same object and start the same pressure pad.
+    const plan=await Promise.all(pages.map(p=>p.evaluate(()=>{
+      const {mapDetails,mechanics,obstacles}=readGame().arena
+      return [mapDetails.buildings,mechanics.sites.map(s=>s.toArray()),obstacles.filter(o=>o.kind==='barrel')]
+    })))
+    assert.ok(plan[0][0].length>=2 && plan[0][1].length===3 && plan[0][2].length)
+    for(const entry of plan.slice(1))assert.deepEqual(entry,plan[0])
+    const barrel=plan[0][2][0]
+    await guest.evaluate(o=>{
+      const g=readGame()
+      g.pos.set(o.x,1.65,o.z+o.d/2+1)
+      g.coop.attack([[0,-.6,-.8]],true)
+    },barrel)
+    await Promise.all(pages.map(p=>p.waitForFunction(o=>{
+      const g=readGame()
+      return !g.walls.some(b=>b.source?.kind==='barrel'&&b.source.x===o.x&&b.source.z===o.z)
+    },barrel)))
+    await guest.evaluate(()=>{
+      const g=readGame(),s=g.arena.mechanics.sites[0]
+      g.pos.set(s.x,1.65,s.z)
+    })
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>readGame().arena.mechanics.sites[0].left>0)))
+    console.log('Guest barrel explosion and spice carpet synced across the team')
     const openCase=p=>p.evaluate(()=>{
       const g=readGame()
       g.pos.set(g.arena.chest.x,1.65,g.arena.chest.z+2)

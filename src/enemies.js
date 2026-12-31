@@ -118,12 +118,16 @@ function encounter(stage,available) {
 function blocked(walls, a, b, r = 0, flat = false) {
   const ix = 1 / (b.x-a.x || 1e-10), iz = 1 / (b.z-a.z || 1e-10)
   for (const o of walls) {
+    if (flat && o.bottom > 1.9) continue
     const x0 = (o.minX-r-a.x)*ix, x1 = (o.maxX+r-a.x)*ix
     const z0 = (o.minZ-r-a.z)*iz, z1 = (o.maxZ+r-a.z)*iz
     const start = Math.max(0, Math.min(x0,x1), Math.min(z0,z1))
     const end = Math.min(1, Math.max(x0,x1), Math.max(z0,z1))
     if (start > end) continue
-    if (flat || a.y + (b.y-a.y) * (b.y > a.y ? start : end) <= o.h+r) return true
+    if (flat) return o
+    const dy=b.y-a.y
+    if (a.y+dy*(dy>0?start:end)<=o.h+r &&
+        a.y+dy*(dy>0?end:start)>=o.bottom-r) return o
   }
   return false
 }
@@ -132,6 +136,7 @@ function resolveWalls(p, walls, bounds, r) {
   p.x = clamp(p.x, bounds.minX+r, bounds.maxX-r)
   p.z = clamp(p.z, bounds.minZ+r, bounds.maxZ-r)
   for (const w of walls) {
+    if (w.bottom > 1.9) continue
     if (p.x <= w.minX-r || p.x >= w.maxX+r || p.z <= w.minZ-r || p.z >= w.maxZ+r) continue
     const left = w.minX-r-p.x, right = w.maxX+r-p.x
     const front = w.minZ-r-p.z, back = w.maxZ+r-p.z
@@ -146,6 +151,7 @@ function resolveWalls(p, walls, bounds, r) {
 function navigation(walls, bounds, radius) {
   const nodes = [], margin = radius + .08
   for (const w of walls) {
+    if (w.bottom > 1.9) continue
     for (const x of [w.minX-margin, w.maxX+margin]) {
       for (const z of [w.minZ-margin, w.maxZ+margin]) {
         const n = { x, z, edges:[], cost:Infinity, done:false }
@@ -163,7 +169,7 @@ function navigation(walls, bounds, radius) {
     }
   }
   const goal = { x: Infinity, z: Infinity }
-  let playerX=Infinity, playerZ=Infinity
+  let playerX=Infinity, playerZ=Infinity, wallCount=walls.length
   function retarget(player) {
     playerX = player.x
     playerZ = player.z
@@ -187,7 +193,12 @@ function navigation(walls, bounds, radius) {
   }
   return (p, player) => {
     if (!blocked(walls,p,player,radius,true)) return player
-    if (Math.hypot(player.x-playerX, player.z-playerZ) > .3) retarget(player)
+    // Removing cover can open shortcuts, but never invalidates existing
+    // edges. Reuse the graph and update its sight lines to the player.
+    if (wallCount!==walls.length || Math.hypot(player.x-playerX, player.z-playerZ) > .3) {
+      wallCount=walls.length
+      retarget(player)
+    }
     if (!blocked(walls,p,goal,radius,true)) return goal
     let best = goal, min=Infinity
     for (const n of nodes) {
@@ -231,9 +242,14 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
   const marker = (color,opacity) => keep(new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false}))
   const danger=marker(0xff3519,.94), countdown=marker(0xffdc5d,.92), fill=marker(0xff340f,.23)
   const poison=marker(0x84ff12,.62)
-  const walls = arena.obstacles.concat(arena.upperCover??[]).map(({x,z,w,d,h}) => ({
-    minX:x-w/2, maxX:x+w/2, minZ:z-d/2, maxZ:z+d/2, h,
-  }))
+  const walls = arena.obstacles.concat(arena.upperCover??[]).map(source => {
+    const {x,z,w,d,h,bottom=0}=source
+    return {minX:x-w/2, maxX:x+w/2, minZ:z-d/2, maxZ:z+d/2, h,bottom,source}
+  })
+  function removeObstacle(source){
+    const i=walls.findIndex(w=>w.source===source)
+    if(i>=0)walls.splice(i,1)
+  }
   const { bounds } = arena
   const paths = navigation(walls,bounds,.56)
   const bossPaths = isBossLevel(stage) ? navigation(walls,bounds,1.14) : null
@@ -486,16 +502,18 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     if(config&&!identities.has(ownerId)){
       identities.set(ownerId,killerIdentity(config.revenge?.key??config.kind,config.revenge?.mark))
     }
-    const killer=identities.get(ownerId)
+    damagePlayer(Math.round(amount*damageScale),source,victim,identities.get(ownerId))
+  }
+  function damagePlayer(amount,source,victim,killer){
     if(victim?.id){
       if(victim.immunity>0||victim.run.hp<=0)return
       victim.immunity=.29
-      onDamage(Math.round(amount*damageScale),source.clone(),victim,killer)
+      onDamage(amount,source.clone(),victim,killer)
       return
     }
     if (immunity>0) return
     immunity = .29
-    onDamage(Math.round(amount*damageScale),source.clone(),undefined,killer)
+    onDamage(amount,source.clone(),undefined,killer)
   }
   function meteor({x,z,radius},pos,feet,others=[]){
     const center=new V3(x,0,z),source=new V3(x,12,z)
@@ -544,10 +562,14 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
       const shot=rounds[i], p=shot.p
       shot.life-=dt
       tmp.copy(p).addScaledVector(shot.v,dt)
+      const cover=blocked(walls,p,tmp,shot.r*.6)
       if (shot.life<=0 || tmp.y<=0 || tmp.x<bounds.minX || tmp.x>bounds.maxX ||
-          tmp.z<bounds.minZ || tmp.z>bounds.maxZ || blocked(walls,p,tmp,shot.r*.6)) {
+          tmp.z<bounds.minZ || tmp.z>bounds.maxZ || cover) {
         rounds.splice(i,1)
         burst(p,4,.075,shot.color)
+        if(cover && (cover.source.kind==='crate'||cover.source.kind==='barrel'))
+          arena.breakables?.hit(cover.source,shot.damage)
+        if(!rounds.length)break // a chain reaction can kill the last shooter
         continue
       }
       // Swept cylinder test keeps fast bullets reliable on slow frames.
@@ -757,7 +779,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     shape.add(edge,clock,area)
     shape.rotation.x=-Math.PI/2
     shape.scale.setScalar(radius)
-    const base=walls.find(w=>x>=w.minX&&x<=w.maxX&&z>=w.minZ&&z<=w.maxZ)
+    const base=walls.find(w=>w.bottom<=feet&&x>=w.minX&&x<=w.maxX&&z>=w.minZ&&z<=w.maxZ)
     shape.position.set(x,(base?.h||0)+.075,z)
     root.add(shape)
     zones.push({owner:e,type,shape,edge,clock,area,radius,active:false,tick:0,age:0})
@@ -1217,7 +1239,8 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     const dist=Math.hypot(dx,dz)||.001
     // Stop ordinary attack clocks alongside movement. A boss keeps
     // telegraphing its move and is only slowed by the underlying chill.
-    if(e.frozen>0&&!e.boss){
+    if((e.frozen>0||e.worldStun>0)&&!e.boss){
+      if(e.worldStun>0)e.worldStun=Math.max(0,e.worldStun-dt)
       animate(e,dt,0,dist)
       return
     }
@@ -1415,7 +1438,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     while(zones.length>data.length)removeZone(zones.length-1)
   }
 
-  const savedFields=['stride','flash','recoil','timer','charge','pattern','attack','sidestep',
+  const savedFields=['stride','flash','recoil','timer','charge','pattern','attack','sidestep','worldStun',
     'evadeAt','flank','counter','dash','volley','nextShot','guardUntil','duration','boosted']
   function snapshot(){
     return {time,immunity,nextWarning,wave,nextWave,serial,total,quiet,feet,expanded,
@@ -1520,7 +1543,7 @@ export function createEnemies(scene, arena, stage, {timed=false, coop=false, run
     resources.clear()
     geometry.clear()
   }
-  return {list, setPlayers, meteor, get remaining(){return list.length+queue.length},
+  return {list, setPlayers, meteor, damagePlayer, removeObstacle, get remaining(){return list.length+queue.length},
     get secondsLeft(){return Math.max(0,Math.ceil(INVASION_TIME-time))}, update, previewBoss, shoot, injure, nudge, melee, threat,
     snapshot,restore,frame,applyFrame,updateFragments:fragments.update,dispose}
 }

@@ -79,7 +79,7 @@ try{
   await page.evaluate(()=>driver.pause())
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.pauseBoard')).opacity==='1')
   await shot('pause')
-  assert.equal(await page.locator('#pauseKey canvas').count(),4)
+  assert.equal(await page.locator('#pauseKey canvas').count(),6)
   assert.ok(await page.locator('#pauseKey canvas').evaluateAll(nodes=>nodes.every(c=>c.getContext('2d').getImageData(18,18,1,1).data[3])))
   await page.evaluate(()=>{
     driver.resume()

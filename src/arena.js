@@ -4,6 +4,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { chapterIndex } from './campaign.js'
 import { impactQuery } from './impacts.js'
 import { arenaLayout, X, Z } from './arenaLayout.js'
+import { placeBreakables, createBreakables } from './breakables.js'
+import { placeBuildings, createBuildings } from './buildings.js'
+import { createWorldMechanics } from './worldMechanics.js'
 import { dressDistrict } from './districts.js'
 import { regions, decorateRegion } from './regions.js'
 import { crispSurface, softSurface, detailedFloor, lampGlows, streetDetails } from './arenaDetails.js'
@@ -88,6 +91,7 @@ function createGround(root, palette, { obstacles, mapDetails }, random) {
   }
   // Keep the darkest contact when the soft edges of adjacent shadows meet.
   for (const o of obstacles) {
+    if (o.bottom || o.kind === 'crate' || o.kind === 'barrel') continue
     const x0 = (X + o.x) * scale, z0 = (Z - o.z) * scale
     const w = o.w * scale / 2, d = o.d * scale / 2
     for (let i = Math.floor(x0 - w - scale); i <= x0 + w + scale; i++) {
@@ -1142,11 +1146,15 @@ function furnish(root, p, { obstacles: allCover, mapDetails, upperCover }, rando
   finish()
 }
 
-export function createArena(scene, stage = 1, seed = 0, eventId = null) {
+export function createArena(scene, stage = 1, seed = 0, eventId = null, legacyPlan = false) {
   const p = palettes[chapterIndex(stage)]
   const lighting = eventSkies[eventId] ? { ...p, ...eventSkies[eventId], eventSky: eventId } : p
   const random = randomSource(seed + ':' + stage)
-  const data = arenaLayout(random, stage)
+  const data = arenaLayout(random, stage, legacyPlan)
+  // Independent streams keep collision geometry identical across different
+  // graphics settings, event skies, saved runs and co-op clients.
+  placeBuildings(data, randomSource([seed,stage,'build']), stage)
+  placeBreakables(data, randomSource([seed,stage,'break']), stage)
   data.upperCover = []
   const root = new THREE.Group()
   root.name = 'Arena'
@@ -1158,15 +1166,21 @@ export function createArena(scene, stage = 1, seed = 0, eventId = null) {
   createGround(root, p, data, random)
   const lamps = []
   furnish(root, p, data, random, (...args) => lamps.push(args))
+  const animateBuildings = createBuildings(root, p, data)
+  const impact = impactQuery(root)
+  const breakables = createBreakables(root, p, data)
+  const mechanics = createWorldMechanics(root, p, data, randomSource([seed,stage,'world']))
   lampGlows(root, elapsed, lamps)
   atmosphere(root, lighting, random, elapsed)
   const animateEvent = eventEffects(root, eventId, elapsed)
   scene.add(root)
   return {
     ...data, name: p.name, theme: p.theme, mapColors: p.mapColors,
-    impact: impactQuery(root),
+    impact, breakables, mechanics, legacyPlan,
     update(dt, time, meteors, hunterPos) {
       elapsed.value = time ?? elapsed.value + dt
+      breakables.update(dt)
+      animateBuildings?.(dt, elapsed.value)
       animateEvent?.(dt, meteors, hunterPos)
     },
     dispose() {

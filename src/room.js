@@ -4,7 +4,7 @@ import {Relay} from './relay.js'
 // PeerJS brokers the offer. The host runs the game over WebRTC or a paired socket.
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 // Only peers enforcing the same save rules can share a room.
-const prefix='vbreach-events1-'
+const prefix='vbreach-arenas1-'
 export function roomCode(){
   return Array.from(crypto.getRandomValues(new Uint8Array(7)),v=>alphabet[v%32]).join('')
 }

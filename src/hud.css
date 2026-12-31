@@ -124,7 +124,9 @@
 #radarKey:not(.available) .key-pickup canvas{opacity:.72}
 #medCount{font-weight:400;min-width:.85em;text-align:center;background:#36445e;border-radius:.16em}
 #radarKey.available #medCount{color:#05281d;background:#7fffb0}
-#pauseKey{margin-top:7px;display:grid;grid-template-columns:repeat(2,auto);column-gap:1.6em;row-gap:.2em;font-size:clamp(14px,2.1vh,18px)}
+#pauseKey{margin-top:7px;display:grid;grid-template-columns:repeat(2,auto);column-gap:.8em;row-gap:.2em;font-size:clamp(14px,2.1vh,18px)}
+#pauseKey .key-site{white-space:normal;max-width:8.2em;text-align:left}
+#pauseKey canvas{flex:none}
 #boss{left:50%;top:calc(var(--gap) + 3.2em);transform:translateX(-50%);width:var(--track);text-align:center}
 #boss span{font-size:1.35em;letter-spacing:.035em}
 #boss .bar{margin:.23em auto 0;background:#171125;box-shadow:0 2px #0e101c55;padding:.135em;height:.71em;width:88%;transform:skewX(-19deg)}

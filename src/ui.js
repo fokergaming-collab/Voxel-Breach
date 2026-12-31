@@ -33,8 +33,9 @@ export const square=(action,img,name)=>`<button class="square" title="${name}" a
 export function updateFullscreen(){
   $('fullscreenTool').innerHTML=square('fullscreen',document.fullscreenElement?'Minimize':'Maximize',document.fullscreenElement?'Zamknij pełny ekran':'Pełny ekran')
 }
-function mapKey(paused=false){
+function mapKey(paused=false,arena){
   const entries=[['terrain','Teren'],['chest','Skrzynia'],['portal','Portal'],['pickup',paused?'Apteczka':'Apteczki <b id="medCount">0</b>']]
+  if(paused)entries.push(['barrel','Beczka'],['site',arena.mechanics.hint.split(' • ')[0]])
   return `<div class="map-key" id="${paused?'pauseKey':'radarKey'}">${entries.map(([key,label])=>
     `<span class="key-${key}"><canvas aria-hidden="true" width="36" height="36" data-symbol="${key}"></canvas>${label}</span>`).join('')}</div>`
 }
@@ -64,7 +65,7 @@ export function initUI(){
       <div id="fullscreenTool"></div>
     </div>
   </div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 3.2.2</small></footer>`
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 3.3.0</small></footer>`
   updateFullscreen()
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`
@@ -224,7 +225,7 @@ export function pausePage(game,slot){
       <small>Etap ${two(chapterIndex(r.stage)+1)} · Arena ${two(r.stage)}</small>
       <h3>${arena.name}</h3>
       <canvas id="pauseMap" width="352" height="384" aria-label="Mapa areny"></canvas>
-      ${mapKey(true)}
+      ${mapKey(true,arena)}
       <div class="vitals"><span>${heart}${r.hp}/${r.maxHp}</span><span>${star}Poz. ${r.level}</span><span>${skull}${r.kills}</span></div>
     </div>
     <nav>

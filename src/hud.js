@@ -159,7 +159,7 @@ export function stageIntro(g){
   if(startsChapter(stage)||g.boss?.boss)return
   if(g.boss?.revenge)return announceRevenge(g.boss.revenge)
   const intro=$('intro')
-  intro.innerHTML='<b>Poziom '+stage+'</b>'+(g.boss?.cfg.hint||tactics[g.boss?.kind]||'Wyeliminuj wrogów')
+  intro.innerHTML='<b>Poziom '+stage+'</b>'+(g.boss?.cfg.hint||tactics[g.boss?.kind]||g.arena.mapDetails.name)
   intro.animate([{opacity:0,transform:'translate(-50%,10px)'},{opacity:1,offset:.12},{opacity:1,offset:.68},{opacity:0,transform:'translate(-50%,-6px)'}],g.boss?2600:1500)
 }
 export function display(g,input){

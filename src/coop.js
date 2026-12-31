@@ -134,7 +134,8 @@ export class Coop {
       this.restored=restored
       this.loading=true
       clearTimeout(this.loadingTimer)
-      for(const p of this.others)room.send({type:'begin',run:p.run,seed:g.seed,mode:g.matchMode,arenaEvent:g.arenaEvent},p.id)
+      for(const p of this.others)room.send({type:'begin',run:p.run,seed:g.seed,mode:g.matchMode,arenaEvent:g.arenaEvent,
+        legacyPlan:g.arena.legacyPlan,cover:g.arena.breakables?.snapshot(),sites:g.arena.mechanics?.snapshot()},p.id)
       this.broadcast()
       if(this.others.length)this.loadingTimer=setTimeout(()=>this.ready(),12000)
       else this.ready()
@@ -183,7 +184,9 @@ export class Coop {
     this.started=true
     this.released=false
     g.seed=packet.seed
-    g.load(true,packet.arenaEvent)
+    g.load(true,packet.arenaEvent,null,packet.legacyPlan===true)
+    if(packet.cover)g.arena.breakables.restore(packet.cover)
+    if(packet.sites)g.arena.mechanics.restore(packet.sites)
     g.pos.copy(spawn(g,room.id))
     this.begin()
   }
@@ -263,6 +266,7 @@ export class Coop {
     const info=r=>({classId:r.classId,ability:r.ability})
     const players=[{id:0,pose:pose(g),hp,...info(g.run)},...this.others.map(p=>({id:p.id,pose:p.pose,hp:p.run.hp,...info(p.run),down:p.down,direction:p.direction}))]
     room.send({type:'frame',stage,players,enemies:g.enemies.frame(),health:g.health.snapshot(),progress:progress(g.run),shower:g.shower??undefined,
+      cover:g.arena.breakables?.snapshot(),sites:g.arena.mechanics?.snapshot(),
       sounds:[...this.sounds],tracers:this.tracers,flights:g.ordnance.frame()},null,true)
     this.sounds.clear()
     this.tracers.length=0
@@ -306,6 +310,8 @@ export class Coop {
     this.lastFrame=now
     g.boss=g.enemies.list.find(e=>e.boss||e.elite)
     g.health.applyFrame(m.health)
+    if(m.cover)g.arena.breakables.restore(m.cover,true)
+    if(m.sites)g.arena.mechanics.restore(m.sites,true)
     if(g.shower)g.shower=meteorState(m.shower)
     if(Array.isArray(m.sounds))for(const cue of cues)if(m.sounds.includes(cue))sfx(cue)
     g.ordnance.display(m.flights)
@@ -363,7 +369,7 @@ export class Coop {
       const dir=new Vector3().fromArray(a)
       if(Math.abs(dir.lengthSq()-1)>.01)continue
       dir.normalize()
-      if(knife)hits.push(...g.enemies.melee(unit.pos,dir,2.35*(1+(r.skills?.lunge||0)/100),r))
+      if(knife)hits.push(...g.strike(unit.pos,dir,r))
       else g.ordnance.fire(unit,w,dir,unit.pos,hits)
     }
     if(hits.length)g.reportHits(unit.id,hits,knife)

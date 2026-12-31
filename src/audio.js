@@ -4,6 +4,11 @@ import {scorePlan} from './score.js'
 import {forgeSounds} from './forgeSounds.js'
 import {vaultSounds} from './vaultSounds.js'
 import {combatSounds,evolutionSounds} from './combatSounds.js'
+import {breakSounds} from './breakSounds.js'
+import {buildingSounds} from './buildingSounds.js'
+import {worldSounds} from './worldSounds.js'
+
+const arenaSounds={...breakSounds,...buildingSounds,...worldSounds}
 
 /* Each cue is a single mono buffer, even for rapid fire. */
 let ctx, main, bus, scoreGain, volume=.6, muted=false, scoreVolume=1
@@ -290,7 +295,8 @@ function bake(name,gun){
     tone(at+4,82,.08,2230*p,2260*p)
   }
   let level=levels[name]
-  switch(name){
+  if(Object.hasOwn(arenaSounds,name))level=arenaSounds[name](tone,noise)
+  else switch(name){
     case 'incoming':
       level=.33
       noise(0,830,.42,430,4800,445)
@@ -871,7 +877,8 @@ function bake(name,gun){
   return buffer
 }
 
-const cooldown={tick:.035,bossImpact:.09,hover:.055,enemyShot:.048,enemyChime:.09,enemySurge:.075,enemyRumble:.13,melee:.045,kill:.038,step:.12,masonry:.085,ricochet:.15}
+const cooldown={woodChip:.04,steelChip:.04,crateSplit:.05,drumBlast:.06,
+  tick:.035,bossImpact:.09,hover:.055,enemyShot:.048,enemyChime:.09,enemySurge:.075,enemyRumble:.13,melee:.045,kill:.038,step:.12,masonry:.085,ricochet:.15}
 // Anchor the suction peak to the stop, independent of where the pointer
 // crosses the final card. Reconstruct the same transients after a tab switch.
 export function reelAudio(duration,ticks,elapsed=0){
@@ -964,7 +971,8 @@ export function sfx(name,gun,distance=0,evolved=false){
   const variant=name
   if(attack)name=attack[0]
   const now=ctx.currentTime
-  if(now-(last.get(name)??-1)<(cooldown[name]||0))return
+  const localCue=Object.hasOwn(arenaSounds,name)
+  if(now-(last.get(name)??-1)<(cooldown[name]??(localCue?.12:0)))return
   if(name==='step'&&now-(last.get('land')??-1)<.1)return
   const model=arsenalById.get(gun)
   const frame=model?.frame||gun
@@ -1004,7 +1012,7 @@ export function sfx(name,gun,distance=0,evolved=false){
   const pitch=name==='skill'?.92+.045*Math.min(10,Math.max(1,Number(gun)||1)):
     custom?1:handling||name==='aim'?(weapons[sample]?.[0]??1)*(model?.pitch??1):name==='fire'?(model?.pitch??1):1
   source.playbackRate.value=pitch*(1+(Math.random()*2-1)*variance)
-  const impact=name==='masonry'||name==='ricochet'||name==='impact'||name==='sentryImpact'
+  const impact=name==='masonry'||name==='ricochet'||name==='impact'||name==='sentryImpact'||(localCue&&distance>0)
   if((name==='fire'||name==='sentry')&&distance>0){
     const level=ctx.createGain()
     level.gain.value=.42/(1+distance*.09)

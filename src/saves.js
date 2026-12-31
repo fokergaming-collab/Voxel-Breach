@@ -40,6 +40,7 @@ export function snapshotGame(g){
   return {
     format,mode:g.matchMode??'solo',written:Date.now(),seed:g.seed,run:structuredClone(g.run),
     arenaEvent:g.arenaEvent??null,shower:g.shower?structuredClone(g.shower):undefined,
+    legacyPlan:g.arena?.legacyPlan??false,cover:g.arena?.breakables?.snapshot(),sites:g.arena?.mechanics?.snapshot(),
     position:(g.transition?.from??g.pos).toArray(),motion:{...g.motion},
     ...Object.fromEntries(fields.map(k=>[k,g[k]??0])),
     clear:g.clear,drop:g.drop?{...g.drop}:null,startView:g.opening?{...g.startView}:null,
@@ -81,7 +82,10 @@ export function restoreGame(g,data,discovered=[]){
   g.seed=data.seed
   g.run=structuredClone(data.run)
   migrateLoadout(g.run)
-  g.load(true,data.arenaEvent,data.shower)
+  // Keep the original floor plan until the next portal on pre-update saves.
+  g.load(true,data.arenaEvent,data.shower,data.legacyPlan!==false)
+  if(data.cover)g.arena.breakables.restore(data.cover)
+  if(data.sites)g.arena.mechanics.restore(data.sites)
   g.enemies.restore(data.enemies)
   g.ordnance?.restore(data.ordnance)
   g.boss=g.enemies.list.find(e=>e.boss||e.elite)
@@ -89,6 +93,25 @@ export function restoreGame(g,data,discovered=[]){
   for(const field of fields)g[field]=data[field]
   g.motion={...data.motion}
   g.pos.fromArray(data.position)
+  if(data.cover===undefined&&g.arena?.breakables){
+    // New props may overlap saved positions. Remove them without a blast.
+    const overlaps=(o,p,r)=>Math.abs(o.x-p.x)<o.w/2+r&&Math.abs(o.z-p.z)<o.d/2+r
+    const props=g.arena.obstacles.filter(o=>o.kind==='barrel'||o.kind==='crate')
+    const hp=g.arena.breakables.snapshot()
+    props.forEach((o,i)=>{
+      if((g.motion.feet<o.h&&overlaps(o,g.pos,.36))||
+          g.enemies.list.some(e=>overlaps(o,e.position,e.boss?1.15:.57))||
+          g.health.items.some(item=>overlaps(o,item.to,.3)))hp[i]=0
+    })
+    g.arena.breakables.restore(hp)
+    // A former ledge may now be a slightly higher rooftop or parapet.
+    for(const o of g.arena.obstacles){
+      if(o.kind!=='building'||!overlaps(o,g.pos,.36)||g.motion.feet>=o.h||g.motion.feet+1.86<=o.bottom)continue
+      g.motion.feet=o.h
+      g.motion.vy=0
+      g.pos.y=o.h+g.motion.eye
+    }
+  }
   g.camera.rotation.set(g.pitch,g.yaw,0,'YXZ')
   g.startView=data.startView?{...data.startView}:null
   g.clear=data.clear

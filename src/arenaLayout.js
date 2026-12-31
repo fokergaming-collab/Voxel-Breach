@@ -9,7 +9,7 @@ const gap = (a, b) => Math.max(
 
 // Clip a lane segment against the footprint expanded by the road half-width.
 // The same polylines are used by the paving texture and the radar.
-function crosses(o, [x, z], [endX, endZ], margin) {
+export function crosses(o, [x, z], [endX, endZ], margin) {
   const w = o.w / 2 + margin, d = o.d / 2 + margin
   const dx = endX - x, dz = endZ - z
   let near = 0, far = 1
@@ -30,14 +30,20 @@ function crosses(o, [x, z], [endX, endZ], margin) {
   return far >= near
 }
 
-export function arenaLayout(random, stage) {
+const centres = ['ring','cross','arcade','diagonal']
+const strongholds = ['citadel','maze','colosseum','barricades']
+const names={
+  ring:'Rotunda',cross:'Skrzyżowanie',arcade:'Dwie wieże',diagonal:'Szyk ukośny',
+  citadel:'Twierdza',maze:'Labirynt',colosseum:'Koloseum',barricades:'Barykady',forum:'Forum',
+}
+
+export function arenaLayout(random, stage, legacyPlan = false) {
   const wide = isBossLevel(stage) || isEliteLevel(stage)
   const flip = random() < .5 ? -1 : 1
-  // Every group of four ordinary arenas visits four different centres.
-  // The run seed also controls the width, direction, side streets and exit.
+  // The elite splits each chapter into two sets of four distinct fights.
   const plan = wide ? 0 : (stage % 5 - 1 + chapterIndex(stage) + Math.floor(stage/5)) % 4
   const district = wide ? (isBossLevel(stage) ? 'forum' : 'ring')
-    : ['ring', 'cross', 'arcade', 'diagonal'][plan]
+    : (!legacyPlan && stage%10>5 ? strongholds : centres)[plan]
   const target = wide || stage===1 ? 0 : flip * (10 + random()*10)
   const spawn = { x: 0, z: Z - 6 }, exit = { x: target, z: 4 - Z }, chest = { x: target, z: 12 - Z }
   const enemySpawns = [{ x: 0, z: wide ? 0 : 13 }]
@@ -69,7 +75,37 @@ export function arenaLayout(random, stage) {
   // The last junction fans out to a different portal courtyard each run.
   const junction = [0,-15]
   lane(4.6,junction,[target,-23],[target,-Z])
-  if(district==='ring'){
+  if(district==='citadel'){
+    // A long keep with two raised wings on opposite corners. Take the
+    // exposed perimeter road or cut through a narrow gap by the keep.
+    tower(0,0,8.4,14)
+    for(const s of [-1,1]){
+      tower(s*9.15,s*flip*5.35,3.8,7.2)
+      lane(3.35,[0,Z],[0,14],[s*13,11],[s*13,-11],junction)
+      lane(2.8,[0,11],[s*5.72,9],[s*5.72,-9],[0,-11])
+    }
+  }else if(district==='maze'){
+    // The alternating ends leave a single winding line through the centre.
+    for(const k of [-1,0,1])tower(flip*(k?4.1:-4.1),k*7,12,2.7,k?5.85:3.12)
+    const a=flip*4.5
+    lane(3.45,[0,Z],[0,14],[-a,11],[-a,3.5],[a,3.5],[a,-3.5],[-a,-3.5],[-a,-11],junction)
+  }else if(district==='colosseum'){
+    // Four staggered gates protect a short-range central court.
+    for(const s of [-1,1]){
+      for(const k of [-1,1])tower(s*8.15,k*8,4.2,4.2,s*k===flip?5.85:3.12)
+      tower(0,s*8,5,2.55,2.26)
+      tower(s*8,0,2.6,5,1.14)
+      lane(3,[0,Z],[0,14],[s*4.25,11],[s*4.25,4.25],[0,0],
+        [-s*4.25,-4.25],[-s*4.25,-11],junction)
+    }
+  }else if(district==='barricades'){
+    // Three defensive lines: vault a low bank or use the exposed straight.
+    lane(5.4,[0,Z],junction)
+    for(const s of [-1,1]){
+      for(const k of [-1,0,1])tower(s*6.9,k*8.6,7.2,k?2.45:3.5,k===s*flip?1.14:k?2.26:5.85)
+      lane(3.35,[0,13],[s*12.5,13],[s*12.5,-13],junction)
+    }
+  }else if(district==='ring'){
     obstacles.push(landmark)
     const { x, z, w, d } = landmark
     for (const side of [-1,1]){
@@ -103,7 +139,13 @@ export function arenaLayout(random, stage) {
       obstacles.push({ x: gate.x, z: gate.z + k * 5.6, w: 3.3, d: 3.3, h: 3.12, kind: 'pillar' })
     }
     const endGate = [side*X,offset]
-    if(district==='ring'){
+    if(strongholds.includes(district)){
+      const z=side*flip*(district==='maze'?3.5:4.25)
+      const start=district==='citadel'?[side*5.72,0]:[0,z]
+      const bend=district==='citadel'?0:z
+      const turn=bend===offset?[]:[[side*12.9,bend]]
+      lane(district==='citadel'?2.8:3.2,start,...turn,[side*12.9,offset],endGate)
+    }else if(district==='ring'){
       const u=landmark.x+side*(landmark.w/2+4)
       lane(3.65,[u,landmark.z],[side*13,offset],endGate)
     }else if(district==='arcade'){
@@ -155,6 +197,7 @@ export function arenaLayout(random, stage) {
         enemySpawns.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 4)) continue
     enemySpawns.push(p)
   }
-  return { spawn, exit, chest, enemySpawns, obstacles, mapDetails: { roads, trees: [], gates, district },
+  return { spawn, exit, chest, enemySpawns, obstacles,
+    mapDetails: { roads, trees: [], gates, district, name:names[district], landmark: obstacles[0] },
     bounds: { minX: -X, maxX: X, minZ: -Z, maxZ: Z } }
 }

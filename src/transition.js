@@ -65,10 +65,11 @@ export function beginTransition(g,leaving=false){
     const steps=Array.from({length:CHAPTERS},(_,i)=>'<i class="'+(i===chapter-1?'current':i<chapter?'past':'')+'"></i>').join('')
     screen.insertAdjacentHTML('beforeend',`
       <div class="chapter-title">
-        <div class="chapter-label">Etap ${two(chapter)}</div>
+        <div class="chapter-label">Etap ${two(chapter)} · ${g.arena.mapDetails.name}</div>
         <div class="chapter-name">${g.arena.name}</div>
         <div class="chapter-range">Poziomy ${two(stage)} – ${stage+CHAPTER_SIZE-1}</div>
         <div class="chapter-path">${steps}</div>
+        <div class="chapter-hint">${g.arena.mechanics.hint}</div>
       </div>
       <div class="flyby"><i></i></div>`)
   }

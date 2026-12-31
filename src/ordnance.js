@@ -47,10 +47,20 @@ export function createOrdnance(g){
     if((lucky||hit.headshot)&&run.classId==='rift'&&!hit.killed&&!hit.enemy.boss)
       hit.enemy.chill=Math.max(hit.enemy.chill||0,.8)
   }
+  // Capture the closest collider during the same sweep that clips the shot.
+  // Decals on static masonry would otherwise survive a shattered crate.
+  let cover
   function range(origin,dir,limit){
+    cover=null
     ray.set(origin,dir)
     for(const box of walls){
-      if(ray.intersectBox(box,contact))limit=Math.min(limit,origin.distanceTo(contact))
+      if(!ray.intersectBox(box,contact))continue
+      const d=origin.distanceTo(contact)
+      if(d<limit){
+        limit=d
+        const o=box.source
+        cover=o?.kind==='barrel'||o?.kind==='crate'?o:null
+      }
     }
     return limit
   }
@@ -83,15 +93,17 @@ export function createOrdnance(g){
     }
     return targets.sort((a,b)=>a.d-b.d)
   }
-  function area(id,p,damage,run,except,evolved=false){
+  function area(id,p,damage,run,except,evolved=false,directCover){
     if(evolved)evolution(id,p)
     else blast(id,p)
     const radius=evolved?{pistol:4,mortar:3.2,vortex:6}[id]:
       {mortar:5,vortex:6,anvil:4,plasma:2.8,quasar:3.5}[id]
-    return nearby(p,radius,except).map(({e,point,d})=>{
+    const hits=nearby(p,radius,except).map(({e,point,d})=>{
       const scale=id==='vortex'?1:1-.75*(d/radius)**2
       return enemies.injure(e,p,point,Math.round(damage*scale),false,run)
     })
+    if(arena.breakables)hits.push(...arena.breakables.splash(p,radius,damage,run,directCover))
+    return hits
   }
   function launch(id,unit,damage,lucky,extra){
     const {pos,run,id:owner=0}=unit
@@ -138,7 +150,7 @@ export function createOrdnance(g){
       if(airborne(id))return
       const limit=range(pos,dir,125)
       const h=enemies.shoot(pos,dir,limit,0,0,true)
-      return traces.shot(muzzle,pos.clone().addScaledVector(dir,h?.distance??limit),id,!!h,pos)
+      return traces.shot(muzzle,pos.clone().addScaledVector(dir,h?.distance??limit),id,!!h||!!cover,pos)
     }
     if(projectiles.has(id)){
       const v=dir.clone().multiplyScalar(id==='saw'?37:id==='mortar'?31:29)
@@ -148,6 +160,7 @@ export function createOrdnance(g){
       return
     }
     const limit=range(pos,dir,125)
+    const prop=cover
     const start=hits.length
     const bossHealth=id==='pistol'&&g.boss?.boss?g.boss.hp/g.boss.maxHp:undefined
     const seen=new Set()
@@ -173,8 +186,9 @@ export function createOrdnance(g){
         burns.set(h.enemy,{owner,run,id,damage,timer:old?.timer??.33,left:3,spread:w.evolved&&id==='ember'?2:0})
       }
     }
-    let end=pos.clone().addScaledVector(dir,hit?.distance??limit)
-    const wall=trace(owner,muzzle,end,id,!!hit,pos)
+    const directCover=seen.size<pierce?prop:null
+    let end=pos.clone().addScaledVector(dir,directCover?limit:(hit?.distance??limit))
+    const wall=trace(owner,muzzle,end,id,!!hit||!!prop,pos)
     const evo=w.evolved
     if(id==='icicle'){
       for(const enemy of seen)stasis(enemy,evo?.78:.36,owner,run)
@@ -240,7 +254,7 @@ export function createOrdnance(g){
       hits.push(...area(id,end,damage*1.25,run,undefined,true))
     }else if((id==='plasma'||id==='anvil'||id==='quasar')&&(hit||limit<125)){
       end.addScaledVector(dir,-.025)
-      hits.push(...area(id,end,damage*(id==='anvil'?.6:id==='quasar'?.55:.44),run,seen))
+      hits.push(...area(id,end,damage*(id==='anvil'?.6:id==='quasar'?.55:.44),run,seen,false,directCover))
     }else if(id==='aurora'&&hit){
       blast(id,end)
       for(const {e} of nearby(end,3))e.chill=Math.max(e.chill||0,1.3)
@@ -261,6 +275,9 @@ export function createOrdnance(g){
       }
     }
     if(w.evolved&&hit)extraEvolutionHit({w,hit,hits,start,damage,run,owner,pos,end,seen,nearby,trace,enemies,center,burns})
+    // Resolve direct damage last. A fuel chain may kill the last pierced
+    // target, and a crate should still shield enemies from this shot's splash.
+    if(directCover)hits.push(...arena.breakables.hit(directCover,id==='phantom'?damage:damage*.78**seen.size,run))
     if(hits.length>start){
       for(let i=start;i<hits.length;i++)chill(hits[i],lucky,run)
       credit(owner,id,hits,start,0,bossHealth)
@@ -317,6 +334,7 @@ export function createOrdnance(g){
     if(f.returning)v.subVectors(f.pos,p).setLength(48)
     const dir=v.clone().normalize(),travel=v.length()*dt
     let limit=range(p,dir,travel)
+    const prop=cover,wallDistance=limit
     if(dir.y<0)limit=Math.min(limit,(.09-p.y)/dir.y)
     for(const [a,min,max] of [['x',minX,maxX],['z',minZ,maxZ]]){
       if(dir[a])limit=Math.min(limit,((dir[a]<0?min:max)-p[a])/dir[a])
@@ -334,6 +352,7 @@ export function createOrdnance(g){
         seen.add(e)
         if(f.returning)f.returnHits=(f.returnHits||0)+1
       }
+      if(prop&&wallDistance===limit)hits.push(...arena.breakables.hit(prop,damage,run))
       if(f.returning&&(p.distanceTo(f.pos)<travel+.5||limit<travel))return false
       p.addScaledVector(dir,limit<travel?Math.max(0,limit-.001):travel)
       if(!f.returning&&(limit<travel||f.age>=.78)){

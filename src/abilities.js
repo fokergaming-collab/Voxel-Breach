@@ -16,7 +16,7 @@ export function destination(g,unit,limit){
   for(let i=0;i<Math.round(limit*5);i++){
     const u=p.x+dx,v=p.z+dz
     if(u<b.minX+.36||u>b.maxX-.36||v<b.minZ+.36||v>b.maxZ-.36)break
-    if(g.walls.some(box=>feet<box.max.y-.001&&u>box.min.x-.36&&u<box.max.x+.36&&v>box.min.z-.36&&v<box.max.z+.36))break
+    if(g.walls.some(box=>feet<box.max.y-.001&&feet+1.86>box.min.y&&u>box.min.x-.36&&u<box.max.x+.36&&v>box.min.z-.36&&v<box.max.z+.36))break
     p.x=u
     p.z=v
   }
@@ -51,8 +51,9 @@ export function cast(g,unit=g){
   }
   if(c.id==='rift')point=riftCenter(g,unit)
   if(c.id==='medic'||c.id==='engineer'){
+    const feet=point.y
     point.y=0
-    for(const box of g.walls)if(point.x>=box.min.x&&point.x<=box.max.x&&point.z>=box.min.z&&point.z<=box.max.z)point.y=Math.max(point.y,box.max.y)
+    for(const box of g.walls)if(box.min.y<=feet&&point.x>=box.min.x&&point.x<=box.max.x&&point.z>=box.min.z&&point.z<=box.max.z)point.y=Math.max(point.y,box.max.y)
   }
   Object.assign(a,{cd:cooldown(r,c),left:c.duration,tick:0,point:point.toArray(),yaw:unit===g?g.yaw:unit.pose.yaw})
   if(c.id==='engineer')Object.assign(a,{pitch:0,range:22,volley:0,firedAt:0})

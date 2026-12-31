@@ -73,7 +73,7 @@ export class Game {
     this.seed=Math.floor(Math.random()*2147483647)
     this.load()
   }
-  load(restoring=false,savedEvent=null,shower=null){
+  load(restoring=false,savedEvent=null,shower=null,legacyPlan=false){
     this.cleanup()
     setClass(this.run,this.run.classId)
     if(!restoring)this.run.ability.left=0
@@ -88,9 +88,13 @@ export class Game {
     this.meteorDanger=false
     this.lastSecond=null
     this.crystals=this.arenaEvent==='gold'?crystals(this):null
-    this.arena=createArena(this.world,stage,this.seed,this.arenaEvent)
-    this.walls=this.arena.obstacles.concat(this.arena.upperCover??[]).map(({x,z,w,d,h})=>new T.Box3(
-      new T.Vector3(x-w/2,0,z-d/2),new T.Vector3(x+w/2,h,z+d/2)))
+    this.arena=createArena(this.world,stage,this.seed,this.arenaEvent,legacyPlan)
+    this.walls=this.arena.obstacles.concat(this.arena.upperCover??[]).map(source=>{
+      const {x,z,w,d,h,bottom=0}=source
+      const box=new T.Box3(new T.Vector3(x-w/2,bottom,z-d/2),new T.Vector3(x+w/2,h,z+d/2))
+      box.source=source
+      return box
+    })
     this.chestBox=null
     this.objects=createObjects(this.world,this.arena,this.prefs)
     this.traces=createBallistics(this.world,this.arena)
@@ -159,6 +163,7 @@ export class Game {
     this.clear=false
     this.clearTime=0
     this.drop=null
+    this.arena.breakables.bind(this)
     this.equip(this.run.active)
     prepareStage(this)
     if(restoring){
@@ -167,6 +172,19 @@ export class Game {
     }
     if(!this.coop)this.present()
     this.events.stage()
+  }
+  removeObstacle(source){
+    const index=this.arena.obstacles.indexOf(source)
+    if(index<0)return
+    this.arena.obstacles.splice(index,1)
+    const wall=this.walls.findIndex(box=>box.source===source)
+    if(wall>=0)this.walls.splice(wall,1)
+    this.enemies.removeObstacle(source)
+  }
+  strike(origin,dir,run){
+    const range=2.35*(1+(run.skills?.lunge||0)/100)
+    const hits=this.enemies.melee(origin,dir,range,run)
+    return hits.concat(this.arena.breakables.melee(origin,dir,range,run))
   }
   present(){
     const {stage}=this.run
@@ -178,6 +196,8 @@ export class Game {
     }else if(this.boss?.boss)beginTransition(this)
     else {
       sfx('warp')
+      const {district}=this.arena.mapDetails
+      if(['citadel','maze','colosseum','barricades'].includes(district))sfx(district)
       // Short excerpts accompany the level banner without delaying combat.
       this.stinger={short:true,chapter:chapterIndex(stage)+1,elapsed:0,
         offset:((stage%10)*3%8)*.5,duration:this.boss?2.36:1.43}
@@ -234,7 +254,7 @@ export class Game {
     if(before<SLASH_HIT&&this.slash>=SLASH_HIT){
       this.camera.getWorldDirection(this.ray.direction)
       const hits=this.coop?.guest?this.coop.attack([this.ray.direction.toArray()],true):
-        this.enemies.melee(this.pos,this.ray.direction,2.35*(1+(this.run.skills?.lunge||0)/100),this.run)
+        this.strike(this.pos,this.ray.direction,this.run)
       knifeSound(hits.length>0)
       if(hits.length){
         this.kick=.027
@@ -441,6 +461,7 @@ export class Game {
       }
       tickAbilities(this,dt,gainHealth)
       this.ordnance.update(dt)
+      this.arena.mechanics.update(this,dt)
       if(this.shower)meteorShower(this,dt)
       // Guest frames and restored saves both carry the surviving enemy list.
       // The case lands on the elite kill. Only the host rolls loot on clear.

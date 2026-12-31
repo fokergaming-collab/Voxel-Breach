@@ -22,7 +22,7 @@ test('all campaign arenas have clear lanes, boss space and reachable spawns', ()
     assert.ok(obstacles.filter(o => o.kind === 'prop').length >= 2)
     if(stage%10===1) districts.clear()
     districts.add(mapDetails.district)
-    if(stage%10===0) assert.equal(districts.size,5)
+    if(stage%10===0) assert.equal(districts.size,9)
     assert.equal(exit.x,chest.x)
     if(!wide && stage>1) assert.ok(Math.abs(exit.x)>=10 && Math.abs(exit.x)<=20)
     plans.add(Math.abs(mapDetails.gates[0].z))
@@ -90,9 +90,14 @@ test('each ten-level chapter keeps a distinct theme, with fresh layouts and wide
           Math.abs(o.z) - o.d / 2 >= 3.3))
       }
       arena.update(.016, 1)
-      let batches = 0
-      scene.traverse(o => { if (o.isMesh || o.isPoints) batches++ })
+      let batches = 0, interactive = 0
+      scene.traverse(o => {
+        if (!o.isMesh && !o.isPoints) return
+        if (['Breakables','World mechanisms'].includes(o.parent.name) || o.name==='Światła schodów') interactive++
+        else batches++
+      })
       assert.ok(batches <= 12, 'all static scenery must share geometry batches')
+      assert.ok(interactive>0 && interactive<=4, 'interactive props must be batched across the entire arena')
       arena.dispose()
       assert.equal(scene.children.length, 0)
       assert.equal(scene.fog, previousFog)

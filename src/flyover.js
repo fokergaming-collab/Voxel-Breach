@@ -8,7 +8,7 @@ const {smoothstep,lerp,clamp}=MathUtils
 // A high orbit, a low tracking shot along the clear approach, then a crane
 // down to the player. Keep movement flowing into the two masked cuts.
 export function flyover(camera,arena,stage,t,fov,gentle=false){
-  const landmark=arena.obstacles[0], side=chapterIndex(stage)%2===0?1:-1
+  const landmark=arena.mapDetails?.landmark??arena.obstacles[0], side=chapterIndex(stage)%2===0?1:-1
   const p=camera.position, extra=(1-Math.min(1,camera.aspect))*10
   const amplitude=gentle?.32:1
   if(t<CUTS[0]){

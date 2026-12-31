@@ -2,7 +2,7 @@ import {OrthographicCamera,SRGBColorSpace,WebGLRenderTarget} from 'three'
 
 // The terrain is painted once per arena. All markers use world coordinates
 // under the same transform, including the player's horizontal view cone.
-let base,transform,marker
+let base,transform,marker,siteColor
 const width=352, height=384
 function frame(c,inset,fill){
   const w=width-2*inset,h=height-2*inset,k=Math.max(5,13-inset*.44)
@@ -49,6 +49,16 @@ function portal(c){
   disc(c,0,0,13,'#35fff1','#0d263f',4)
   disc(c,0,0,7,'#114856')
 }
+function barrel(c){
+  disc(c,0,0,14,'#f53119','#3d1312',4)
+  rect(c,0,0,19,6,0,'#ffec92')
+}
+function siteMarker(c){
+  c.rotate(Math.PI/4)
+  rect(c,0,0,25,25,3,'#09162d')
+  rect(c,0,0,20,20,2,siteColor)
+  rect(c,0,0,9,9,1,'#09162d')
+}
 function symbol(c,draw,x,z,scale){
   c.save()
   c.translate(x,z)
@@ -64,12 +74,12 @@ function keyIcon(canvas,draw,scale=1){
 }
 function terrainIcon(c,arena){
   // Sample the central landmark from this arena's actual overhead image.
-  const {x,z}=arena.obstacles[0]
+  const {x,z}=arena.mapDetails.landmark
   const [scale,,,,dx,dz]=transform
   const side=Math.round(scale*10)
   c.drawImage(base,x*scale+dx-side/2,z*scale+dz-side/2,side,side,-16,-16,32,32)
 }
-const symbols={chest,portal,pickup}
+const symbols={chest,portal,pickup,barrel,site:siteMarker}
 export function paintKey(key,arena){
   for(const icon of key.querySelectorAll('canvas[data-symbol]')){
     if(icon.dataset.symbol==='terrain')keyIcon(icon,c=>terrainIcon(c,arena))
@@ -83,6 +93,8 @@ function overhead({world,render,prefs},cx,cz,scale){
   // The static sun's shadow map is baked only on demand. Leave its first
   // full-scene pass pending so the portal frame still casts a shadow.
   const pending=arena.children.filter(light=>light.shadow?.needsUpdate)
+  // The permanent image must stay correct when cover is destroyed.
+  const props=arena.getObjectByName('Breakables')
   const halfX=width/(2*scale),halfZ=height/(2*scale)
   const camera=new OrthographicCamera(-halfX,halfX,halfZ,-halfZ,.1,80)
   camera.position.set(cx,52,cz)
@@ -95,6 +107,7 @@ function overhead({world,render,prefs},cx,cz,scale){
   const previous=render.getRenderTarget()
   const shadows=render.shadowMap.enabled
   try{
+    if(props)props.visible=false
     render.shadowMap.enabled=prefs.shadows
     render.setRenderTarget(target)
     render.clear()
@@ -104,6 +117,7 @@ function overhead({world,render,prefs},cx,cz,scale){
     snapshot.getContext('2d').putImageData(image,0,0)
     return snapshot
   }finally{
+    if(props)props.visible=true
     for(const light of pending)light.shadow.needsUpdate=true
     render.setRenderTarget(previous)
     render.shadowMap.enabled=shadows
@@ -115,6 +129,7 @@ export function terrain(g){
   document.querySelector('#hud .vendetta-banner')?.remove()
   document.getElementById('boss')?.classList.toggle('vendetta',!!g.boss?.revenge)
   const b=g.arena.bounds
+  siteColor='#'+g.arena.mechanics.color.toString(16).padStart(6,'0')
   const cx=(b.minX+b.maxX)/2,cz=(b.minZ+b.maxZ)/2
   const scale=Math.min((width-32)/(b.maxX-b.minX),(height-32)/(b.maxZ-b.minZ))
   marker=6/scale
@@ -168,6 +183,15 @@ export function radar(g,position=g.pos,yaw=g.yaw){
   c.save()
   c.setTransform(...transform)
   c.lineCap=c.lineJoin='round'
+  for(const {kind,x,z,w,d} of g.arena.obstacles){
+    if(kind==='crate'){
+      rect(c,x,z,w,d,.15,'#563826')
+      rect(c,x,z,w-.35,d-.35,.12,'#d49154')
+    }else if(kind==='barrel'){
+      symbol(c,barrel,x,z,.075)
+    }
+  }
+  for(const site of g.arena.mechanics.sites)symbol(c,siteMarker,site.x,site.z,.105)
   c.save()
   c.translate(position.x,position.z)
   c.rotate(-yaw)
