@@ -1,4 +1,4 @@
-# Voxel Breach 3.2.0
+# Voxel Breach 3.2.1
 
 [Zagraj w przeglądarce](https://voxel-breach-pi.vercel.app/) · [Kod na GitHubie](https://github.com/fokergaming-collab/Voxel-Breach) · [Projekt na Vercelu](https://vercel.com/cwe13/voxel-breach)
 
@@ -10,7 +10,7 @@ W kampanii masz trzy miejsca na broń. Po otwarciu skrzyni z pełnym ekwipunkiem
 
 Klasa i drzewko stałych umiejętności są zablokowane do zakończenia podejścia. Karty za awanse nadal wybierasz po walce.
 
-Każda zwykła arena ma **15% szans** na jedno wydarzenie. Wyjątki to samouczek, elity, bossowie i walka o zemstę. Wydarzenie jest wspólne dla drużyny i nie zmienia się po wczytaniu. Na początku zobaczysz zapowiedź, a w trakcie walki nazwę wydarzenia pod licznikiem wrogów.
+Na pierwszej arenie każdego etapu (1, 11, 21, aż do 91) zobaczysz zwykłą prezentację mapy. Pozostałe zwykłe areny mają **15% szans** na jedno wydarzenie. Losowanie omija elity, bossów i walkę o zemstę. Wydarzenie jest wspólne dla drużyny i nie zmienia się po wczytaniu. Każda zapowiedź ma własny motyw muzyczny. W trakcie walki nazwę wydarzenia znajdziesz pod licznikiem wrogów.
 
 | Wydarzenie | Zasady |
 |---|---|
@@ -23,7 +23,7 @@ Każda zwykła arena ma **15% szans** na jedno wydarzenie. Wyjątki to samouczek
 | Awaria rzeczywistości | Na jednej arenie walczysz z oddziałami z wielu światów. |
 | Nieskończona amunicja | Każda broń strzela bez przeładowywania. |
 
-W grze solo możesz sprawdzić każdą zapowiedź i rozegrać wydarzenie w treningu. W **F7 → Teleport** wybierz arenę bez elity ani bossa, rozwiń **Bez wydarzenia** i wybierz wariant. Podgląd nie przyznaje diamentów.
+W grze solo możesz sprawdzić każdą zapowiedź i rozegrać wydarzenie w treningu. W **F7 → Teleport** wybierz zwykłą arenę po prezentacji etapu, np. arenę 4, rozwiń **Bez wydarzenia** i wybierz wariant. Podgląd nie przyznaje diamentów.
 
 ## Nowości w arsenale i na arenach
 
@@ -138,7 +138,7 @@ Na poziomach 5, 10, 15, 20, 25 i 30 odblokujesz kolejno skórki **Pustynia, Wojs
 
 - **Muzyka menu** gra po wybraniu zapisu. Kliknij głośnik w prawym górnym rogu, żeby ustawić głośność lub wyciszyć ją suwakiem na 0%. Muzykę między poziomami i przed walkami z bossami ustawisz osobno w **Ustawieniach → Gra → Muzyka w grze**.
 - **Skrzynia minibossa** spada po pokonaniu Wezyra artylerii na arenie 5. Na minimapie widać ją już podczas walki. Wyeliminuj pozostałych wrogów i odbierz broń automatyczną. Po walce złota strzałka prowadzi do skrzyni, a turkusowa do portalu.
-- **Seria eliminacji** pojawia się przy czaszce, jeśli pokonasz dwóch wrogów w odstępie krótszym niż 3 sekundy. Każda kolejna eliminacja odnawia pasek. W kooperacji seria jest wspólna. W statystykach znajdziesz swój rekord solo.
+- **Seria eliminacji** pojawia się pod paskiem EXP, jeśli pokonasz dwóch wrogów w odstępie krótszym niż 3 sekundy. Druga eliminacja daje +2% EXP, a każda następna zwiększa premię o 2 punkty procentowe, do +10% od szóstej. Każda eliminacja odnawia czas serii. Po oczyszczeniu areny odliczanie zatrzymuje się na czas zbierania łupów. Portal dodaje 3 sekundy, więc na pierwszą eliminację po przejściu masz do 6 sekund walki. W kooperacji seria jest wspólna. W statystykach znajdziesz swój rekord solo.
 
 ## Zapisywanie gry
 
@@ -200,7 +200,7 @@ Flaga pokazuje numer areny, czaszka liczbę pozostałych wrogów ze wszystkich f
 
 **Gra z myszą.** Przytrzymaj LPM, aby prowadzić ogień z broni automatycznej. W przypadku pozostałych modeli klikaj osobno dla każdego strzału. Po przeładowaniu naciśnij przycisk ponownie, żeby zacząć nową serię. W ustawieniach możesz osobno dostosować czułość myszy i czułość podczas celowania. Zakładka **Celownik** pokazuje podgląd celownika z biodra i świetlnego punktu w przybliżeniu.
 
-**Gra na ekranie dotykowym.** Poruszaj się lewym drążkiem. Przesuwaj palcem po prawej części ekranu, aby rozglądać się i celować. Przytrzymaj przycisk strzału, aby kontynuować ogień. Dotknij ikony noża, aby wykonać zamach.
+**Gra na ekranie dotykowym.** Poruszaj się lewym drążkiem. Przesuwaj palcem po wolnej części ekranu, aby się rozglądać. Możesz też celować, przesuwając palcem po przytrzymanym przycisku strzału. Stuknij ikonę celownika lub kucania, aby włączyć albo wyłączyć daną akcję. Przyciski dopasowują się do orientacji telefonu.
 
 ## Areny i przeciwnicy
 

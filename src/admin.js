@@ -230,7 +230,7 @@ export function openAdmin(game,{back,resume,teleport,showcase,selected:previous}
         <div>${isBossLevel(stage)?skull:isEliteLevel(stage)?star:flag}</div>
         <small>Etap ${two(chapter+1)}</small><h3>${p.name}</h3>
         <strong>Arena ${stage} · ${arenaType}</strong>
-        ${isBossLevel(stage)||isEliteLevel(stage)?'':`<select id="testEvent" aria-label="Wydarzenie w treningu">
+        ${startsChapter(stage)||isBossLevel(stage)||isEliteLevel(stage)?'':`<select id="testEvent" aria-label="Wydarzenie w treningu">
           <option value="">Bez wydarzenia</option>
           ${Object.entries(events).map(([id,e])=>`<option value="${id}">${e.name}</option>`).join('')}
         </select>`}</div>

@@ -2,7 +2,7 @@
 
 ## Wydarzenia na arenach
 
-Zapowiedzi łączą muzykę danego świata z efektami ElevenLabs Sound Effects v2. Pliki MP3 znajdują się w `public/audio/`.
+Każda zapowiedź łączy osobny instrumentalny motyw z Sound (`theme-*.mp3`, stereo, 3,5 s) z efektem ElevenLabs Sound Effects v2 (`event-*.mp3`). Obie warstwy mają ten sam identyfikator wydarzenia w nazwie, np. [muzyka Krwawego księżyca](public/audio/theme-blood.mp3) i [efekt Krwawego księżyca](public/audio/event-blood.mp3). Muzykę reguluje suwak ścieżki dźwiękowej. Jeśli nagranie nie dotrze, gra próbuje odtworzyć fragment motywu świata. Pliki MP3 znajdują się w `public/audio/`.
 
 | Wydarzenie | Plik | Identyfikator nagrania |
 |---|---|---|

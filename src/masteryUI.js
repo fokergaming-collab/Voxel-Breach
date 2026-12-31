@@ -15,8 +15,14 @@ onMastery(({weapon,level,unlock,won,gain})=>{
   const subtitle=won.length?won.join(' + ')+' · +'+gain+' XP':'Mistrzostwo broni'
   toast.innerHTML=badge+'<span>'+subtitle+'<b>'+arsenalById.get(weapon).name+' · poz. '+level+'</b>'+
     (unlock?'<em>Nowa skórka · '+unlock+'</em>':'')+'</span>'
-  hud.append(toast)
-  setTimeout(()=>toast.remove(),3100)
+  if(matchMedia('(pointer:coarse)').matches){
+    // Queue promotions with other loot instead of covering the fire button.
+    toast.onanimationend=e=>{if(e.target===toast)toast.remove()}
+    hud.querySelector('#rewards').append(toast)
+  }else{
+    hud.append(toast)
+    setTimeout(()=>toast.remove(),3100)
+  }
 })
 
 function challengeList(id,{unlocked,pending}){

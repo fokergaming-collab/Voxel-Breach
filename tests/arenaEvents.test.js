@@ -18,12 +18,19 @@ test('normal arenas roll 15% with stable seeds, excluding special encounters',()
     const stage=2+seed%3,id=arenaEvent(seed,{stage})
     assert.equal(id,arenaEvent(seed,{stage}))
     if(id){count++;seen.add(id)}
-    for(const stage of [1,5,10,75,100])assert.equal(arenaEvent(seed,{stage}),null)
+    for(const stage of [1,11,21,31,41,51,61,71,81,91,5,10,75,100])assert.equal(arenaEvent(seed,{stage}),null)
     assert.equal(arenaEvent(seed,{stage,sandbox:true}),null)
     assert.equal(arenaEvent(seed,{stage,revenge:{id:'a',mark:1,key:'beast',stage}}),null)
   }
   assert.deepEqual(seen,new Set(Object.keys(events)))
   assert.ok(count>1380&&count<1620,count)
+})
+test('existing 3.2.0 invasion checkpoints still resolve the original opening roster',()=>{
+  const run={stage:11}
+  const seed=Array.from({length:1000},(_,i)=>i).find(i=>arenaEvent(i,run,'invasion')==='invasion')
+  assert.ok(Number.isInteger(seed))
+  assert.equal(arenaEvent(seed,run),null)
+  assert.equal(arenaEvent(seed,run,'blood'),null)
 })
 test('blood moon doubles rounded EXP including skills and speeds up the whole squad',()=>{
   const base=fight(null),blood=fight('blood')

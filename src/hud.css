@@ -25,9 +25,39 @@
 #threats svg{width:1.14em}
 #objective{transform-origin:50% 70%}
 .combatLine{display:flex;align-items:center;gap:.8em}
-#streak{display:flex;align-items:center;position:relative;gap:.1em;margin-top:.3em;padding:.06em .34em .15em .22em;background:#1a1524dc;color:#ffcb54;font-size:1.55em;border-radius:.28em;overflow:hidden}
-#streak .icon{width:.82em;height:.9em;color:#ff8c23;fill:#ff7427}
-#streak i{position:absolute;bottom:0;left:0;width:100%;height:.1em;background:linear-gradient(90deg,#ff7522,#ffdb56);transform-origin:left}
+#streak{
+  --hot:#ff6b20;--flare:#ffda4f;
+  position:absolute;top:120%;left:50%;translate:-50% 0;display:flex;align-items:center;
+  width:max-content;height:1.85em;gap:.47em;padding:0 .69em .19em 1.65em;
+  background:linear-gradient(110deg,color-mix(in srgb,var(--hot) 46%,#15142b),#211932 48%,#10182b 100%);
+  border:.12em solid #101126;border-radius:.32em;box-shadow:inset 0 .11em #ffffff32,0 .08em #080d20;
+  text-shadow:0 .08em #0c0c25;white-space:nowrap
+}
+#streak[data-tier=hot]{--hot:#ff364a;--flare:#ffae4c}
+#streak[data-tier=max]{--hot:#ae52ff;--flare:#78fbff}
+#streak svg{
+  position:absolute;left:-.15em;width:1.67em;bottom:-.04em;z-index:1;transform-origin:50% 80%;
+  filter:drop-shadow(0 0 .2em color-mix(in srgb,var(--hot) 64%,transparent))
+}
+#streak span{font-size:1.59em;color:var(--flare)}
+#streak em{font-size:.67em;color:#ffb283;font-style:normal}
+#streak em:after{content:' OBR.'}
+#streak b{font:400 1.19em/1 var(--face);border-left:1px solid #ffffff59;padding-left:.38em}
+#streak i{
+  position:absolute;bottom:0;left:1%;width:98%;height:.16em;
+  background:linear-gradient(90deg,var(--hot),var(--flare));transform-origin:left
+}
+#streak i:after{content:'';position:absolute;right:0;width:.2em;height:100%;background:#fff;box-shadow:0 0 .35em .08em var(--flare)}
+#streak.held i{background:repeating-linear-gradient(120deg,var(--hot) 0 .25em,var(--flare) .25em .5em)}
+@media(prefers-reduced-motion:no-preference){
+  #streak:not(.held) svg{animation:streak-flame .65s steps(3) infinite alternate}
+  @keyframes streak-flame{to{scale:1.05 .91;rotate:-5deg}}
+}
+@media(orientation:landscape){
+  #hud #experience:has(#streak:not([hidden]))+#boss{top:calc(var(--gap) + 5.46em)}
+  #experience:has(#streak:not([hidden]))~#boss:not([hidden])~#intro{top:max(25%,calc(var(--gap) + 7.76em))}
+  #experience:has(#streak:not([hidden]))~#boss[hidden]~#intro{top:max(22%,calc(var(--gap) + 5.3em))}
+}
 #badge.pending:after{content:'+';position:absolute;right:-.26em;top:-.07em;font-size:1.28em;line-height:.7;color:#9eff9c;-webkit-text-stroke:.13em #102036;paint-order:stroke fill}
 #status{left:var(--gap);bottom:var(--gap);gap:.14em;font-size:3.85em}
 #hp,#ammo{line-height:.85;padding-bottom:.07em}
@@ -142,6 +172,13 @@
 }
 .reward-toast:first-child{display:flex;animation:reward-in 3s both}
 .reward-toast.evolution-toast{animation-duration:3.5s}
+.reward-toast.skill-toast{
+  font-size:max(11.5px,.84em);gap:.36em;padding:.26em .68em .31em .36em;
+  border-radius:.56em
+}
+.skill-toast .reward-medal{width:1.88em}
+.reward-toast.skill-toast strong{font-size:1.83em}
+.skill-toast div:last-child span{font-size:max(10px,.65em)}
 .reward-toast:before{
   content:'';position:absolute;inset:auto 0 0;height:.14em;
   background:linear-gradient(90deg,var(--accent),var(--light));transform-origin:left;
@@ -189,27 +226,6 @@
 .critical span:after{left:100%}
 .critical span:before{right:100%;rotate:180deg}
 @keyframes critChips{0%{opacity:0;transform:scale(.3)}24%{opacity:1;transform:translate(.08em) scale(1.3)}100%{opacity:0;transform:translate(.6em,.1em) scale(.5)}}
-#touch{pointer-events:none}
-#touch>*{position:absolute;pointer-events:auto}
-#look{inset:0 0 0 33%}
-#stick,#touch>button{display:grid;place-items:center;bottom:9vh;width:clamp(76px,15vw,134px);aspect-ratio:1;background:#0e152250;border:2px solid #fff9;border-radius:100%}
-#stick{left:7vw;bottom:25%}
-#stick i{width:42%;height:42%;border-radius:50%;background:#fff9}
-#touch>button{width:clamp(39px,6.6vw,68px);font-size:18px;right:18%;bottom:21%}
-#touch #shoot{right:5%;bottom:26%;font-size:30px;width:clamp(64px,10vw,106px)}
-#touch #aim{bottom:42%}
-#touch #use{right:32%;bottom:32%;background:#ff852bdd}
-.touch-top{display:flex;top:4%;left:21%;gap:8px}
-.touch-top .square{width:32px;height:32px;font-size:15px}
-#touch #slide,#touch #crouch{left:25%;right:auto;bottom:23%}
-#touch #crouch{margin-left:calc(clamp(39px,6.6vw,68px) + 10px)}
-#crouch svg{rotate:180deg}
-#touch #crouch[aria-pressed=true]{color:#10283b;background:#89fff1;border-color:#e6ffff}
-#touch #jump{right:5%;bottom:52%}
-#touch #knife{right:28%;bottom:42%;font-size:1.35rem}
-#touch #use{right:28%;bottom:22%;background:#ff852bdd}
-#touch>button,#stick{box-shadow:inset 0 2px 1px #ffffff44,inset 0 -4px 2px #0c19304a,0 2px 4px #00112e38}
-#touch .cooling{opacity:.42}
 @media(min-height:600px){
   .numbers{font-size:19px}
   .numbers b{font-size:31px}
@@ -224,10 +240,6 @@
   #intro{top:22%;font-size:1.04em}
   #intro b{font-size:1.56em}
   #boss:not([hidden])~#intro{top:28%}
-  #stick{width:min(24vh,14vw);bottom:33%}
-  #touch #slide,#touch #crouch{bottom:35%}
-  #touch #jump{bottom:51%;width:clamp(39px,min(6.6vw,12.5vh),68px)}
-  .touch-top{left:auto;right:calc(var(--small-radar) + 22px);gap:4px}
   #gain{right:calc(100% + .23em)}
   .reward-toast span{font-size:max(10px,.65em)}
   .evolution-toast span{font-size:max(10px,.5em)}
@@ -250,6 +262,9 @@
   .stage-label{display:none}
   #experience{top:var(--gap);left:48%}
   #gain{right:0;top:1.68em;font-size:1.26em}
+  #experience:has(#streak:not([hidden])) #gain{top:4.24em}
+  #hud:has(#streak:not([hidden])) .combatLine{min-height:3em}
+  #streak{font-size:.94em}
   #xp{font-size:1em}
   #threats{font-size:1.62em}
   #status,#weapon{font-size:3.55em;bottom:max(var(--gap),env(safe-area-inset-bottom))}
@@ -262,19 +277,10 @@
   #hud:has(#rewards:not(:empty)) #intro{top:max(26%,calc(var(--gap) + var(--map-height) + 6.6em))}
   #intro b{font-size:1.8em}
   #prompt{bottom:14%;font-size:1.08em}
-  .touch-top{left:48%;right:auto;top:14vw;transform:translateX(-50%);gap:.58em}
-  #stick{width:23vw;bottom:25%}
-  #touch #slide,#touch #crouch{left:10%;bottom:42%}
-  #touch #jump{bottom:34%;right:28%}
-  #touch #aim{bottom:42%;right:9%}
-  #touch #knife{right:26%;bottom:43%}
-  #touch #use{right:38%;bottom:25%}
-  #touch #refill{right:28%}
 }
 @media(orientation:landscape) and (max-width:740px){
   #hud{--track:30vw}
-  #touch #shoot{bottom:23%}
-  #hud #boss{font-size:.92em}
+  #hud #experience:has(#streak[hidden])+#boss{font-size:.92em}
   #stageLine{font-size:1.45em}
 }
 @media(prefers-reduced-motion:reduce){.critical span:before,.critical span:after{display:none}}

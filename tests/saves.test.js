@@ -4,7 +4,7 @@ import {PerspectiveCamera,Scene,Vector3} from 'three'
 import {createEnemies} from '../src/enemies.js'
 import {healthDrops} from '../src/healthDrops.js'
 import {movement} from '../src/motion.js'
-import {freshRun,equipDrop} from '../src/progression.js'
+import {advanceClock,earn,nextArena,freshRun,equipDrop} from '../src/progression.js'
 import {WEAPONS} from '../src/arsenal.js'
 import {saveMode,fitsMode,snapshotGame,restoreGame,saveSlot,readSlot,eraseSlot,slotsPage,resetPage} from '../src/saves.js'
 
@@ -38,6 +38,21 @@ function killOne(enemies){
   origin.z+=3
   assert.ok(enemies.shoot(origin,new Vector3(0,0,-1),5,99999)?.killed)
 }
+
+test('a save preserves the remaining streak across rewards and the portal',()=>{
+  const g=setup()
+  earn(g.run,{xp:100})
+  earn(g.run,{xp:100})
+  advanceClock(g.run,.5,false)
+  advanceClock(g.run,80,true)
+  nextArena(g.run)
+  advanceClock(g.run,4,false)
+  const restored=setup()
+  restoreGame(restored,json(snapshotGame(g)))
+  assert.equal(restored.run.streakSpan,5.5)
+  assert.equal(restored.run.streakUntil-restored.run.elapsed,1.5)
+  assert.equal(earn(restored.run,{xp:100}),104)
+})
 
 test('arena 50 is locked to the original mode before loading a scene or awarding points',()=>{
   const game=setup(50)

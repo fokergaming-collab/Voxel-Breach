@@ -1,4 +1,4 @@
-import {isBossLevel,isEliteLevel} from './campaign.js'
+import {isBossLevel,isEliteLevel,startsChapter} from './campaign.js'
 import {randomSource} from './random.js'
 import {validRevenge} from './revenge.js'
 
@@ -14,11 +14,15 @@ export const events={
   ammo:{name:'Nieskończona amunicja',color:'#55ffbd',tip:'Magazynki nigdy nie pustoszeją. Otwórz ogień!'}
 }
 const ids=Object.keys(events)
-export function arenaEvent(seed,{stage,sandbox,revenge}){
+export function arenaEvent(seed,{stage,sandbox,revenge},savedEvent=null){
   if(sandbox||stage===1||isBossLevel(stage)||isEliteLevel(stage)||
      validRevenge(revenge)&&stage===Math.max(2,Math.min(4,revenge.stage)))return null
+  // A 3.2.0 checkpoint can already be in a chapter-opening invasion.
+  // Preserve its roster and timer, but never start a new one here.
+  if(startsChapter(stage)&&!savedEvent)return null
   const roll=randomSource(['event',seed,stage])
-  return roll()<.15?ids[Math.floor(roll()*ids.length)]:null
+  const id=roll()<.15?ids[Math.floor(roll()*ids.length)]:null
+  return startsChapter(stage)&&id!==savedEvent?null:id
 }
 
 // Keep the warning circles, their positions and the next target stable across saves.

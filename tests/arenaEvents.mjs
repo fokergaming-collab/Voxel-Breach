@@ -42,12 +42,15 @@ try{
       tick(24)
       renderScene()
       if(g.time||g.transition?.event!==id)throw Error('Incorrect intro '+id)
-      const bytes=await (await fetch('/audio/event-'+id+'.mp3')).arrayBuffer()
-      const buffer=await audio.decodeAudioData(bytes)
-      if(!buffer.getChannelData(0).some(v=>Math.abs(v)>.04))throw Error('Silent '+id)
-      return buffer.duration
+      return Promise.all(['event','theme'].map(async layer=>{
+        const bytes=await (await fetch('/audio/'+layer+'-'+id+'.mp3')).arrayBuffer()
+        const buffer=await audio.decodeAudioData(bytes)
+        if(!buffer.getChannelData(0).some(v=>Math.abs(v)>.04))throw Error('Silent '+layer+'-'+id)
+        return buffer.duration
+      }))
     },{seed,id})
     console.log(id,duration)
+    assert.ok(Math.abs(duration[1]-3.5)<.05)
     await shot(id)
     const result=await page.evaluate(async id=>{
       const g=driver.game
@@ -93,6 +96,24 @@ try{
   await page.evaluate(()=>{driver.game.load();tick(26);renderScene()})
   await shot('phone')
   await page.setViewportSize({width:1152,height:648})
+  const oldSeed=Array.from({length:1000},(_,i)=>i).find(i=>arenaEvent(i,{stage:11},'invasion'))
+  await page.evaluate(seed=>{
+    const g=driver.game
+    g.seed=seed
+    g.run.stage=11
+    g.load()
+    tick(26)
+    renderScene()
+    if(g.arenaEvent||g.transition?.chapter!==2||!document.querySelector('.chapter-name'))throw Error('Chapter opening replaced')
+  },oldSeed)
+  await shot('chapter')
+  await page.evaluate(()=>{
+    const g=driver.game
+    g.run.stage=4
+    g.load()
+    if(g.transition)g.transition.skipped=true
+    tick(2)
+  })
   await page.keyboard.press('F7')
   await page.click('[data-admin=warp]')
   await page.click('[data-stage="6"]')

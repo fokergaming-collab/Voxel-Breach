@@ -2,7 +2,8 @@ import {BOSS_TIME,REVEAL} from './bossIntro.js'
 
 // Each complete scene has a dedicated stereo mix. The opening bazaar is
 // the original cut, including its tempo, fades and short title selection.
-export function scorePlan({chapter,duration,scene,short,offset=0}){
+export function scorePlan({chapter,duration,scene,short,offset=0,event}){
+  if(event)return {id:'theme-'+event,from:0,rate:1,level:.58,attack:.012,fade:.18}
   const i=chapter-1
   if(scene){
     // Full-length mixes land on REVEAL. In still mode the title is already

@@ -124,13 +124,7 @@
 .ability[data-state=active] .powerTile:after{background:color-mix(in srgb,var(--tone) 65%,#101d35)}
 .ability[data-state=active] .powerTile:before{background:conic-gradient(white var(--charge),#273451 0)}
 #power[data-state=active] kbd{background:var(--tone)}
-#touch #powerTouch{
-  --tile:clamp(44px,7vw,72px);left:27%;bottom:12%;border:none;width:var(--tile);
-  padding:0;background:none;box-shadow:none;border-radius:0
-}
-#powerTouch[data-state=off]{opacity:.45}
 @media(orientation:portrait){
-  #touch #powerTouch{left:11%;bottom:14%;--tile:clamp(44px,13vw,72px)}
   #power{bottom:calc(var(--gap) + 4em)}
   #power:not([hidden]):not([data-state=off])~#prompt{bottom:calc(var(--gap) + 8.3em);white-space:pre-wrap;width:88%;text-align:center}
 }

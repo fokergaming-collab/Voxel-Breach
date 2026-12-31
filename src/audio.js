@@ -15,7 +15,7 @@ let rightFoot=false
 const scores=new Map()
 function scoreBuffer(id){
   if(!scores.has(id)){
-    const file=typeof id==='number'?'score-'+id:'event-'+id
+    const file=typeof id==='number'?'score-'+id:id
     const request=fetch('/audio/'+file+'.mp3').then(response=>{
       if(!response.ok)throw Error('Score unavailable')
       return response.arrayBuffer()
@@ -42,8 +42,7 @@ export async function playScore(shot){
   const cue=playing={shot,layers:[]}
   const plan=scorePlan(shot)
   if(shot.event){
-    plan.level*=.52
-    playLayer(cue,{id:shot.event,from:0,rate:1,level:.68,attack:.01,fade:.23},bus)
+    playLayer(cue,{id:'event-'+shot.event,from:0,rate:1,level:.36,attack:.01,fade:.23},bus)
   }
   return playLayer(cue,plan,scoreGain)
 }
@@ -53,6 +52,7 @@ async function playLayer(cue,{id,from,rate,level,attack,fade},output){
   if(playing!==cue||shot.skipped)return
   if(!buffer){
     if(output===bus)sfx('warp')
+    else if(typeof id==='string')return playLayer(cue,scorePlan({...shot,event:null}),output)
     return
   }
   // Resume at the corresponding sample, including after a late decode.

@@ -23,12 +23,24 @@ export function freshRun(){
   }
 }
 export const STREAK_WINDOW=3
+const PORTAL_GRACE=3
+export const MAX_STREAK_XP=10
+export const streakXP=count=>Math.min(MAX_STREAK_XP,Math.max(0,count-1)*2)
+
+export function advanceClock(run,dt,clear){
+  // Keep the run timer ticking while the player collects rewards. Moving
+  // the deadline equally freezes only a live streak, including its first kill.
+  if(clear&&run.elapsed<run.streakUntil)run.streakUntil+=dt
+  run.elapsed+=dt
+}
 export function earn(run,enemy,xpMultiplier=1){
   // Use simulation time, so pausing or saving a solo run freezes the window.
   run.streak=run.elapsed<run.streakUntil?run.streak+1:1
-  run.streakUntil=run.elapsed+STREAK_WINDOW
+  run.streakSpan=STREAK_WINDOW
+  run.streakUntil=run.elapsed+run.streakSpan
   const s=run.skills
-  const gain=xpMultiplier*Math.round(enemy.xp*(1+((s?.xp||0)+(enemy.boss?s?.bossXP||0:enemy.elite?s?.eliteXP||0:0))/100))
+  const bonusXP=(s?.xp||0)+(enemy.boss?s?.bossXP||0:enemy.elite?s?.eliteXP||0:0)+streakXP(run.streak)
+  const gain=xpMultiplier*Math.round(enemy.xp*(1+bonusXP/100))
   run.xp+=gain
   run.kills++
   if(enemy.boss) run.bosses++
@@ -43,7 +55,10 @@ export function earn(run,enemy,xpMultiplier=1){
 export function nextArena(r){
   if(r.stage>=LAST_LEVEL)return false
   for(const w of r.inventory)w.ammo=weaponStats(r,w).mag
-  r.streak=r.streakUntil=0
+  if(r.elapsed<r.streakUntil){
+    r.streakSpan=Math.min(STREAK_WINDOW,r.streakUntil-r.elapsed)+PORTAL_GRACE
+    r.streakUntil=r.elapsed+r.streakSpan
+  }else r.streak=r.streakUntil=0
   heal(r,r.skills?.rest)
   r.stage++
   return true

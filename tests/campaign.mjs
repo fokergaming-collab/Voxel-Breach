@@ -133,9 +133,11 @@ try{
   assert.equal(names.size,10)
   const outcome=await page.evaluate(()=>{
     const {state,game:g}=driver
-    return {state,stage:g.run.stage,bosses:g.run.bosses,level:g.run.level,inventory:g.run.inventory.length}
+    return {state,stage:g.run.stage,bosses:g.run.bosses,level:g.run.level,inventory:g.run.inventory.length,
+      continuous:g.run.streak===g.run.kills}
   })
-  assert.deepEqual(outcome,{state:'won',stage:100,bosses:10,level:27,inventory:3})
+  // Instant lethal shots keep the streak alive across all 99 portals.
+  assert.deepEqual(outcome,{state:'won',stage:100,bosses:10,level:29,inventory:3,continuous:true})
   await page.waitForTimeout(300)
   await shot('victory')
   const file=page.locator('.secret-file summary')

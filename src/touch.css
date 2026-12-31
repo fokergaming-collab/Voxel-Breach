@@ -1,0 +1,103 @@
+/* Keep the sight line open. Size both thumb clusters from the short edge
+   and reserve the lower strip for health, ammo and the slide timer. */
+#touch{
+  --key:clamp(44px,12vmin,62px);
+  --space:clamp(6px,2vmin,14px);
+  --step:calc(var(--key) + var(--space));
+  --pad:calc(var(--step) + var(--key));
+  --fire:calc(var(--key)*1.46);
+  --left:max(4vw,env(safe-area-inset-left));
+  --right:max(4vw,env(safe-area-inset-right));
+  --base:max(23vh,calc(73px + env(safe-area-inset-bottom)));
+  --inner:calc(var(--right) + var(--fire) + var(--space));
+  pointer-events:none;touch-action:none
+}
+#touch>*{position:absolute;pointer-events:auto}
+#look{inset:0}
+#touch button,#stick{
+  display:grid;place-items:center;aspect-ratio:1;padding:0;width:var(--key);height:auto;
+  background:linear-gradient(148deg,#41516db0 0 29%,#23324d99 29% 68%,#16233aaa 68%);
+  border:1.5px solid #e4f2ffbd;border-radius:50%;color:#fff;
+  box-shadow:inset 0 2px #ffffff38,inset 0 -3px #08112261,0 1px 3px #02061777;
+  transition:scale .09s,background-color .09s
+}
+#touch button .icon{width:53%;height:53%;stroke-width:2.55;filter:drop-shadow(0 1.5px 1px #0e162a)}
+#touch button:active{scale:.93;filter:brightness(1.35)}
+#touch button[aria-pressed=true]{color:#10283b;background:#89fff1df;border-color:#e6ffff}
+#touch button[aria-pressed=true] .icon{filter:none}
+#touch .cooling{opacity:.5}
+#touch .touch-top{
+  display:flex;gap:var(--space);top:max(12px,env(safe-area-inset-top));
+  right:calc(var(--small-radar,clamp(124px,min(14.5vw,24vh),285px)) + max(3.8vh,24px) + env(safe-area-inset-right))
+}
+#touch .square{width:clamp(40px,min(6vw,11vmin),52px);border-radius:29%;background-color:#0f1b3388}
+#touch .square[data-action=cycle] .icon{width:68%;height:68%}
+#stick{
+  left:var(--left);bottom:var(--base);width:var(--pad);
+  background:radial-gradient(closest-side,#0b142633 57%,#15234466 59% 81%,#14294780 83%);
+  box-shadow:inset 0 2px 6px #03092166,0 1px 3px #03091c55
+}
+#stick:before,#stick:after{
+  content:'';position:absolute;inset:5%;border-block:6px solid #f1f8ffc2;
+  clip-path:polygon(40% 0,60% 0,50% 11%,50% 89%,60% 100%,40% 100%,50% 89%,50% 11%)
+}
+#stick:after{rotate:90deg}
+#stick i{
+  width:40%;height:40%;border-radius:50%;border:1.5px solid #e9faffd9;
+  background:linear-gradient(145deg,#c7e4fcb8,#7597bd99);
+  box-shadow:inset 0 2px #ffffff75,inset 0 -4px #11274348,0 2px 5px #0b193989
+}
+#stick.sprint{border-color:#9ffff6}
+#stick.sprint i{background:#64ebdfcf}
+#slide,#crouch{left:calc(var(--left) + var(--step)*2)}
+#slide{bottom:calc(var(--base) + var(--step))}
+#crouch{bottom:var(--base)}
+#crouch svg{rotate:180deg}
+#touch #powerTouch{
+  --tile:var(--key);left:calc(var(--left) + var(--step)*3);bottom:var(--base);
+  border:none;background:none;box-shadow:none;border-radius:0
+}
+#powerTouch[data-state=off]{opacity:.45}
+#touch #shoot{
+  right:var(--right);bottom:var(--base);width:var(--fire);border-color:#ffe8b0;
+  background:linear-gradient(145deg,#fda131b0 0 26%,#dd5e1b99 26% 74%,#b535138c 74%);
+  box-shadow:inset 0 0 0 3px #56251d70,inset 0 0 0 4px #ffe4a0aa,0 2px 4px #30193088
+}
+#touch #shoot .icon{stroke-width:2.1}
+#touch #shoot:active{background:#ec6c17df}
+#jump{bottom:calc(var(--base) + var(--fire) + var(--space));right:calc(var(--right) + var(--key)*.23)}
+#aim,#refill{right:var(--inner)}
+#aim{bottom:calc(var(--base) + var(--step))}
+#knife,#refill{bottom:var(--base)}
+#knife{right:calc(var(--inner) + var(--step))}
+#touch #use{
+  left:50%;translate:-50%;bottom:min(calc(var(--base) + var(--space)),calc(50vh - 45px - var(--key)));
+  background:linear-gradient(#ffce54,#ff8018);font:400 calc(var(--key)*.75)/1 var(--face);
+  color:#361d14;border-color:#ffebaf
+}
+@media(orientation:landscape) and (max-height:380px){
+  #touch{--base:74px}
+}
+@media(orientation:portrait){
+  #touch{
+    --base:max(14vh,calc(17vw + env(safe-area-inset-bottom)));
+    --row:calc(var(--base) + var(--step));
+    --upper:calc(var(--row) + var(--step)*2)
+  }
+  #stick{bottom:var(--row)}
+  #touch .touch-top{left:var(--left);bottom:var(--base);right:auto;top:auto}
+  #touch .square{width:var(--key)}
+  #touch #powerTouch{left:calc(var(--left) + var(--step)*2);bottom:calc(var(--row) + var(--step)*.5)}
+  #slide,#crouch,#aim,#knife{bottom:var(--upper)}
+  #slide{left:var(--left)}
+  #crouch{left:calc(var(--left) + var(--step))}
+  #aim{right:var(--right)}
+  #knife{right:calc(var(--right) + var(--step))}
+  #touch #shoot,#jump{bottom:calc(var(--row) + var(--key)*.3)}
+  #jump{right:var(--inner)}
+  #refill{right:calc(var(--right) + var(--key)*.23)}
+  #touch #use{
+    left:max(50%,calc(var(--left) + var(--step)*3 + var(--key)*.5));
+    bottom:min(var(--upper),calc(50vh - 45px - var(--key)))
+  }
+}

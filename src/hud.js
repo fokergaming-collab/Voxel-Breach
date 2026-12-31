@@ -9,7 +9,7 @@ import {SLIDE_RECOVERY} from './motion.js'
 import {spreadCone} from './accuracy.js'
 import {$} from './ui.js'
 import {bonus} from './skills.js'
-import {colors,rarities,STREAK_WINDOW} from './progression.js'
+import {colors,rarities,STREAK_WINDOW,streakXP,MAX_STREAK_XP} from './progression.js'
 import {startsChapter,isBossLevel,LAST_LEVEL} from './campaign.js'
 import {weaponIcon} from './sprites.js'
 import {token} from './skillArt.js'
@@ -129,6 +129,7 @@ export function pulse(kill,crit){
   m.animate([{opacity:1,transform:'rotate(45deg) scale(1.55)'},{opacity:1,transform:'rotate(45deg) scale(.9)',offset:.38},{opacity:0,transform:'rotate(45deg) scale(1.13)'}],{duration:kill?290:185})
 }
 export function prepareStage(g){
+  $('streak').hidden=true
   const badge=$('eventBadge'),event=events[g.arenaEvent]
   badge.hidden=!event
   $('meteorAlarm').hidden=true
@@ -241,18 +242,28 @@ export function display(g,input){
   $('threats').hidden=g.clear
   text('objective',remain)
   describe('threats','Pozostali wrogowie '+remain)
-  const streak=$('streak')
+  const streak=$('streak'),wasHidden=streak.hidden
   streak.hidden=!inStreak(r)
   if(!streak.hidden){
     const label=streak.querySelector('span')
-    const boost=bonus(r,'momentum')?' +'+bonus(r,'momentum')+'%':''
+    const power=bonus(r,'momentum'),boost=power?' +'+power+'%':''
     const count='×'+r.streak+boost
-    if(label.textContent!==count){
-      label.textContent=count
-      describe('streak',(g.coop?'Seria drużyny':'Seria eliminacji')+' '+r.streak+(boost?boost+' obrażeń broni':''))
-      pop(streak,[{transform:'scale(1.25)'},{transform:'none'}],210)
+    if(wasHidden||label.textContent!==count){
+      const xp=streakXP(r.streak)
+      label.textContent='×'+r.streak
+      if(boost){
+        const damage=document.createElement('em')
+        damage.textContent=boost
+        label.append(damage)
+      }
+      text('streakXP','+'+xp+'% EXP')
+      streak.dataset.tier=xp===MAX_STREAK_XP?'max':xp>=6?'hot':'warm'
+      describe('streak',(g.coop?'Seria drużyny':'Seria eliminacji')+' '+r.streak+', +'+xp+'% EXP'+(boost?','+boost+' obrażeń broni':''))
+      pop(streak,[{transform:'scale(.84)'},{transform:'scale(1.09)',offset:.37},{transform:'scale(1)'}],240)
+      pop(streak.querySelector('svg'),[{transform:'rotate(-9deg)'},{transform:'scale(1.08) rotate(8deg)',offset:.38},{transform:'none'}],310)
     }
-    streak.querySelector('i').style.transform='scaleX('+Math.min(1,(r.streakUntil-r.elapsed)/STREAK_WINDOW)+')'
+    streak.classList.toggle('held',g.clear)
+    streak.querySelector('i').style.transform='scaleX('+Math.min(1,(r.streakUntil-r.elapsed)/(r.streakSpan||STREAK_WINDOW))+')'
   }
   $('use').hidden=!g.nearby
   let hint=''

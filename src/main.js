@@ -6,6 +6,7 @@ import './clay.css'
 import './session.css'
 import './saves.css'
 import './classes.css'
+import './touch.css'
 import './revenge.css'
 import {ranking} from './ranking.js'
 import {modeForSize,rankModes} from './rankRules.js'
@@ -92,9 +93,10 @@ const reset=()=>{
   mouse.reset()
   cancelFire()
   input.jump=input.slide=input.aim=input.crouch=false
-  $('crouch').setAttribute('aria-pressed','false')
+  for(const id of ['aim','crouch'])$(id).setAttribute('aria-pressed','false')
   input.x=input.z=0
   $('stick').firstChild.style.transform=''
+  $('stick').classList.remove('sprint')
 }
 let game,state='home',returnPage='home',index=0,cards,locked=false,timer,frame=0
 let slot=0,room,admin,lastSave=0,running=false
@@ -901,18 +903,18 @@ document.addEventListener('keydown',e=>{
 })
 for(const id of ['look','stick','aim','shoot','refill','use','jump','slide','knife','crouch','powerTouch']){
   const el=$(id)
-  let x=0,y=0,pointer
+  let x=0,y=0,pointer,radius
   el.onpointerdown=e=>{
     if(state!=='playing'||pointer!=null)return
     pointer=e.pointerId
     el.setPointerCapture(pointer)
     x=e.clientX;y=e.clientY
+    if(id==='stick')radius=el.clientWidth*.3
     if(id==='shoot')trigger()
     if(id==='jump'||id==='slide')input[id]=true
-    if(id==='aim')input.aim=!input.aim
-    if(id==='crouch'){
-      input.crouch=!input.crouch
-      el.setAttribute('aria-pressed',String(input.crouch))
+    if(id==='aim'||id==='crouch'){
+      input[id]=!input[id]
+      el.setAttribute('aria-pressed',String(input[id]))
     }
     if(id==='refill')game.reload()
     if(id==='knife')game.melee()
@@ -923,9 +925,11 @@ for(const id of ['look','stick','aim','shoot','refill','use','jump','slide','kni
     if(e.pointerId!==pointer||state!=='playing')return
     const dx=e.clientX-x,dy=e.clientY-y
     if(id==='stick'){
-      const d=Math.max(32,Math.hypot(dx,dy))
+      const length=Math.hypot(dx,dy)
+      const d=Math.max(radius,length)
       input.x=dx/d;input.z=dy/d
-      el.firstChild.style.transform='translate('+input.x*30+'px,'+input.z*30+'px)'
+      el.classList.toggle('sprint',length>radius*.92)
+      el.firstChild.style.transform='translate('+input.x*radius+'px,'+input.z*radius+'px)'
     }else if(id==='look'||id==='shoot'){
       game.look(dx*3.5,dy*3.5)
       x=e.clientX;y=e.clientY
@@ -935,7 +939,7 @@ for(const id of ['look','stick','aim','shoot','refill','use','jump','slide','kni
     if(e.pointerId!==pointer)return
     pointer=null
     if(id==='shoot')input.fire=false
-    if(id==='stick'){input.x=input.z=0;el.firstChild.style.transform=''}
+    if(id==='stick'){input.x=input.z=0;el.firstChild.style.transform='';el.classList.remove('sprint')}
   }
 }
 function loop(t){
@@ -943,7 +947,10 @@ function loop(t){
   const dt=Math.min(game?.transition ? .15 : .05,(t-frame)*.001)
   frame=t
   if(state==='playing'&&locked)mouse.apply(game,dt)
-  if(state==='playing')game.update(dt,input)
+  if(state==='playing'){
+    if(input.touch&&game.transition&&input.aim)$('aim').setAttribute('aria-pressed','false')
+    game.update(dt,input)
+  }
   else if(running&&game.coop){
     // Local menus release the controls while the host keeps simulating.
     game.update(dt,input,true)

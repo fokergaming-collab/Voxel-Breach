@@ -64,7 +64,7 @@ export function initUI(){
       <div id="fullscreenTool"></div>
     </div>
   </div>
-  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 3.2.0</small></footer>`
+  <footer><button data-action="controls">${icon('Keyboard')} Sterowanie</button><button data-action="slots">${icon('Save')} <span></span></button><small>V 3.2.1</small></footer>`
   updateFullscreen()
   $('sparks').innerHTML=Array.from({length:34},()=>`<i style="left:${Math.random()*65}%;animation-delay:-${Math.random()*8}s;animation-duration:${4+Math.random()*7}s;bottom:${Math.random()*52}%"></i>`).join('')
   $('hud').innerHTML=`
@@ -75,7 +75,6 @@ export function initUI(){
       <div id="stageLine">${flag}<span class="stage-label">Poziom</span><span id="stage"></span></div>
       <div class="combatLine">
         <div id="threats">${skull}<span id="objective"></span></div>
-        <div id="streak" hidden>${icon('Flame')}<span></span><i></i></div>
       </div>
       <div id="eventBadge" hidden></div>
     </div>
@@ -84,6 +83,15 @@ export function initUI(){
       <div id="xpTrack"><div class="bar"><i id="exp"></i></div><span id="xp" class="outlined"></span></div>
       <div id="badge">${star}<span id="level"></span></div>
       <span class="outlined" id="gain"></span>
+      <div id="streak" hidden>
+        <svg viewBox="0 0 18 21" aria-hidden="true" shape-rendering="crispEdges">
+          <path fill="#141126" d="M5 0h5v2h2v2h2v4h3v3h1v6h-2v2h-3v2H5v-2H2v-2H0v-7h2V6h3z"/>
+          <path fill="var(--hot)" d="M7 2h2v1h2v3h1v5h2V9h1v3h1v4h-2v2h-2v1H6v-1H4v-2H2v-5h1V9h1v3h2V8h2V5H7z"/>
+          <path fill="var(--flare)" d="M9 7h1v4h1v3h2v3h-2v2H7v-1H5v-4h2v-2h2z"/>
+          <path fill="#fffdf0" d="M8 14h2v2h1v2h-1v1H8v-1H7v-2h1z"/>
+        </svg>
+        <span></span><b id="streakXP"></b><i></i>
+      </div>
     </div>
     <div id="boss" hidden><span class="outlined"></span><div class="bar"><i></i></div></div>
     <div id="status" class="outlined"><div id="heart">${heart}<div id="life">${heart}</div></div><span id="hp"></span></div>
@@ -93,12 +101,12 @@ export function initUI(){
     <div id="marker"></div><div id="reload" hidden>Przeładowanie<div class="bar thin"><i></i></div></div>
     <div id="messages" class="outlined"></div><div id="prompt" class="outlined"></div><div id="intro"></div>
     <div id="transition" hidden></div>`
-  $('touch').innerHTML=`<div id="stick"><i></i></div><div id="look"></div><div class="touch-top">${square('pause','Pause','Pauza')}${square('cycle','Rifle','Zmień broń')}</div>
-    <button id="powerTouch" class="ability" aria-label="Umiejętność klasy"></button><button id="shoot">${icon('Crosshair')}</button><button id="aim">${icon('Focus')}</button>
+  $('touch').innerHTML=`<div id="look"></div><div id="stick" role="group" aria-label="Ruch i sprint"><i></i></div><div class="touch-top">${square('pause','Pause','Pauza')}${square('cycle','Rifle','Zmień broń')}</div>
+    <button id="powerTouch" class="ability" aria-label="Umiejętność klasy"></button><button id="shoot" aria-label="Strzelaj">${icon('Crosshair')}</button><button id="aim" aria-label="Celuj" aria-pressed="false">${icon('Focus')}</button>
     <button id="jump" aria-label="Skok">${icon('ChevronsUp')}</button>
     <button id="crouch" aria-label="Kucanie" aria-pressed="false">${icon('ChevronsUp')}</button>
     <button id="knife" aria-label="Cios nożem">${icon('Knife')}</button>
-    <button id="slide" aria-label="Wślizg">${icon('ChevronsRight')}</button><button id="refill">${icon('RotateCw')}</button><button id="use" hidden>E</button>`
+    <button id="slide" aria-label="Wślizg">${icon('ChevronsRight')}</button><button id="refill" aria-label="Przeładuj">${icon('RotateCw')}</button><button id="use" aria-label="Interakcja" hidden>E</button>`
 }
 export function panel(title,content,subtitle='',cls='',close=true){
   return `<section class="panel ${cls}">${close?square('back','X','Wróć'):''}

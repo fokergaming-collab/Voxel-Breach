@@ -6,7 +6,7 @@ import {MathUtils,Vector3} from 'three'
 import {createTeammate,TEAM_COLORS} from './teammate.js'
 import {randomSource} from './random.js'
 import {meteorState} from './arenaEvents.js'
-import {weaponStats,freshRun,deal,loot,equipDrop,nextArena,stageHasChest,WEAPON_LIMIT} from './progression.js'
+import {weaponStats,freshRun,deal,loot,equipDrop,nextArena,stageHasChest,WEAPON_LIMIT,STREAK_WINDOW} from './progression.js'
 import {arsenalById} from './arsenal.js'
 import {isEvolved} from './evolutions.js'
 import {SLASH_DURATION} from './weapons.js'
@@ -17,8 +17,8 @@ import {$} from './ui.js'
 
 const {damp}=MathUtils
 const cues=['bossKill','kill','bossShot','enemyShot',...attackSounds.keys(),'melee','bossCharge','bossImpact']
-function progress({level,kills,xp,goal,bosses,elapsed,streak=0,streakUntil=0}){
-  return {level,kills,xp,goal,bosses,elapsed,streak,streakUntil}
+function progress({level,kills,xp,goal,bosses,elapsed,streak=0,streakUntil=0,streakSpan=STREAK_WINDOW}){
+  return {level,kills,xp,goal,bosses,elapsed,streak,streakUntil,streakSpan}
 }
 // A level grants every player one choice. Spending it is private.
 function syncProgress(run,team){
@@ -112,13 +112,14 @@ export class Coop {
       p.pos.copy(spawn(g,p.id))
       p.feet=p.down=p.immunity=0
       if(!this.guest){
-        syncProgress(p.run,g.run)
         p.run.revenge=g.run.revenge
         p.run.ability.left=0
         if(p.run.stage!==g.run.stage){
           nextArena(p.run)
           p.run.stage=g.run.stage
         }
+        // The host has already applied the one-time portal grace.
+        syncProgress(p.run,g.run)
       }
       const item=p.run.inventory[p.run.active]
       p.pose={...pose(g),weapon:item.id,rarity:item.rarity,x:p.pos.x,y:p.pos.y,z:p.pos.z,feet:0,shot:p.pose.shot,

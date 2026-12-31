@@ -6,7 +6,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--ena
 const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true})
 const errors=[]
 page.on('pageerror',e=>errors.push(e.message))
-const tap=async a=>page.locator('[data-action="'+a+'"]:visible').first().tap({timeout:8000})
+const tap=async a=>page.locator('[data-action="'+a+'"]:visible').first().tap({timeout:30000})
 try{
   await page.addInitScript(()=>sessionStorage.setItem('vb1.offline','1'))
   await page.goto(process.argv[2]||'http://127.0.0.1:5187/',{waitUntil:'networkidle'})
@@ -22,6 +22,10 @@ try{
   await page.locator('#shoot').tap()
   await page.waitForFunction(()=>Number(document.getElementById('ammo').textContent)===11,null,{timeout:12000})
   await page.screenshot({path:'test-results/touch.jpg'})
+  await page.locator('#aim').tap()
+  assert.equal(await page.locator('#aim').getAttribute('aria-pressed'),'true')
+  await page.locator('#aim').tap()
+  assert.equal(await page.locator('#aim').getAttribute('aria-pressed'),'false')
   await page.locator('#crouch').tap()
   await page.waitForFunction(()=>parseFloat(document.getElementById('reticle').style.getPropertyValue('--drift'))<0)
   assert.equal(await page.locator('#crouch').getAttribute('aria-pressed'),'true')

@@ -13,7 +13,7 @@ import {healthDrops} from './healthDrops.js'
 import {createViewmodel,shotPattern,SLASH_HIT,SLASH_DURATION} from './weapons.js'
 import {createObjects,lighting} from './objects.js'
 import {heal,mitigateFatal} from './skills.js'
-import {applySkills,earn,loot,weaponStats,freshRun,nextArena,selectWeapon,isStarterChest} from './progression.js'
+import {applySkills,advanceClock,earn,loot,weaponStats,freshRun,nextArena,selectWeapon,isStarterChest} from './progression.js'
 import {isBossLevel,startsChapter,chapterIndex} from './campaign.js'
 import {beginTransition,updateTransition,endTransition} from './transition.js'
 import {movement,movePlayer} from './motion.js'
@@ -80,7 +80,8 @@ export class Game {
     this.classEffects=classEffects(this)
     this.lastKiller=null
     const {stage}=this.run
-    const rolled=this.run.sandbox&&Object.hasOwn(eventTypes,savedEvent)?savedEvent:arenaEvent(this.seed,this.run)
+    const preview=this.run.sandbox&&!startsChapter(stage)&&Object.hasOwn(eventTypes,savedEvent)
+    const rolled=preview?savedEvent:arenaEvent(this.seed,this.run,restoring?savedEvent:null)
     this.arenaEvent=restoring&&savedEvent!==rolled?null:rolled
     if(this.arenaEvent==='ammo')for(const item of this.run.inventory)item.ammo=weaponStats(this.run,item).mag
     this.shower=this.arenaEvent==='meteors'?meteorState(shower):null
@@ -395,7 +396,7 @@ export class Game {
         this.stinger=null
       }
     }
-    r.elapsed+=dt
+    advanceClock(r,dt,this.clear)
     this.kick=damp(this.kick,0,20,dt)
     this.injury=Math.max(0,this.injury-dt)
     const aiming=input.aim&&!this.opening&&!this.reloading&&!this.slash&&!this.choosingSoon

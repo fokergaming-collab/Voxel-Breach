@@ -4,11 +4,11 @@ import * as THREE from 'three'
 import {WEAPONS,createWeaponModel} from '../src/weapons.js'
 import {createArena} from '../src/arena.js'
 import {createEnemies} from '../src/enemies.js'
-import {freshRun,earn,deal,loot,chestOdds,stageHasChest,equipDrop,weaponStats,nextArena,selectWeapon} from '../src/progression.js'
+import {freshRun,earn,advanceClock,deal,loot,chestOdds,stageHasChest,equipDrop,weaponStats,nextArena,selectWeapon} from '../src/progression.js'
 import {weaponRarity} from '../src/rarity.js'
 import {isEliteLevel,isBossLevel,startsChapter,chapterIndex} from '../src/campaign.js'
 
-test('a streak follows simulation time, expires and resets on the next arena',()=>{
+test('a streak only counts combat time, with grace for the first kill past a portal',()=>{
   const run=freshRun()
   earn(run,{xp:5})
   run.elapsed=2.95
@@ -20,8 +20,30 @@ test('a streak follows simulation time, expires and resets on the next arena',()
   earn(run,{xp:5})
   assert.equal(run.xp,20)
   assert.equal(run.streak,2)
+  advanceClock(run,1,false)
+  advanceClock(run,90,true)
+  assert.equal(run.streakUntil-run.elapsed,2)
+  nextArena(run)
+  assert.equal(run.streak,2)
+  assert.equal(run.streakSpan,5)
+  advanceClock(run,4.99,false)
+  assert.equal(earn(run,{xp:100}),104)
+  assert.equal(run.streak,3)
+  assert.equal(run.streakSpan,3)
+  advanceClock(run,3,false)
   nextArena(run)
   assert.equal(run.streak,0)
+})
+
+test('XP grows by two points per extra kill up to ten percent, before Blood Moon',()=>{
+  const run=freshRun()
+  earn(run,{xp:100})
+  nextArena(run)
+  advanceClock(run,5.9,false)
+  for(const amount of [102,104,106,108,110,110])assert.equal(earn(run,{xp:100}),amount)
+  assert.equal(earn(run,{xp:100},2),220)
+  advanceClock(run,3,false)
+  assert.equal(earn(run,{xp:100}),100)
 })
 
 test('a new chest weapon can be swapped back, re-equipping does not overwrite history',()=>{
@@ -70,6 +92,8 @@ test('one campaign, separate map and character levels, no level 101',()=>{
     assert.equal(units.list.filter(e=>e.boss).length,Number(n%10===0))
     assert.equal(units.list.filter(e=>e.elite).length,Number(n%10===5))
     for(const enemy of units.list){
+      // Measure the baseline campaign progression without any combo bonuses.
+      advanceClock(r,7,false)
       earn(r,enemy)
       if(r.pending){
         cardsOn.push(n)

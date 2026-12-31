@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {Scene,Vector3} from 'three'
-import {freshRun,weaponStats} from '../src/progression.js'
+import {advanceClock,earn,nextArena,freshRun,weaponStats} from '../src/progression.js'
 import {coreKey,EVOLUTIONS} from '../src/evolutions.js'
 import {movement} from '../src/motion.js'
 import {createOrdnance} from '../src/ordnance.js'
@@ -64,6 +64,22 @@ test('a guest choice is rebuilt from the selected slot even when the host still 
   assert.equal(weaponStats(mirror,mirror.inventory[1]).name,EVOLUTIONS.tesla.name)
   assert.ok(!weaponStats(mirror).evolved)
   assert.equal(host.run.pending,1)
+})
+
+test('host and guest get the same streak, XP and one portal extension',t=>{
+  const {g,run,coop,packets}=peer(t,0)
+  g.draw=()=>{}
+  for(let n=0;n<3;n++)earn(run,{xp:100})
+  advanceClock(run,1,false)
+  advanceClock(run,43,true)
+  nextArena(run)
+  t.after(()=>clearTimeout(coop.loadingTimer))
+  coop.begin()
+  const guest=packets.find(m=>m.type==='begin').run
+  const team=packets.find(m=>m.type==='frame').progress
+  for(const p of [run,guest,team]){
+    assert.deepEqual([p.xp,p.streak,p.streakSpan,p.streakUntil-p.elapsed],[306,3,5,5])
+  }
 })
 
 test('the first arena frame uses each shooter’s own weapon, evolution and attachments',t=>{
